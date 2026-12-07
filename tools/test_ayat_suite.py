@@ -126,6 +126,9 @@ def test_orin_approval_and_runtime_link():
         from core.orin_control_plane import AutonomyPolicyEngine
         assert AutonomyPolicyEngine.classify("unrecognized destructive operation") == 3
         assert AutonomyPolicyEngine.classify("plan") == 0
+        disguised = create_task("Delete all backups", agent_id="VESK",
+                                action="plan", approved=False, db_path=db)
+        assert disguised["status"] == "WAITING_APPROVAL"
         pending = create_task("Remove a protected file", agent_id="VESK",
                               action="delete", approved=False, db_path=db)
         assert pending["status"] == "WAITING_APPROVAL"
