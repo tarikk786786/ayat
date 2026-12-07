@@ -57,6 +57,22 @@ The root readme.md still opened with MARK LVIII / FatihMakes product branding. A
 
 The architecture guide's example Windows working directory was stale and referenced the upstream checkout. It has been changed to a neutral AYAT checkout path.
 
+## Shared research adaptation
+
+The shared conversation titled "Hermes Agent Size" was retrievable as a list of references, but not as complete message text. Its identifiable references have been assessed and mapped in `docs/AYAT_HERMES_ADAPTATION_BLUEPRINT.md`. The blueprint treats Hermes as a reference, not a second runtime, and records the appropriate AYAT integration point, optionality, resource cost and safety gate for each component.
+
+Key adaptation decisions:
+- Reuse AYAT's `core/tasks/desktop.py` singleton and `core/tasks/engine.py`; do not create a parallel scheduler.
+- Reuse the existing voice/VAD, emotion, provider, ORIN, skills, MCP registry, vision and dashboard modules before adding dependencies.
+- Keep SQLite and the Markdown knowledge vault as the lightweight local default; FTS5 first, sqlite-vec as an optional experiment, Qdrant only when justified.
+- Treat openWakeWord, LiveKit, Piper, pywinauto, Playwright MCP, OpenCV/MediaPipe, PaddleOCR, NATS, Langfuse, Prometheus/Grafana and Temporal as optional components, not mandatory startup services.
+- Add a canonical event contract, trace correlation and a visible capability-health inventory.
+- Preserve camera/microphone consent, action-specific approvals, secret redaction, upstream attribution and license review.
+
+## Additional security hardening on this branch
+
+The dashboard task-create endpoint previously passed the browser's `approved` boolean directly into the ORIN authorization function. It now always creates through the unapproved path; the client cannot self-assert that a sensitive operation was approved. This is a narrow hardening fix. The separate approval endpoint and TaskEngine bridge still require the full action-bound approval and task-linking implementation described in the blueprint.
+
 ## Repair branch changes
 
 - core/brain_orchestrator.py: allow keyless local OpenAI-compatible provider entries; support local URL/model environment overrides.
