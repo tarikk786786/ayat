@@ -137,6 +137,7 @@ def approve_task(task_id: str, db_path: Path = DB_PATH) -> dict[str, Any] | None
     """Approve one pending task as an explicit authenticated user action."""
     conn = _init_db(db_path)
     try:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT title, agent_id, status, autonomy_level, result FROM tasks WHERE id = ?", (task_id,)).fetchone()
         if row is None:
             return None
