@@ -91,6 +91,31 @@ def test_brain_and_skills():
     assert len(actions) >= 15
 
 
+
+def test_local_provider_chain():
+    """A local Ollama-compatible runtime must work without a cloud API key."""
+    from core.brain_orchestrator import BrainOrchestrator
+
+    keys = ("OLLAMA_BASE_URL", "OLLAMA_MODEL", "GROQ_API_KEY", "OPENAI_API_KEY")
+    previous = {key: os.environ.get(key) for key in keys}
+    try:
+        for key in keys:
+            os.environ.pop(key, None)
+        os.environ["OLLAMA_BASE_URL"] = "http://127.0.0.1:11434/v1/"
+        os.environ["OLLAMA_MODEL"] = "qwen2.5:3b"
+        chain = BrainOrchestrator().build_provider_chain()
+        local = next(item for item in chain if item["id"] == "ollama")
+        assert local["base_url"] == "http://127.0.0.1:11434/v1"
+        assert local["model"] == "qwen2.5:3b"
+        assert local["api_key"] == "local-runtime"
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
 def test_gui_15_pages():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt6.QtWidgets import QApplication
@@ -115,6 +140,7 @@ if __name__ == "__main__":
         test_islamic_knowledge,
         test_voice_router,
         test_brain_and_skills,
+        test_local_provider_chain,
         test_gui_15_pages,
     ]
     for fn in tests:
