@@ -256,6 +256,22 @@ The upstream AYAT foundation contains third-party code and license obligations. 
 - ORIN-to-TaskEngine bridge, unified conversation service, real MCP runtime, voice session manager and full event integration remain implementation work.
 - No claim is made here that Windows runtime, full test suite, microphone, camera, MCP servers or TaskEngine bridge have passed end-to-end validation.
 
+## 13A. Additional architecture reference — InfiniBot OS
+
+A second source review is documented separately in `docs/AYAT_INFINIBOT_ADAPTATION.md`. InfiniBot contributes product-level patterns for a persistent gateway, agent sessions and concurrency, project workspaces, Secure Mode, local-first files/OCR, knowledge graph, browser profiles, plugin lifecycle, scheduled work, pairing and optional federation.
+
+Important: InfiniBot is source-available under FSL-1.1-ALv2, not OSI open source. Its license contains a Competing Use restriction, and its NOTICE identifies proprietary cloud fleet components. AYAT must not copy or port its code, tests, prompts, UI assets or proprietary cloud components. Implement independently authored AYAT equivalents based on high-level ideas only unless written permission and legal review establish otherwise. Preserve AYAT's existing license and notices.
+
+Priority additions for AYAT:
+- Authenticated persistent gateway and truthful capability-health endpoint.
+- Agent roster with context scopes, bounded concurrency and group-session attribution.
+- Secure Mode that fails closed to verified local providers/tools only.
+- Project workspaces, kanban, Git health, file/notes relations and a lightweight SQLite-backed knowledge graph.
+- Plugin manifests with explicit permissions, trust state, lifecycle and uninstall.
+- Named isolated browser profiles and optional device pairing.
+- Local voice, OCR/video processing and scheduled work behind consent/resource controls.
+- Multi-device federation only after single-PC reliability and security acceptance tests.
+
 ## 14. Primary references
 
 - Hermes Agent: https://github.com/NousResearch/hermes-agent
