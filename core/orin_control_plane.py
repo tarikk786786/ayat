@@ -113,18 +113,21 @@ def _init_db(db_path: Path = DB_PATH) -> sqlite3.Connection:
 
 
 def create_task(title: str, agent_id: str = "ORIN", action: str = "plan", approved: bool = False, db_path: Path = DB_PATH) -> dict[str, Any]:
-    auth = AutonomyPolicyEngine.authorize(agent_id, action, approved=approved)
+    # Classify both the declared operation and the user-visible task text;
+    # a harmless action label must not hide a destructive instruction.
+    policy_action = f"{action} {title}"
+    auth = AutonomyPolicyEngine.authorize(agent_id, policy_action, approved=approved)
     tid = f"task_{int(time.time() * 1000)}"
     status = "QUEUED" if auth["allowed"] else "WAITING_APPROVAL"
     conn = _init_db(db_path)
     try:
         conn.execute(
             "INSERT INTO tasks (id, title, agent_id, status, autonomy_level, created_at, result) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (tid, title.strip(), agent_id.upper(), status, auth["level"], time.time(), json.dumps({"auth": auth, "action": action})),
+            (tid, title.strip(), agent_id.upper(), status, auth["level"], time.time(), json.dumps({"auth": auth, "action": policy_action, "requested_action": action})),
         )
         conn.execute(
             "INSERT INTO audit_events (ts, agent_id, action, decision, detail) VALUES (?, ?, ?, ?, ?)",
-            (time.time(), agent_id.upper(), action, "ALLOWED" if auth["allowed"] else "BLOCKED", auth["reason"]),
+            (time.time(), agent_id.upper(), policy_action, "ALLOWED" if auth["allowed"] else "BLOCKED", auth["reason"]),
         )
         conn.commit()
     finally:
