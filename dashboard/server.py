@@ -1072,7 +1072,8 @@ class DashboardServer:
                     entity_id=str(body.get("entity_id", "")),
                     service=str(body.get("service", "turn_on")),
                     data=body.get("data"),
-                    approved=bool(body.get("approved", False)),
+                    # Approval is a server-side user action, never a client-supplied boolean.
+                approved=False,
                 )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
