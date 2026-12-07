@@ -179,6 +179,30 @@ def record_task_runtime(task_id: str, runtime_task_id: str, runtime_status: str,
     finally:
         conn.close()
 
+def sync_task_runtime_status(task_id: str, runtime_task: dict, db_path: Path = DB_PATH) -> bool:
+    """Mirror the shared TaskEngine's current lifecycle state into ORIN's dashboard row."""
+    runtime_status = str(runtime_task.get("status") or "unknown").lower()
+    status_map = {
+        "queued": "QUEUED", "scheduled": "QUEUED", "running": "RUNNING",
+        "waiting_quota": "WAITING_MODEL", "done": "COMPLETED",
+        "failed": "FAILED", "cancelled": "CANCELLED",
+    }
+    conn = _init_db(db_path)
+    try:
+        row = conn.execute("SELECT result FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        if row is None:
+            return False
+        metadata = json.loads(row[0] or "{}")
+        metadata["runtime_status"] = runtime_status
+        if runtime_task.get("result"):
+            metadata["runtime_result_preview"] = str(runtime_task.get("result"))[:1000]
+        conn.execute("UPDATE tasks SET status = ?, result = ? WHERE id = ?",
+                     (status_map.get(runtime_status, "DISPATCHED"), json.dumps(metadata), task_id))
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
 def list_recent_tasks(limit: int = 15, db_path: Path = DB_PATH) -> list[dict[str, Any]]:
     conn = _init_db(db_path)
     try:
