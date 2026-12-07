@@ -1472,8 +1472,20 @@ class DashboardServer:
         async def api_tasks_list(req: Request, limit: int = 25):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.orin_control_plane import list_recent_tasks
-            return {"tasks": list_recent_tasks(limit=limit)}
+            from core.orin_control_plane import list_recent_tasks, sync_task_runtime_status
+            tasks = list_recent_tasks(limit=limit)
+            runtime_ids = [item for item in tasks if item.get("runtime_task_id")]
+            if runtime_ids:
+                # Reuse the process-wide engine; ensure() also recovers persisted
+                # work after a dashboard/desktop restart without creating a second scheduler.
+                from core.tasks.desktop import ensure
+                task_engine = ensure()
+                for item in runtime_ids:
+                    runtime_task = task_engine.get(item["runtime_task_id"])
+                    if runtime_task:
+                        sync_task_runtime_status(item["id"], runtime_task)
+                tasks = list_recent_tasks(limit=limit)
+            return {"tasks": tasks}
 
         @app.post("/api/tasks")
         async def api_tasks_create(req: Request):
