@@ -54,7 +54,8 @@ class AutonomyPolicyEngine:
 
     SENSITIVE_VERBS = ("install", "delete", "remove", "shutdown", "wipe", "registry", "sudo", "startup")
     CONTROLLED_VERBS = ("write", "edit", "run_test", "schedule", "git_commit")
-    ROUTINE_VERBS = ("search", "organise", "report", "summarize")
+    ROUTINE_VERBS = ("search", "organise", "organize", "report", "summarize", "summarise")
+    OBSERVE_VERBS = ("plan", "think", "read", "inspect", "analyze", "analyse", "view", "list", "check", "status")
 
     @classmethod
     def classify(cls, action: str) -> int:
@@ -65,7 +66,10 @@ class AutonomyPolicyEngine:
             return 2
         if any(v in a for v in cls.ROUTINE_VERBS):
             return 1
-        return 0
+        if any(v in a for v in cls.OBSERVE_VERBS):
+            return 0
+        # Unknown actions fail closed and require an explicit user approval.
+        return 3
 
     @classmethod
     def authorize(cls, agent_id: str, action: str, approved: bool = False) -> dict[str, Any]:
