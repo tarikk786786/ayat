@@ -714,6 +714,23 @@ class _Throttle:
             self._fails.pop(who, None)
 
 
+def _dispatch_orin_task(task_record: dict) -> dict:
+    """Run an authorized ORIN task through AYAT's existing singleton task engine."""
+    from core.orin_control_plane import record_task_runtime
+    from core.tasks.desktop import ensure
+    try:
+        runtime = ensure().start(
+            task=str(task_record.get("title") or "").strip(),
+            agent="general", deliver="panel", origin="dashboard",
+            title=str(task_record.get("title") or "ORIN task"),
+            extra={"orin_task_id": task_record.get("id")},
+        )
+        record_task_runtime(task_record["id"], runtime["id"], runtime.get("status", "queued"))
+        return {"runtime_task_id": runtime["id"], "runtime_status": runtime.get("status", "queued")}
+    except Exception as exc:
+        record_task_runtime(task_record["id"], "", "failed", error=f"{type(exc).__name__}: {exc}")
+        return {"runtime_task_id": None, "runtime_status": "dispatch_failed", "error": f"{type(exc).__name__}: {exc}"}
+
 class DashboardServer:
 
     def __init__(self):
@@ -1464,25 +1481,30 @@ class DashboardServer:
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             body = await req.json()
             from core.orin_control_plane import create_task
-            return create_task(
+            # A request payload is never an approval signal. Approval is a
+            # separate authenticated action on the exact pending task record.
+            task_record = create_task(
                 str(body.get("title", "Untitled Task")),
                 agent_id=str(body.get("agent_id", "ORIN")),
                 action=str(body.get("action", "plan")),
-                approved=bool(body.get("approved", False)),
+                approved=False,
             )
+            if task_record.get("status") == "QUEUED":
+                task_record.update(_dispatch_orin_task(task_record))
+            return task_record
 
         @app.post("/api/tasks/{task_id}/approve")
         async def api_task_approve(req: Request, task_id: str):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.orin_control_plane import _init_db
-            conn = _init_db()
-            try:
-                cur = conn.execute("UPDATE tasks SET status = 'APPROVED' WHERE id = ?", (task_id,))
-                conn.commit()
-                return {"ok": cur.rowcount > 0, "task_id": task_id, "status": "APPROVED"}
-            finally:
-                conn.close()
+            from core.orin_control_plane import approve_task
+            task_record = approve_task(task_id)
+            if task_record is None:
+                return JSONResponse({"ok": False, "error": "Task not found"}, status_code=404)
+            if not task_record.get("ok"):
+                return JSONResponse(task_record, status_code=409)
+            dispatch = _dispatch_orin_task(task_record)
+            return {"ok": True, "task_id": task_id, "status": "APPROVED", **dispatch}
 
         @app.post("/api/skills/create")
         async def api_skills_create(req: Request):
