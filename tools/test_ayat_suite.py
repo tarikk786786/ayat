@@ -123,6 +123,9 @@ def test_orin_approval_and_runtime_link():
 
     with tempfile.TemporaryDirectory() as tmp:
         db = Path(tmp) / "orin-test.db"
+        from core.orin_control_plane import AutonomyPolicyEngine
+        assert AutonomyPolicyEngine.classify("unrecognized destructive operation") == 3
+        assert AutonomyPolicyEngine.classify("plan") == 0
         pending = create_task("Remove a protected file", agent_id="VESK",
                               action="delete", approved=False, db_path=db)
         assert pending["status"] == "WAITING_APPROVAL"
