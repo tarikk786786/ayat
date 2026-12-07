@@ -1083,7 +1083,7 @@ class DashboardServer:
             body = await req.json()
             from core.smart_home import control_device, parse_smarthome_voice_command
             if body.get("voice_text"):
-                res = parse_smarthome_voice_command(str(body["voice_text"]), approved=bool(body.get("approved", False)))
+                res = parse_smarthome_voice_command(str(body["voice_text"]), approved=False)
             else:
                 res = control_device(
                     entity_id=str(body.get("entity_id", "")),
@@ -1108,7 +1108,7 @@ class DashboardServer:
                 trigger_type=str(body.get("trigger_type", "time")),
                 trigger_spec=str(body.get("trigger_spec", "")),
                 action_spec=str(body.get("action_spec", "")),
-                approved=bool(body.get("approved", False)),
+                approved=False,
             )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
@@ -1196,7 +1196,7 @@ class DashboardServer:
                 repo_full_name=str(body.get("repo_full_name", "")),
                 dependencies=body.get("dependencies"),
                 license_id=str(body.get("license", "MIT")),
-                approved=bool(body.get("approved", False)),
+                approved=False,
             )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
@@ -1229,7 +1229,7 @@ class DashboardServer:
                 execute_terminal,
                 str(body.get("command", "")),
                 cwd=body.get("cwd"),
-                approved=bool(body.get("approved", False)),
+                approved=False,
             )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
