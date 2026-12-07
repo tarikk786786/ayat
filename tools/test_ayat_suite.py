@@ -119,7 +119,7 @@ def test_local_provider_chain():
 def test_orin_approval_and_runtime_link():
     """Approval must be explicit and the control-plane task must retain its runtime link."""
     import tempfile
-    from core.orin_control_plane import create_task, approve_task, record_task_runtime, list_recent_tasks
+    from core.orin_control_plane import create_task, approve_task, record_task_runtime, sync_task_runtime_status, list_recent_tasks
 
     with tempfile.TemporaryDirectory() as tmp:
         db = Path(tmp) / "orin-test.db"
@@ -139,6 +139,10 @@ def test_orin_approval_and_runtime_link():
         listed = list_recent_tasks(db_path=db)
         assert listed[0]["runtime_task_id"] == "runtime-test-1"
         assert listed[0]["runtime_status"] == "queued"
+        assert sync_task_runtime_status(pending["id"], {"status": "done", "result": "Finished"}, db_path=db)
+        listed = list_recent_tasks(db_path=db)
+        assert listed[0]["status"] == "COMPLETED"
+        assert listed[0]["runtime_status"] == "done"
         again = approve_task(pending["id"], db_path=db)
         assert again and again["ok"] is False
 
