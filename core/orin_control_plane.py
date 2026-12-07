@@ -117,7 +117,7 @@ def create_task(title: str, agent_id: str = "ORIN", action: str = "plan", approv
     # a harmless action label must not hide a destructive instruction.
     policy_action = f"{action} {title}"
     auth = AutonomyPolicyEngine.authorize(agent_id, policy_action, approved=approved)
-    tid = f"task_{int(time.time() * 1000)}"
+    tid = f"task_{time.time_ns()}"
     status = "QUEUED" if auth["allowed"] else "WAITING_APPROVAL"
     conn = _init_db(db_path)
     try:
