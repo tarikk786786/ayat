@@ -116,7 +116,7 @@ def create_task(title: str, agent_id: str = "ORIN", action: str = "plan", approv
     try:
         conn.execute(
             "INSERT INTO tasks (id, title, agent_id, status, autonomy_level, created_at, result) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (tid, title.strip(), agent_id.upper(), status, auth["level"], time.time(), json.dumps(auth)),
+            (tid, title.strip(), agent_id.upper(), status, auth["level"], time.time(), json.dumps({"auth": auth, "action": action})),
         )
         conn.execute(
             "INSERT INTO audit_events (ts, agent_id, action, decision, detail) VALUES (?, ?, ?, ?, ?)",
@@ -128,17 +128,68 @@ def create_task(title: str, agent_id: str = "ORIN", action: str = "plan", approv
     return {"id": tid, "title": title, "agent_id": agent_id.upper(), "status": status, "auth": auth}
 
 
+
+def approve_task(task_id: str, db_path: Path = DB_PATH) -> dict[str, Any] | None:
+    """Approve one pending task as an explicit authenticated user action."""
+    conn = _init_db(db_path)
+    try:
+        row = conn.execute("SELECT title, agent_id, status, autonomy_level, result FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        if row is None:
+            return None
+        title, agent_id, status, level, raw_result = row
+        if status != "WAITING_APPROVAL":
+            return {"ok": False, "id": task_id, "status": status, "reason": "Only a task waiting for approval can be approved"}
+        metadata = json.loads(raw_result or "{}")
+        action = str(metadata.get("action") or "")
+        auth = AutonomyPolicyEngine.authorize(agent_id, action, approved=True)
+        if not auth.get("allowed"):
+            return {"ok": False, "id": task_id, "status": status, "reason": auth.get("reason", "Approval policy rejected this task")}
+        metadata["auth"] = auth
+        metadata["approved_at"] = time.time()
+        conn.execute("UPDATE tasks SET status = 'APPROVED', result = ? WHERE id = ? AND status = 'WAITING_APPROVAL'", (json.dumps(metadata), task_id))
+        conn.execute("INSERT INTO audit_events (ts, agent_id, action, decision, detail) VALUES (?, ?, ?, ?, ?)", (time.time(), agent_id, action, "APPROVED", f"User approved task {task_id}: {title}"))
+        conn.commit()
+        return {"ok": True, "id": task_id, "title": title, "agent_id": agent_id, "status": "APPROVED", "autonomy_level": level, "action": action}
+    finally:
+        conn.close()
+
+def record_task_runtime(task_id: str, runtime_task_id: str, runtime_status: str, error: str = "", db_path: Path = DB_PATH) -> bool:
+    """Link an ORIN control-plane task to the shared TaskEngine record."""
+    conn = _init_db(db_path)
+    try:
+        row = conn.execute("SELECT result FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        if row is None:
+            return False
+        metadata = json.loads(row[0] or "{}")
+        metadata["runtime_task_id"] = runtime_task_id
+        metadata["runtime_status"] = runtime_status
+        if error:
+            metadata["dispatch_error"] = error[:500]
+        conn.execute("UPDATE tasks SET status = ?, result = ? WHERE id = ?", ("DISPATCHED" if runtime_task_id else "DISPATCH_FAILED", json.dumps(metadata), task_id))
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
 def list_recent_tasks(limit: int = 15, db_path: Path = DB_PATH) -> list[dict[str, Any]]:
     conn = _init_db(db_path)
     try:
         rows = conn.execute(
-            "SELECT id, title, agent_id, status, autonomy_level, created_at FROM tasks ORDER BY created_at DESC LIMIT ?",
+            "SELECT id, title, agent_id, status, autonomy_level, created_at, result FROM tasks ORDER BY created_at DESC LIMIT ?",
             (limit,),
         ).fetchall()
-        return [
-            {"id": r[0], "title": r[1], "agent_id": r[2], "status": r[3], "autonomy_level": r[4], "created_at": r[5]}
-            for r in rows
-        ]
+        items = []
+        for r in rows:
+            item = {"id": r[0], "title": r[1], "agent_id": r[2], "status": r[3], "autonomy_level": r[4], "created_at": r[5]}
+            try:
+                metadata = json.loads(r[6] or "{}")
+                item["runtime_task_id"] = metadata.get("runtime_task_id")
+                item["runtime_status"] = metadata.get("runtime_status")
+                item["dispatch_error"] = metadata.get("dispatch_error")
+            except (TypeError, ValueError):
+                pass
+            items.append(item)
+        return items
     finally:
         conn.close()
 
