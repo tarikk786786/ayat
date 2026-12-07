@@ -71,7 +71,9 @@ Key adaptation decisions:
 
 ## Additional security hardening on this branch
 
-The dashboard task-create endpoint previously passed the browser's `approved` boolean directly into the ORIN authorization function. It now always creates through the unapproved path; the client cannot self-assert that a sensitive operation was approved. This is a narrow hardening fix. The separate approval endpoint and TaskEngine bridge still require the full action-bound approval and task-linking implementation described in the blueprint.
+The dashboard task-create endpoint no longer trusts a browser-supplied `approved` boolean. The `/api/tasks` path now stores the requested action with the task, classifies both the declared action and visible task text, fails closed on unknown actions, and requires the authenticated approval endpoint for pending tasks. Approval is recorded against the existing task row and audited; approved work is dispatched through `core.tasks.desktop.ensure()` into the existing singleton TaskEngine, with the runtime task ID/status linked back to the ORIN record. Repeated approval is rejected.
+
+Other dashboard routes that previously accepted a client `approved` boolean (smart-home voice, routines, capability creation and terminal execution) now force `approved=False`. This is intentionally fail-closed: those routes need their own action-bound approval UX before sensitive actions can be enabled from the remote dashboard. The ORIN bridge currently maps approved dashboard work to the existing `general` TaskEngine profile; specialist-to-specialist routing is not yet implemented.
 
 ## Repair branch changes
 
@@ -110,7 +112,7 @@ For local-only mode, enable the existing AYAT setting and confirm that the selec
 
 1. Runtime baseline: run tests, import checks, startup checks and dashboard smoke tests on Windows; fix failures before new features.
 2. Shared provider service: centralize model invocation, provider health, deadlines, retries, streaming and metrics without breaking Gemini Live.
-3. Task engine bridge: connect ORIN authorization and specialist routing to persistent TaskEngine; add server-side approval state and status synchronization.
+3. Task engine bridge: ORIN dashboard task creation, explicit approval, audit and persistent TaskEngine linkage are implemented on this branch; next add verified specialist-profile mapping and action-bound approval UX for the other remote action routes.
 4. Conversation service contract: make desktop and web use shared prompt, memory, emotion, language and event services.
 5. Voice session manager: unify device selection, language, VAD, wake-word policy, barge-in and fallback status while retaining desktop and browser transports.
 6. MCP runtime: implement real protocol transports and secure tool invocation.
