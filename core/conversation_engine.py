@@ -53,7 +53,30 @@ def _try_llm_reply(user_text: str, history: list[dict[str, Any]], language: str,
     #    (Groq -> OpenRouter -> NVIDIA NIM -> DeepSeek -> HuggingFace -> AIMLAPI -> OpenAI)
     cfg = load_api_keys()
     preferred = os.getenv("DEFAULT_LLM_PROVIDER", "").strip()
+    provider_settings = cfg.get("providers") or {}
+    if not preferred and cfg.get("local_only"):
+        # Local-only mode must prefer the local OpenAI-compatible runtime.
+        preferred = os.getenv("LOCAL_LLM_PROVIDER", "ollama").strip()
+    if not preferred:
+        active = str(provider_settings.get("active") or "").strip().lower()
+        aliases = {
+            "google gemini": "gemini",
+            "google gemini live": "gemini",
+            "groq inference": "groq",
+            "openrouter": "openrouter",
+            "deepseek": "deepseek",
+            "openai": "openai",
+            "ollama": "ollama",
+            "lm studio": "ollama",
+        }
+        preferred = aliases.get(active, active)
     chain = orch.build_provider_chain(preferred=preferred)
+    # The saved local model selection should be respected when local-only mode is on.
+    saved_local_model = str(provider_settings.get("llm_model") or "").strip()
+    if cfg.get("local_only") and saved_local_model:
+        for provider in chain:
+            if provider["id"] == "ollama":
+                provider["model"] = saved_local_model
     if chain:
         import httpx
         from core.event_bus import publish as publish_event
