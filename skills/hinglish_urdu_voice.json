@@ -1,0 +1,17 @@
+{
+  "name": "hinglish_urdu_voice",
+  "category": "Hinglish & Urdu Voice",
+  "version": "1.0.0",
+  "purpose": "Indian female multilingual voice companion (Hindi, Hinglish, Urdu, English)",
+  "permissions": [
+    "audio"
+  ],
+  "dependencies": [
+    "sounddevice"
+  ],
+  "os": [
+    "Windows",
+    "macOS",
+    "Linux"
+  ]
+}

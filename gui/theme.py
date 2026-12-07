@@ -85,8 +85,9 @@ def _read_full_config() -> dict:
 
 # Single source of truth for the release name — the window title, the header
 # badge and the readme must never disagree again.
-APP_VERSION  = "MARK LVIII"
-APP_PROTOCOL = APP_VERSION.split()[-1]
+APP_VERSION  = "AYAT"
+APP_PROTOCOL = "Your world, understood."
+APP_CREATOR  = "Created by Tarik Islam"
 
 _DEFAULT_W, _DEFAULT_H = 980, 700
 _MIN_W,     _MIN_H     = 820, 580
@@ -97,31 +98,28 @@ _OS = platform.system()  # "Windows" | "Darwin" | "Linux"
 
 
 class C:
-    BG        = "#00060a"
-    PANEL     = "#010d14"
-    PANEL2    = "#010f18"
-    BORDER    = "#0d3347"
-    BORDER_B  = "#1a5c7a"
-    BORDER_A  = "#0f4060"
-    PRI       = "#00d4ff"
-    PRI_DIM   = "#007a99"
-    PRI_GHO   = "#001f2e"
-    ACC       = "#ff6b00"
-    ACC2      = "#ffcc00"
-    # Mark 58 Deck: what needs attention (a value running high, the voice while
-    # it speaks). Not linked to the accent the user picks, on purpose: amber
-    # has to stay amber against any cyan, green or violet.
-    AMB       = "#ffb547"
-    GREEN     = "#00ff88"
-    GREEN_D   = "#00aa55"
-    RED       = "#ff3355"
-    MUTED_C   = "#ff3366"
-    TEXT      = "#8ffcff"
-    TEXT_DIM  = "#3a8a9a"
-    TEXT_MED  = "#5ab8cc"
-    WHITE     = "#d8f8ff"
-    DARK      = "#000d14"
-    BAR_BG    = "#011520"
+    BG        = "#171A1E"
+    PANEL     = "#122422"
+    PANEL2    = "#103B36"
+    BORDER    = "#24544D"
+    BORDER_B  = "#C5A46D"
+    BORDER_A  = "#1B4A43"
+    PRI       = "#C5A46D"
+    PRI_DIM   = "#8E7347"
+    PRI_GHO   = "#1B332E"
+    ACC       = "#103B36"
+    ACC2      = "#D8BE8B"
+    AMB       = "#D9A441"
+    GREEN     = "#38B889"
+    GREEN_D   = "#1F7A5A"
+    RED       = "#D9534F"
+    MUTED_C   = "#C94A5A"
+    TEXT      = "#F7F2E7"
+    TEXT_DIM  = "#8E9994"
+    TEXT_MED  = "#C7C0B0"
+    WHITE     = "#F7F2E7"
+    DARK      = "#101417"
+    BAR_BG    = "#102825"
 
 
 # Keys tied to the accent colour — status colours (ACC, GREEN, RED…) stay fixed

@@ -1,0 +1,558 @@
+import React, { useEffect, useState } from 'react'
+import { Check, Download, Folder, Play, Plus, RefreshCw, RotateCcw, Shield, Trash2, Volume2 } from 'lucide-react'
+
+interface CommonProps {
+  authHeaders: () => HeadersInit
+  onError: (msg: string) => void
+}
+
+export const VoiceStudioPanel: React.FC<
+  CommonProps & {
+    preferredVoice: string
+    setPreferredVoice: (v: string) => void
+    voiceStyle: string
+    setVoiceStyle: (s: string) => void
+    voiceSpeed: number
+    setVoiceSpeed: (n: number) => void
+  }
+> = ({ authHeaders, onError, preferredVoice, setPreferredVoice, voiceStyle, setVoiceStyle, voiceSpeed, setVoiceSpeed }) => {
+  const [text, setText] = useState('Assalamu Alaikum Tarik! Main AYAT hoon, aapki awaaz aur dill ki saathi.')
+  const [diag, setDiag] = useState<any>(null)
+  const [synthResult, setSynthResult] = useState<any>(null)
+  const [micLevel, setMicLevel] = useState(0)
+  const [testingMic, setTestingMic] = useState(false)
+
+  const loadDiag = async () => {
+    try {
+      const r = await fetch('/api/voice/diagnostics', { headers: authHeaders() })
+      if (r.ok) setDiag(await r.json())
+    } catch {}
+  }
+
+  useEffect(() => {
+    loadDiag()
+  }, [])
+
+  const testSpeaker = async () => {
+    onError('')
+    try {
+      const r = await fetch('/api/voice/synthesize', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ text, preferred_voice: preferredVoice, style: voiceStyle, emotion: 'affectionate', speed: voiceSpeed }),
+      })
+      if (!r.ok) throw new Error(`Voice HTTP ${r.status}`)
+      const d = await r.json()
+      setSynthResult(d)
+      if (d.ok && d.audio_b64) {
+        const a = new Audio(`data:audio/wav;base64,${d.audio_b64}`)
+        await a.play()
+      }
+    } catch (e: any) {
+      onError(e.message)
+    }
+  }
+
+  const testMic = async () => {
+    if (testingMic) return
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      setTestingMic(true)
+      const Ctx = window.AudioContext || (window as any).webkitAudioContext
+      const ctx = new Ctx()
+      const src = ctx.createMediaStreamSource(stream)
+      const analyser = ctx.createAnalyser()
+      src.connect(analyser)
+      const data = new Uint8Array(analyser.frequencyBinCount)
+      const start = Date.now()
+      const loop = () => {
+        if (Date.now() - start > 3500) {
+          stream.getTracks().forEach((t) => t.stop())
+          ctx.close()
+          setTestingMic(false)
+          setMicLevel(0)
+          return
+        }
+        analyser.getByteFrequencyData(data)
+        const avg = data.reduce((a, b) => a + b, 0) / Math.max(1, data.length)
+        setMicLevel(Math.min(100, Math.round((avg / 128) * 100)))
+        requestAnimationFrame(loop)
+      }
+      loop()
+    } catch (e: any) {
+      onError(`Microphone permission/device error: ${e.message}`)
+    }
+  }
+
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Voice Studio (VEXYL Divya &amp; Zainab)</h2>
+        <button onClick={loadDiag} style={{ padding: '4px 9px', borderRadius: 6, background: '#171A1E', color: '#C5A46D', border: '1px solid rgba(197,164,109,0.3)', cursor: 'pointer', fontSize: 11 }}>
+          <RefreshCw size={12} /> Refresh Status
+        </button>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+        <label style={{ fontSize: 11, color: '#C7C0B0' }}>
+          Voice Profile
+          <select value={preferredVoice} onChange={(e) => setPreferredVoice(e.target.value)} style={{ width: '100%', marginTop: 4, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}>
+            <option value="">Auto (Divya / Zainab)</option>
+            <option value="vexyl_divya">VEXYL Divya (Hindi/Hinglish)</option>
+            <option value="vexyl_zainab">VEXYL Zainab (Urdu)</option>
+            <option value="simran">Sarvam Simran</option>
+            <option value="gul">Azure Gul (Urdu)</option>
+            <option value="aoede">Gemini Live Aoede</option>
+          </select>
+        </label>
+        <label style={{ fontSize: 11, color: '#C7C0B0' }}>
+          Speaking Style
+          <select value={voiceStyle} onChange={(e) => setVoiceStyle(e.target.value)} style={{ width: '100%', marginTop: 4, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}>
+            <option value="warm">Warm (Sweet &amp; Gentle)</option>
+            <option value="affectionate">Affectionate</option>
+            <option value="default">Default (Clear)</option>
+          </select>
+        </label>
+        <label style={{ fontSize: 11, color: '#C7C0B0' }}>
+          Speed ({voiceSpeed.toFixed(2)}x)
+          <input type="range" min="0.7" max="1.3" step="0.05" value={voiceSpeed} onChange={(e) => setVoiceSpeed(parseFloat(e.target.value))} style={{ width: '100%', marginTop: 8 }} />
+        </label>
+      </div>
+
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input value={text} onChange={(e) => setText(e.target.value)} style={{ flex: 1, padding: 8, borderRadius: 6, border: '1px solid rgba(197,164,109,0.3)', background: '#171A1E', color: '#F7F2E7', fontSize: 12 }} />
+        <button onClick={testSpeaker} style={{ padding: '8px 12px', borderRadius: 6, border: 'none', background: '#C5A46D', color: '#171A1E', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <Volume2 size={14} /> Test Speaker
+        </button>
+        <button onClick={testMic} style={{ padding: '8px 12px', borderRadius: 6, border: '1px solid #38B889', background: '#171A1E', color: '#38B889', fontWeight: 700, cursor: 'pointer' }}>
+          {testingMic ? `Mic: ${micLevel}%` : 'Test Mic'}
+        </button>
+      </div>
+
+      {synthResult && (
+        <div style={{ fontSize: 11, padding: 8, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(56,184,137,0.3)' }}>
+          Engine: <b>{synthResult.engine}</b> · Speaker: <b>{synthResult.speaker}</b> · Lang: {synthResult.language} · Latency: {synthResult.latency_ms}ms
+          {synthResult.note && <div style={{ color: '#D9A441', marginTop: 3 }}>{synthResult.note}</div>}
+        </div>
+      )}
+
+      {diag && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8, fontSize: 11 }}>
+          <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>
+            <b style={{ color: '#C5A46D' }}>VEXYL-TTS Server</b>
+            <div>Status: <span style={{ color: diag.vexyl_tts?.online ? '#38B889' : '#D9A441' }}>{diag.vexyl_tts?.status}</span></div>
+            <div>Speakers: Divya (hi/en), Zainab (ur)</div>
+          </div>
+          <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>
+            <b style={{ color: '#C5A46D' }}>STT &amp; VAD</b>
+            <div>Faster-Whisper: {diag.stt_engines?.faster_whisper?.installed ? 'INSTALLED' : 'NOT INSTALLED'}</div>
+            <div>Silero VAD: {diag.stt_engines?.silero_vad?.installed ? 'INSTALLED' : 'NOT INSTALLED'}</div>
+            <div>Browser Web Speech: READY</div>
+          </div>
+          <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>
+            <b style={{ color: '#C5A46D' }}>Audio Hardware</b>
+            <div>Inputs: {diag.audio_devices?.inputs?.length || 0} · Outputs: {diag.audio_devices?.outputs?.length || 0}</div>
+            <div>Windows SAPI: {diag.windows_sapi?.available ? 'AVAILABLE' : 'N/A'}</div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export const MemoryExplorerPanel: React.FC<CommonProps> = ({ authHeaders, onError }) => {
+  const [mem, setMem] = useState<Record<string, Record<string, any>>>({})
+  const [q, setQ] = useState('')
+  const [cat, setCat] = useState('notes')
+  const [key, setKey] = useState('')
+  const [val, setVal] = useState('')
+
+  const load = async (query = q) => {
+    try {
+      const r = await fetch(`/api/memory?q=${encodeURIComponent(query)}`, { headers: authHeaders() })
+      if (!r.ok) throw new Error(`Memory HTTP ${r.status}`)
+      const d = await r.json()
+      setMem(d.memory || {})
+    } catch (e: any) {
+      onError(e.message)
+    }
+  }
+
+  useEffect(() => {
+    load('')
+  }, [])
+
+  const save = async () => {
+    if (!key.trim() || !val.trim()) return
+    const r = await fetch('/api/memory', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ category: cat, key, value: val }),
+    })
+    if (r.ok) {
+      setKey('')
+      setVal('')
+      load()
+    }
+  }
+
+  const remove = async (c: string, k: string) => {
+    const r = await fetch(`/api/memory/${encodeURIComponent(c)}/${encodeURIComponent(k)}`, { method: 'DELETE', headers: authHeaders() })
+    if (r.ok) load()
+  }
+
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Persistent Memory Explorer</h2>
+      <div style={{ display: 'flex', gap: 6 }}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search memory..." style={{ flex: 1, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
+        <button onClick={() => load(q)} style={{ padding: '6px 12px', borderRadius: 6, background: '#C5A46D', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Search</button>
+      </div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <select value={cat} onChange={(e) => setCat(e.target.value)} style={{ padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}>
+          {['identity', 'preferences', 'projects', 'relationships', 'wishes', 'notes'].map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
+        <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="Key..." style={{ width: 120, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
+        <input value={val} onChange={(e) => setVal(e.target.value)} placeholder="Value..." style={{ flex: 1, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
+        <button onClick={save} style={{ padding: '6px 12px', borderRadius: 6, background: '#38B889', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Save</button>
+      </div>
+      <div style={{ display: 'grid', gap: 6, maxHeight: 280, overflowY: 'auto' }}>
+        {Object.entries(mem).map(([c, entries]) =>
+          Object.entries(entries || {}).map(([k, entry]: [string, any]) => (
+            <div key={`${c}.${k}`} style={{ padding: 8, borderRadius: 6, background: '#171A1E', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
+              <div>
+                <span style={{ color: '#C5A46D', fontWeight: 700 }}>[{c}] {k}:</span> {entry?.value}
+              </div>
+              <button onClick={() => remove(c, k)} aria-label={`Delete ${k}`} style={{ background: 'transparent', border: 'none', color: '#D9534F', cursor: 'pointer' }}>
+                <Trash2 size={13} />
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
+
+export const AgentsTasksPanel: React.FC<CommonProps> = ({ authHeaders, onError }) => {
+  const [agents, setAgents] = useState<any[]>([])
+  const [tasks, setTasks] = useState<any[]>([])
+  const [title, setTitle] = useState('')
+  const [agentId, setAgentId] = useState('ORIN')
+  const [action, setAction] = useState('plan')
+
+  const load = async () => {
+    try {
+      const r = await fetch('/api/agents', { headers: authHeaders() })
+      if (!r.ok) throw new Error(`Agents HTTP ${r.status}`)
+      const d = await r.json()
+      setAgents(d.agents || [])
+      setTasks(d.recent_tasks || [])
+    } catch (e: any) {
+      onError(e.message)
+    }
+  }
+
+  useEffect(() => {
+    load()
+  }, [])
+
+  const dispatch = async () => {
+    if (!title.trim()) return
+    const r = await fetch('/api/tasks', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ title, agent_id: agentId, action }),
+    })
+    if (r.ok) {
+      setTitle('')
+      load()
+    }
+  }
+
+  const approve = async (id: string) => {
+    const r = await fetch(`/api/tasks/${encodeURIComponent(id)}/approve`, { method: 'POST', headers: authHeaders() })
+    if (r.ok) load()
+  }
+
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>ORIN 7-Agent Control Plane &amp; Task Queue</h2>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <select value={agentId} onChange={(e) => setAgentId(e.target.value)} style={{ padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}>
+          {agents.map((a) => (
+            <option key={a.id} value={a.id}>{a.id}</option>
+          ))}
+        </select>
+        <select value={action} onChange={(e) => setAction(e.target.value)} style={{ padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}>
+          <option value="plan">plan (L0)</option>
+          <option value="search">search (L1)</option>
+          <option value="write">write (L2)</option>
+          <option value="install">install (L3)</option>
+        </select>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Task description..." style={{ flex: 1, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
+        <button onClick={dispatch} style={{ padding: '6px 12px', borderRadius: 6, background: '#C5A46D', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Dispatch</button>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 6 }}>
+        {agents.map((a) => (
+          <div key={a.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11 }}>
+            <div style={{ fontWeight: 700, color: '#C5A46D' }}>{a.name}</div>
+            <div style={{ color: '#8E9994' }}>{a.role}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'grid', gap: 6, maxHeight: 180, overflowY: 'auto' }}>
+        {tasks.map((t) => (
+          <div key={t.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span><b>[{t.agent_id}]</b> {t.title} · <span style={{ color: t.status === 'WAITING_APPROVAL' ? '#D9A441' : '#38B889' }}>{t.status}</span></span>
+            {t.status === 'WAITING_APPROVAL' && (
+              <button onClick={() => approve(t.id)} style={{ padding: '3px 8px', borderRadius: 4, background: '#38B889', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+                <Check size={11} /> Approve
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export const McpAutomationsPanel: React.FC<CommonProps> = ({ authHeaders, onError }) => {
+  const [servers, setServers] = useState<any[]>([])
+  const [autos, setAutos] = useState<any[]>([])
+  const [mcpName, setMcpName] = useState('')
+  const [mcpEndpoint, setMcpEndpoint] = useState('')
+  const [autoName, setAutoName] = useState('')
+
+  const load = async () => {
+    try {
+      const [r1, r2] = await Promise.all([
+        fetch('/api/mcp', { headers: authHeaders() }),
+        fetch('/api/automations', { headers: authHeaders() }),
+      ])
+      if (r1.ok) setServers((await r1.json()).servers || [])
+      if (r2.ok) setAutos((await r2.json()).automations || [])
+    } catch (e: any) {
+      onError(e.message)
+    }
+  }
+
+  useEffect(() => {
+    load()
+  }, [])
+
+  const addMcp = async () => {
+    if (!mcpName.trim() || !mcpEndpoint.trim()) return
+    const r = await fetch('/api/mcp', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ name: mcpName, transport: 'http', endpoint: mcpEndpoint }),
+    })
+    if (r.ok) {
+      setMcpName('')
+      setMcpEndpoint('')
+      load()
+    }
+  }
+
+  const toggleMcp = async (id: string, enabled: boolean) => {
+    await fetch(`/api/mcp/${encodeURIComponent(id)}/toggle`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ enabled }),
+    })
+    load()
+  }
+
+  const addAuto = async () => {
+    if (!autoName.trim()) return
+    await fetch('/api/automations', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ name: autoName, trigger_type: 'manual', schedule_or_event: 'on_demand' }),
+    })
+    setAutoName('')
+    load()
+  }
+
+  const runAuto = async (id: string) => {
+    await fetch(`/api/automations/${encodeURIComponent(id)}/run`, { method: 'POST', headers: authHeaders() })
+    load()
+  }
+
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>MCP Servers &amp; Automations</h2>
+      <div style={{ display: 'flex', gap: 6 }}>
+        <input value={mcpName} onChange={(e) => setMcpName(e.target.value)} placeholder="MCP Name..." style={{ width: 140, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
+        <input value={mcpEndpoint} onChange={(e) => setMcpEndpoint(e.target.value)} placeholder="Endpoint URL or command..." style={{ flex: 1, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
+        <button onClick={addMcp} style={{ padding: '6px 10px', borderRadius: 6, background: '#C5A46D', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Add MCP</button>
+      </div>
+      <div style={{ display: 'grid', gap: 6 }}>
+        {servers.map((s) => (
+          <div key={s.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <b style={{ color: '#C5A46D' }}>{s.name}</b> ({s.transport}) · <span style={{ color: '#8E9994' }}>{s.endpoint}</span>
+            </div>
+            <button onClick={() => toggleMcp(s.id, !s.enabled)} style={{ padding: '3px 8px', borderRadius: 4, border: 'none', background: s.enabled ? '#38B889' : '#D9534F', color: '#171A1E', fontWeight: 700, cursor: 'pointer' }}>
+              {s.enabled ? 'ACTIVE' : 'DISABLED'}
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+        <input value={autoName} onChange={(e) => setAutoName(e.target.value)} placeholder="New automation routine..." style={{ flex: 1, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
+        <button onClick={addAuto} style={{ padding: '6px 10px', borderRadius: 6, background: '#38B889', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}><Plus size={12} /> Create</button>
+      </div>
+      <div style={{ display: 'grid', gap: 6 }}>
+        {autos.map((a) => (
+          <div key={a.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span><b>{a.name}</b> ({a.trigger_type})</span>
+            <button onClick={() => runAuto(a.id)} style={{ padding: '3px 8px', borderRadius: 4, background: '#C5A46D', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}><Play size={11} /> Run</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export const FileManagerPanel: React.FC<CommonProps> = ({ authHeaders, onError }) => {
+  const [subpath, setSubpath] = useState('')
+  const [items, setItems] = useState<any[]>([])
+  const [preview, setPreview] = useState<{ path: string; content: string } | null>(null)
+
+  const loadDir = async (p: string) => {
+    try {
+      const r = await fetch(`/api/files/workspace?subpath=${encodeURIComponent(p)}`, { headers: authHeaders() })
+      if (!r.ok) throw new Error(`Files HTTP ${r.status}`)
+      const d = await r.json()
+      setSubpath(p)
+      setItems(d.items || [])
+    } catch (e: any) {
+      onError(e.message)
+    }
+  }
+
+  const openFile = async (rel: string) => {
+    const r = await fetch(`/api/files/read?path=${encodeURIComponent(rel)}`, { headers: authHeaders() })
+    if (r.ok) setPreview(await r.json())
+    else onError(`Cannot preview ${rel}`)
+  }
+
+  useEffect(() => {
+    loadDir('')
+  }, [])
+
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Workspace File Manager ({subpath || '/'})</h2>
+        {subpath && (
+          <button onClick={() => loadDir(subpath.split('/').slice(0, -1).join('/'))} style={{ padding: '4px 8px', borderRadius: 4, background: '#171A1E', color: '#C5A46D', border: '1px solid rgba(197,164,109,0.3)', cursor: 'pointer', fontSize: 11 }}>
+            Up
+          </button>
+        )}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+        {items.map((it) => (
+          <button
+            key={it.rel_path}
+            onClick={() => (it.is_dir ? loadDir(it.rel_path) : openFile(it.rel_path))}
+            style={{ textAlign: 'left', padding: 8, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(197,164,109,0.2)', color: '#F7F2E7', fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
+          >
+            {it.is_dir ? <Folder size={13} color="#C5A46D" /> : null}
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.name}</span>
+          </button>
+        ))}
+      </div>
+      {preview && (
+        <pre style={{ margin: 0, padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, maxHeight: 180, overflow: 'auto', whiteSpace: 'pre-wrap' }}>
+          {preview.content}
+        </pre>
+      )}
+    </div>
+  )
+}
+
+export const SecurityBackupPanel: React.FC<
+  CommonProps & {
+    token: string
+    setToken: (t: string) => void
+    reducedMotion: boolean
+    setReducedMotion: (b: boolean) => void
+    force2D: boolean
+    setForce2D: (b: boolean) => void
+    onResetLayout: () => void
+  }
+> = ({ authHeaders, onError, token, setToken, reducedMotion, setReducedMotion, force2D, setForce2D, onResetLayout }) => {
+  const [backups, setBackups] = useState<any[]>([])
+
+  const loadBackups = async () => {
+    try {
+      const r = await fetch('/api/backup', { headers: authHeaders() })
+      if (r.ok) setBackups((await r.json()).backups || [])
+    } catch {}
+  }
+
+  useEffect(() => {
+    loadBackups()
+  }, [])
+
+  const runBackup = async () => {
+    try {
+      const r = await fetch('/api/backup', { method: 'POST', headers: authHeaders() })
+      if (!r.ok) throw new Error(`Backup HTTP ${r.status}`)
+      await loadBackups()
+    } catch (e: any) {
+      onError(e.message)
+    }
+  }
+
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Security, Backups &amp; Accessibility</h2>
+      <div>
+        <div style={{ fontSize: 12, marginBottom: 4, color: '#C7C0B0' }}>Session Bearer Token (from /login)</div>
+        <input
+          value={token}
+          onChange={(e) => {
+            setToken(e.target.value)
+            sessionStorage.setItem('ayat_token', e.target.value)
+            sessionStorage.setItem('jarvis_token', e.target.value)
+          }}
+          placeholder="Bearer token..."
+          style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid rgba(197,164,109,0.3)', background: '#171A1E', color: '#F7F2E7' }}
+        />
+      </div>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+        <input type="checkbox" checked={reducedMotion} onChange={(e) => setReducedMotion(e.target.checked)} />
+        Reduced Motion Mode
+      </label>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+        <input type="checkbox" checked={force2D} onChange={(e) => setForce2D(e.target.checked)} />
+        Force 2D Fallback (Disable WebGL)
+      </label>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button onClick={runBackup} style={{ padding: '7px 12px', borderRadius: 6, border: 'none', background: '#C5A46D', color: '#171A1E', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <Shield size={14} /> Create DB Backup
+        </button>
+        <button onClick={onResetLayout} style={{ padding: '7px 12px', borderRadius: 6, border: '1px solid rgba(197,164,109,0.35)', background: '#171A1E', color: '#F7F2E7', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <RotateCcw size={14} /> Reset Window Layout
+        </button>
+      </div>
+      {backups.length > 0 && (
+        <div style={{ display: 'grid', gap: 4, fontSize: 11 }}>
+          {backups.map((b) => (
+            <div key={b.file} style={{ padding: 6, borderRadius: 4, background: '#171A1E', display: 'flex', justifyContent: 'space-between' }}>
+              <span><Download size={11} /> {b.file}</span>
+              <span style={{ color: '#8E9994' }}>{b.size_kb} KB</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

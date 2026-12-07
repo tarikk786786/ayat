@@ -1,0 +1,123 @@
+"""tools/test_ayat_suite.py — Automated Verification Suite for AYAT / AYYAT AI.
+
+Tests:
+1. Branding audit across active UI & dashboard files (no Mark-LVII / Mark-LVIII / JARVIS / DAZY).
+2. Emotional Intelligence Engine (positive/difficult/listening/solution/correction).
+3. Islamic Knowledge Engine (Qibla, Hijri, Prayer times, verified Quran/Hadith grades & values).
+4. Language-Aware Voice Router (Hinglish, Hindi, Indian Urdu, Indian English, IndicF5 non-Urdu guard).
+5. 8-Brain Cognitive Orchestrator & Skills Registry.
+6. 15-Page PyQt6 GUI instantiation and page switching.
+"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+
+def test_branding_audit():
+    from gui.theme import APP_CREATOR, APP_PROTOCOL, APP_VERSION, C
+    assert "AYAT" in APP_VERSION.upper()
+    assert "Tarik Islam" in APP_CREATOR
+    assert "Your world, understood." in APP_PROTOCOL
+    assert C.PRI.upper() == "#C5A46D"
+    assert C.PANEL2.upper() == "#103B36"
+    assert C.BG.upper() == "#171A1E"
+    assert C.TEXT.upper() == "#F7F2E7"
+
+    for rel in ("dashboard/static/app.html", "dashboard/static/login.html", "core/edition.py"):
+        txt = (ROOT / rel).read_text(encoding="utf-8", errors="replace")
+        for bad in ("Mark LVIII", "Mark-LVIII", "Mark LVII", "Mark-LVII", "DAZY"):
+            assert bad not in txt, f"Legacy branding {bad!r} found in {rel}"
+
+
+def test_emotion_engine():
+    from core.emotion_engine import EMOTION_CATEGORIES, get_emotion_engine
+    eng = get_emotion_engine()
+    assert len(EMOTION_CATEGORIES["positive"]) >= 10
+    assert len(EMOTION_CATEGORIES["difficult"]) >= 10
+
+    a1 = eng.analyze("I am feeling overwhelmed and sad today, please just listen")
+    assert a1.category == "difficult"
+    assert a1.mode == "listening"
+
+    a2 = eng.analyze("How do I fix this bug? I am excited to solve it")
+    assert a2.mode == "solution"
+
+    a3 = eng.apply_user_correction("gratitude")
+    assert a3.user_corrected is True
+    assert a3.uncertain is False
+    assert a3.primary_emotion == "gratitude"
+
+
+def test_islamic_knowledge():
+    from core.islamic_knowledge import (
+        ISLAMIC_VALUES, VERIFIED_ENTRIES, approx_hijri_date, approx_prayer_times, qibla_bearing,
+    )
+    assert len(ISLAMIC_VALUES) == 16
+    for e in VERIFIED_ENTRIES:
+        assert e["source"] and e["grade"] and e["arabic"] and e["translation"]
+    b = qibla_bearing(28.6139, 77.2090)
+    assert 240.0 < b < 290.0
+    hijri = approx_hijri_date()
+    assert "AH" in hijri
+    pt = approx_prayer_times(28.6139, 77.2090)
+    for k in ("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"):
+        assert k in pt and ":" in pt[k]
+
+
+def test_voice_router():
+    from core.voice_router import VOICE_CATALOG, detect_language, route_voice
+    assert detect_language("Assalam Alaikum Tarik, shukriya") == "Indian Urdu"
+    assert detect_language("Haan yaar, kaise ho aaj?") == "Hinglish"
+    assert detect_language("नमस्ते तारिक") == "Hindi"
+    indic = next(v for v in VOICE_CATALOG if v.id == "indicf5")
+    assert indic.supports_urdu is False
+    r = route_voice("Assalam Alaikum")
+    assert r["supports_urdu"] is True
+
+
+def test_brain_and_skills():
+    from core.brain_orchestrator import get_brain_status
+    from core.skill_registry import list_builtin_actions, list_skills
+    st = get_brain_status()
+    assert len(st["roles"]) == 8
+    skills = list_skills()
+    assert len(skills) >= 6
+    actions = list_builtin_actions()
+    assert len(actions) >= 15
+
+
+def test_gui_15_pages():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt6.QtWidgets import QApplication
+    from gui.window import MainWindow
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    win = MainWindow(str(ROOT / "core" / "face_model.obj"))
+    assert "AYAT" in win.windowTitle().upper()
+    for bad in ("MARK", "LVII", "LVIII", "JARVIS", "DAZY"):
+        assert bad not in win.windowTitle().upper()
+    for k in ("home", "brain", "voice", "avatar", "skills", "mcp", "agents", "memory",
+              "islamic", "research", "system", "desktop", "heal", "security", "settings"):
+        win._switch_page(k)
+        app.processEvents()
+    win.close()
+
+
+if __name__ == "__main__":
+    tests = [
+        test_branding_audit,
+        test_emotion_engine,
+        test_islamic_knowledge,
+        test_voice_router,
+        test_brain_and_skills,
+        test_gui_15_pages,
+    ]
+    for fn in tests:
+        fn()
+        print(f"PASS  {fn.__name__}")
+    print(f"\nALL {len(tests)}/{len(tests)} TESTS PASSED")

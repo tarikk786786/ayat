@@ -24,7 +24,7 @@ from PyQt6.QtCore import (
 from PyQt6.QtGui import (
     QBrush, QColor, QConicalGradient, QDragEnterEvent, QDropEvent, QFont,
     QFontDatabase, QKeySequence, QLinearGradient, QPainter, QPainterPath,
-    QPen, QPixmap, QRadialGradient, QShortcut,
+    QPen, QPixmap, QRadialGradient, QShortcut, QIcon,
 )
 from PyQt6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
@@ -35,6 +35,7 @@ from PyQt6.QtWidgets import (
 
 from gui.theme import (
     API_FILE,
+    APP_CREATOR,
     APP_PROTOCOL,
     APP_VERSION,
     C,
@@ -128,15 +129,18 @@ class MainWindow(QMainWindow):
 
         # Load customization from config
         _cfg = _read_full_config()
-        self._assistant_name: str = (_cfg.get("assistant_name") or "JARVIS").strip()
+        self._assistant_name: str = (_cfg.get("assistant_name") or "AYAT").strip()
         _display = self._assistant_name.upper()
 
         # Apply the saved UI colour BEFORE panels/stylesheets are built
         _ui_color = (_cfg.get("ui_color") or "").strip()
-        if _ui_color and _ui_color.lower() != DEFAULT_UI_COLOR:
+        if _ui_color and _ui_color.lower() != DEFAULT_UI_COLOR.lower():
             apply_ui_accent(_ui_color)
 
-        self.setWindowTitle(f"{_display} — {APP_VERSION}")
+        self.setWindowTitle(f"{_display} — {APP_PROTOCOL}")
+        _ico = Path(__file__).resolve().parent.parent / "config" / "ayat.ico"
+        if _ico.exists():
+            self.setWindowIcon(QIcon(str(_ico)))
         self.setMinimumSize(_MIN_W, _MIN_H)
         self.resize(_DEFAULT_W, _DEFAULT_H)
 
@@ -173,8 +177,11 @@ class MainWindow(QMainWindow):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
         root.addWidget(self._build_header())
+        root.addWidget(self._build_nav_bar())
 
-        body = QHBoxLayout()
+        self._home_widget = QWidget()
+        self._home_widget.setStyleSheet("background: transparent;")
+        body = QHBoxLayout(self._home_widget)
         body.setContentsMargins(10, 10, 10, 10)
         body.setSpacing(10)
 
@@ -376,7 +383,12 @@ class MainWindow(QMainWindow):
         self._right_panel = self._build_right_panel()
         body.addWidget(self._right_panel, stretch=0)
 
-        root.addLayout(body, stretch=1)
+        self._main_stack = QStackedWidget()
+        self._main_stack.setStyleSheet("background: transparent;")
+        self._main_stack.addWidget(self._home_widget)
+        self._pages_map = {"home": self._home_widget}
+        self._init_os_pages()
+        root.addWidget(self._main_stack, stretch=1)
         root.addWidget(self._build_footer())
 
         # Quick-access drawer (floating overlay, built after central widget layout is done)
@@ -458,6 +470,9 @@ class MainWindow(QMainWindow):
         sc_full.activated.connect(self._toggle_fullscreen)
         sc_intr = QShortcut(QKeySequence("Escape"), self)
         sc_intr.activated.connect(self._do_interrupt)
+        sc_cmd = QShortcut(QKeySequence("Ctrl+K"), self)
+        sc_cmd.activated.connect(self._toggle_command_launcher)
+        self._cmd_launcher = None
 
         # Mark 58: the start-up build, and the lines from the panels to the core.
         self._appearance_overlay = None
@@ -927,7 +942,7 @@ class MainWindow(QMainWindow):
             sc.TargetPath       = target
             sc.Arguments        = f'"{args}"'
             sc.WorkingDirectory = work_dir
-            sc.Description      = "J.A.R.V.I.S AI Assistant"
+            sc.Description      = "AYAT — Personal AI Companion"
             sc.IconLocation     = icon_loc
             sc.save()
             return
@@ -942,7 +957,7 @@ class MainWindow(QMainWindow):
             f'sc.TargetPath = "{target}"',
             f'sc.Arguments = Chr(34) & "{args}" & Chr(34)',
             f'sc.WorkingDirectory = "{work_dir}"',
-            'sc.Description = "J.A.R.V.I.S AI Assistant"',
+            'sc.Description = "AYAT — Personal AI Companion"',
             f'sc.IconLocation = "{icon_loc}"',
             'sc.Save',
         ])
@@ -1054,7 +1069,7 @@ class MainWindow(QMainWindow):
         desktop = self._get_desktop_dir()
 
         # Arc-reactor icon (.ico — also exported as .png for Linux/macOS)
-        ico_path = Path(__file__).resolve().parent.parent / "config" / "jarvis.ico"
+        ico_path = Path(__file__).resolve().parent.parent / "config" / "ayat.ico"
         if not ico_path.exists():
             self._build_jarvis_icon(ico_path)
 
@@ -1065,14 +1080,14 @@ class MainWindow(QMainWindow):
             if _os == "Windows":
                 pythonw  = python.parent / "pythonw.exe"
                 target   = str(pythonw if pythonw.exists() else python)
-                lnk      = str(desktop / "J.A.R.V.I.S.lnk")
+                lnk      = str(desktop / "AYAT.lnk")
                 icon_loc = str(ico_path) if ico_path.exists() else f"{target},0"
                 self._create_lnk_windows(lnk, target, str(script),
                                          str(script.parent), icon_loc)
 
             # ── macOS — proper .app bundle (no Terminal window) ───────────────
             elif _os == "Darwin":
-                app     = desktop / "J.A.R.V.I.S.app"
+                app     = desktop / "AYAT.app"
                 mac_dir = app / "Contents" / "MacOS"
                 res_dir = app / "Contents" / "Resources"
                 mac_dir.mkdir(parents=True, exist_ok=True)
@@ -1080,7 +1095,7 @@ class MainWindow(QMainWindow):
 
                 # Launcher executable (bash — runs as background process,
                 # macOS does NOT open Terminal for executables inside .app bundles)
-                launcher = mac_dir / "JARVIS"
+                launcher = mac_dir / "AYAT"
                 launcher.write_text(
                     "#!/usr/bin/env bash\n"
                     f'cd "{script.parent}"\n'
@@ -1095,10 +1110,10 @@ class MainWindow(QMainWindow):
                     '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
                     '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
                     '<plist version="1.0"><dict>\n'
-                    '  <key>CFBundleExecutable</key><string>JARVIS</string>\n'
+                    '  <key>CFBundleExecutable</key><string>AYAT</string>\n'
                     '  <key>CFBundleIdentifier</key>'
-                    '<string>com.jarvis.assistant</string>\n'
-                    '  <key>CFBundleName</key><string>J.A.R.V.I.S</string>\n'
+                    '<string>com.ayat.assistant</string>\n'
+                    '  <key>CFBundleName</key><string>AYAT</string>\n'
                     '  <key>CFBundlePackageType</key><string>APPL</string>\n'
                     '  <key>CFBundleVersion</key><string>1.0</string>\n'
                     '</dict></plist>\n'
@@ -1136,10 +1151,10 @@ class MainWindow(QMainWindow):
                         png_path = ico_path  # fallback to .ico
 
                 icon_line = f"Icon={png_path}\n" if png_path.exists() else ""
-                desk = desktop / "J.A.R.V.I.S.desktop"
+                desk = desktop / "AYAT.desktop"
                 desk.write_text(
                     "[Desktop Entry]\n"
-                    "Name=J.A.R.V.I.S\n"
+                    "Name=AYAT\n"
                     f"Exec={python} {script}\n"
                     f"Path={script.parent}\n"
                     "Type=Application\n"
@@ -1237,6 +1252,173 @@ class MainWindow(QMainWindow):
             self._row_proc.set_value("--")
         self._update_connectors()
 
+    def _toggle_command_launcher(self) -> None:
+        """Toggle the Ctrl+K Universal Search & Command Launcher."""
+        if self._cmd_launcher is None:
+            w = HoloPanel("AYAT UNIVERSAL SEARCH & COMMANDS", "CTRL+K", parent=self.centralWidget())
+            w.setFixedWidth(480)
+            w.setMaximumHeight(420)
+            inp = QLineEdit()
+            inp.setPlaceholderText("Search pages, skills, commands (e.g. Islamic, Voice, 3D Avatar, System)…")
+            inp.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER_B}; padding:8px; border-radius:4px;")
+            w.body.addWidget(inp)
+            res_box = QVBoxLayout()
+            res_box.setSpacing(4)
+            w.body.addLayout(res_box)
+
+            entries = [
+                ("Home HUD (Live 3D Core & Chat)", lambda: self._switch_page("home")),
+                ("AI Brain & 8-Brain Orchestrator", lambda: self._switch_page("brain")),
+                ("Voice Studio (Simran / GulNeural / Aoede)", lambda: self._switch_page("voice")),
+                ("Avatar Studio & Emotion Engine", lambda: self._switch_page("avatar")),
+                ("Switch to 3D Female Avatar", lambda: (self.hud.set_hud_style("face"), self._switch_page("home"))),
+                ("Switch to 3D Reactor Core", lambda: (self.hud.set_hud_style("core"), self._switch_page("home"))),
+                ("Skill & Plugin Center", lambda: self._switch_page("skills")),
+                ("MCP Server Center", lambda: self._switch_page("mcp")),
+                ("Agents & Tasks", lambda: self._switch_page("agents")),
+                ("Memory Ledger", lambda: self._switch_page("memory")),
+                ("Islamic Knowledge (Quran, Hadith, Qibla, Salah)", lambda: self._switch_page("islamic")),
+                ("Research & Reports", lambda: self._switch_page("research")),
+                ("Live System Monitor", lambda: self._switch_page("system")),
+                ("Desktop & Window Manager", lambda: self._switch_page("desktop")),
+                ("Self-Healing Diagnostics", lambda: self._switch_page("heal")),
+                ("Security & Permissions", lambda: self._switch_page("security")),
+                ("Settings & About AYAT", lambda: self._switch_page("settings")),
+                ("Toggle Mute [F4]", self._toggle_mute),
+                ("Toggle Fullscreen [F11]", self._toggle_fullscreen),
+            ]
+
+            def _rebuild(q: str = ""):
+                while res_box.count():
+                    it = res_box.takeAt(0)
+                    if it.widget():
+                        it.widget().deleteLater()
+                ql = q.strip().lower()
+                for label, fn in entries:
+                    if ql and ql not in label.lower():
+                        continue
+                    if res_box.count() >= 8:
+                        break
+                    b = QPushButton(label)
+                    b.setFixedHeight(28)
+                    b.setCursor(Qt.CursorShape.PointingHandCursor)
+                    b.setStyleSheet(btn_css("dim"))
+                    b.clicked.connect(lambda _=False, act=fn: (w.hide(), act()))
+                    res_box.addWidget(b)
+
+            inp.textChanged.connect(_rebuild)
+            inp.returnPressed.connect(lambda: (res_box.itemAt(0).widget().click() if res_box.count() else None))
+            _rebuild("")
+            self._cmd_launcher = w
+            self._cmd_launcher_inp = inp
+
+        w = self._cmd_launcher
+        if w.isVisible():
+            w.hide()
+        else:
+            cw = self.centralWidget()
+            w.move(max(20, (cw.width() - w.width()) // 2), 100)
+            w.show()
+            w.raise_()
+            self._cmd_launcher_inp.setFocus()
+            self._cmd_launcher_inp.selectAll()
+
+    def _build_nav_bar(self) -> QWidget:
+        """AYAT Spatial OS navigation bar across all subsystems."""
+        bar = QWidget()
+        bar.setFixedHeight(36)
+        bar.setStyleSheet(
+            f"background: {C.PANEL}; border-bottom: 1px solid {C.BORDER};"
+        )
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(12, 4, 12, 4)
+        lay.setSpacing(4)
+        self._nav_btns: dict[str, QPushButton] = {}
+        items = [
+            ("home", "HOME"),
+            ("brain", "AI BRAIN"),
+            ("voice", "VOICE"),
+            ("avatar", "AVATAR"),
+            ("skills", "SKILLS"),
+            ("mcp", "MCP"),
+            ("agents", "AGENTS & TASKS"),
+            ("memory", "MEMORY"),
+            ("islamic", "ISLAMIC"),
+            ("research", "RESEARCH"),
+            ("system", "SYSTEM"),
+            ("desktop", "DESKTOP"),
+            ("heal", "SELF-HEAL"),
+            ("security", "SECURITY"),
+            ("settings", "SETTINGS"),
+        ]
+        for key, label in items:
+            b = QPushButton(label)
+            b.setCheckable(True)
+            b.setChecked(key == "home")
+            b.setFixedHeight(26)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setFont(px_font(9, QFont.Weight.DemiBold, spacing=1.0))
+            b.clicked.connect(lambda _=False, k=key: self._switch_page(k))
+            self._nav_btns[key] = b
+            lay.addWidget(b)
+        lay.addStretch()
+        self._style_nav_btns("home")
+        return bar
+
+    def _style_nav_btns(self, active_key: str) -> None:
+        for k, b in self._nav_btns.items():
+            on = (k == active_key)
+            b.setChecked(on)
+            if on:
+                b.setStyleSheet(
+                    f"QPushButton {{ color: {C.DARK}; background: {C.PRI}; "
+                    f"border: 1px solid {C.PRI}; border-radius: 4px; padding: 0 8px; }}"
+                )
+            else:
+                b.setStyleSheet(
+                    f"QPushButton {{ color: {C.TEXT_MED}; background: transparent; "
+                    f"border: 1px solid transparent; border-radius: 4px; padding: 0 8px; }}"
+                    f"QPushButton:hover {{ color: {C.WHITE}; border-color: {C.BORDER}; background: {C.PANEL2}; }}"
+                )
+
+    def _init_os_pages(self) -> None:
+        from gui.pages import (
+            AIBrainPage, AgentTaskPage, AvatarStudioPage, DesktopManagerPage,
+            IslamicKnowledgePage, MCPCenterPage, MemoryPage, ResearchPage,
+            SecurityPage, SelfHealingPage, SettingsPage, SkillCenterPage,
+            SystemMonitorPage, VoiceStudioPage,
+        )
+        mapping = {
+            "brain": AIBrainPage(self),
+            "voice": VoiceStudioPage(self),
+            "avatar": AvatarStudioPage(self),
+            "skills": SkillCenterPage(self),
+            "mcp": MCPCenterPage(self),
+            "agents": AgentTaskPage(self),
+            "memory": MemoryPage(self),
+            "islamic": IslamicKnowledgePage(self),
+            "research": ResearchPage(self),
+            "system": SystemMonitorPage(self),
+            "desktop": DesktopManagerPage(self),
+            "heal": SelfHealingPage(self),
+            "security": SecurityPage(self),
+            "settings": SettingsPage(self),
+        }
+        for key, page in mapping.items():
+            self._pages_map[key] = page
+            self._main_stack.addWidget(page)
+
+    def _switch_page(self, key: str) -> None:
+        page = self._pages_map.get(key)
+        if page is None:
+            return
+        self._style_nav_btns(key)
+        self._main_stack.setCurrentWidget(page)
+        if hasattr(page, "on_show"):
+            page.on_show()
+        if hasattr(self, "_update_connectors"):
+            QTimer.singleShot(0, self._update_connectors)
+
     def _build_header(self) -> QWidget:
         w = HeaderBar()
         w.setFixedHeight(58)
@@ -1254,7 +1436,7 @@ class MainWindow(QMainWindow):
         self._title_lbl.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
         self._title_lbl.setToolTip(self._subtitle(display))
         name_col.addWidget(self._title_lbl)
-        self._sub_lbl = QLabel(f"{APP_VERSION}  ·  PERSONAL AI SYSTEM")
+        self._sub_lbl = QLabel(f"{APP_VERSION}  ·  {APP_PROTOCOL.upper()}  ·  {APP_CREATOR.upper()}")
         self._sub_lbl.setFont(px_font(9, QFont.Weight.DemiBold, spacing=2.2))
         self._sub_lbl.setStyleSheet(f"color: {C.PRI_DIM}; background: transparent;")
         name_col.addWidget(self._sub_lbl)
@@ -1287,8 +1469,7 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _subtitle(display: str) -> str:
-        return ("Just A Rather Very Intelligent System"
-                if display.replace(".", "") == "JARVIS" else "Personal AI Assistant")
+        return "Your world, understood. · Created by Tarik Islam"
 
     def _fit_side_columns(self) -> None:
         """Side columns grow with the window, within limits, so the centre keeps

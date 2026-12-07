@@ -1,0 +1,178 @@
+"""core/orin_control_plane.py — AYAT Local AI Control Plane (ORIN + 6 Specialist Agents).
+
+Coordinates:
+- ORIN (Primary Coordinator: planning, delegation, verification)
+- NOVA (Research: web, GitHub, docs, knowledge extraction)
+- VESK (Execution: browser, desktop, files, terminal, code)
+- LUMA (Vision: camera, screenshots, OCR, visual context)
+- KIRA (Personal AI: conversation, voice, user memory, reminders)
+- DASH (Monitoring: system status, task reports, errors, audit logs)
+- LOOP (Automation: schedules, event triggers, recurring tasks, recovery)
+
+Backed by SQLite (memory/ayat_os.db) with a 4-level autonomy policy (0 Observe,
+1 Routine, 2 Controlled, 3 Sensitive requiring explicit approval) and 3 network modes.
+Created by Tarik Islam.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from gui.theme import BASE_DIR
+
+DB_PATH = BASE_DIR / "memory" / "ayat_os.db"
+
+NETWORK_MODES = ("offline", "local_network", "internet_research")
+
+
+@dataclass(frozen=True)
+class SpecialistAgent:
+    id: str
+    name: str
+    role: str
+    access: str
+    max_autonomy_level: int
+
+
+SPECIALIST_AGENTS: tuple[SpecialistAgent, ...] = (
+    SpecialistAgent("ORIN", "ORIN — Coordinator", "Planning, reasoning, task decomposition, delegation, verification", "All agent interfaces", 2),
+    SpecialistAgent("NOVA", "NOVA — Research", "Research, web discovery, GitHub, documentation, knowledge extraction", "Search and read tools", 1),
+    SpecialistAgent("VESK", "VESK — Execution", "Browser, desktop, files, terminal, code, development", "Permission-controlled execution", 2),
+    SpecialistAgent("LUMA", "LUMA — Vision", "Camera, screenshots, OCR, objects, visual context", "Approved camera and screen sources", 1),
+    SpecialistAgent("KIRA", "KIRA — Personal AI", "Conversation, personality, voice, user memory, reminders", "Personal memory and communication", 1),
+    SpecialistAgent("DASH", "DASH — Monitoring", "System status, task reports, errors, audit logs", "Read-only monitoring by default", 0),
+    SpecialistAgent("LOOP", "LOOP — Automation", "Schedules, event triggers, recurring tasks, workflow recovery", "Approved automation tools", 2),
+)
+
+
+class AutonomyPolicyEngine:
+    """Enforces 4-level local autonomy: 0 Observe, 1 Routine, 2 Controlled, 3 Sensitive."""
+
+    SENSITIVE_VERBS = ("install", "delete", "remove", "shutdown", "wipe", "registry", "sudo", "startup")
+    CONTROLLED_VERBS = ("write", "edit", "run_test", "schedule", "git_commit")
+    ROUTINE_VERBS = ("search", "organise", "report", "summarize")
+
+    @classmethod
+    def classify(cls, action: str) -> int:
+        a = (action or "").strip().lower()
+        if any(v in a for v in cls.SENSITIVE_VERBS):
+            return 3
+        if any(v in a for v in cls.CONTROLLED_VERBS):
+            return 2
+        if any(v in a for v in cls.ROUTINE_VERBS):
+            return 1
+        return 0
+
+    @classmethod
+    def authorize(cls, agent_id: str, action: str, approved: bool = False) -> dict[str, Any]:
+        level = cls.classify(action)
+        agent = next((ag for ag in SPECIALIST_AGENTS if ag.id == agent_id.upper()), None)
+        if agent is None:
+            return {"allowed": False, "level": level, "reason": f"Unknown agent {agent_id}"}
+        if level >= 3 and not approved:
+            return {"allowed": False, "level": level, "requires_approval": True, "reason": "Level 3 (Sensitive) requires explicit user approval"}
+        if level > agent.max_autonomy_level and not approved:
+            return {"allowed": False, "level": level, "requires_approval": True, "reason": f"{agent.id} max level is {agent.max_autonomy_level}"}
+        return {"allowed": True, "level": level, "requires_approval": False, "reason": "Authorized"}
+
+
+def _init_db(db_path: Path = DB_PATH) -> sqlite3.Connection:
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_path))
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS tasks (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            agent_id TEXT NOT NULL,
+            status TEXT NOT NULL,
+            autonomy_level INTEGER NOT NULL,
+            created_at REAL NOT NULL,
+            result TEXT
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS audit_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ts REAL NOT NULL,
+            agent_id TEXT NOT NULL,
+            action TEXT NOT NULL,
+            decision TEXT NOT NULL,
+            detail TEXT
+        )
+    """)
+    conn.commit()
+    return conn
+
+
+def create_task(title: str, agent_id: str = "ORIN", action: str = "plan", approved: bool = False, db_path: Path = DB_PATH) -> dict[str, Any]:
+    auth = AutonomyPolicyEngine.authorize(agent_id, action, approved=approved)
+    tid = f"task_{int(time.time() * 1000)}"
+    status = "QUEUED" if auth["allowed"] else "WAITING_APPROVAL"
+    conn = _init_db(db_path)
+    try:
+        conn.execute(
+            "INSERT INTO tasks (id, title, agent_id, status, autonomy_level, created_at, result) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (tid, title.strip(), agent_id.upper(), status, auth["level"], time.time(), json.dumps(auth)),
+        )
+        conn.execute(
+            "INSERT INTO audit_events (ts, agent_id, action, decision, detail) VALUES (?, ?, ?, ?, ?)",
+            (time.time(), agent_id.upper(), action, "ALLOWED" if auth["allowed"] else "BLOCKED", auth["reason"]),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"id": tid, "title": title, "agent_id": agent_id.upper(), "status": status, "auth": auth}
+
+
+def list_recent_tasks(limit: int = 15, db_path: Path = DB_PATH) -> list[dict[str, Any]]:
+    conn = _init_db(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT id, title, agent_id, status, autonomy_level, created_at FROM tasks ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [
+            {"id": r[0], "title": r[1], "agent_id": r[2], "status": r[3], "autonomy_level": r[4], "created_at": r[5]}
+            for r in rows
+        ]
+    finally:
+        conn.close()
+
+
+RESOURCE_MODES = ("eco", "balanced", "performance")
+HERMES_EVENT_TOPICS: tuple[str, ...] = (
+    "ayat.user.message", "ayat.agent.started", "ayat.agent.delegated",
+    "ayat.tool.requested", "ayat.tool.approved", "ayat.tool.completed",
+    "ayat.memory.updated", "ayat.workflow.failed", "ayat.system.health",
+    "ayat.github.changed",
+)
+OBSIDIAN_VAULT_DIR = BASE_DIR / "data" / "obsidian_vault"
+
+
+def get_runtime_profile() -> dict[str, Any]:
+    """Recommend local-first + cloud hybrid profile based on real PC hardware."""
+    import psutil
+    ram_gb = round(psutil.virtual_memory().total / (1024 ** 3), 2)
+    cores = psutil.cpu_count(logical=True) or 1
+    recommended = "eco" if ram_gb < 10 else ("balanced" if ram_gb <= 24 else "performance")
+    return {
+        "ram_gb": ram_gb,
+        "logical_cores": cores,
+        "recommended_mode": recommended,
+        "deployment": "local_native_plus_cloud_ai",
+        "event_topics": HERMES_EVENT_TOPICS,
+        "obsidian_vault": str(OBSIDIAN_VAULT_DIR),
+    }
+
+
+def sync_obsidian_vault(note_title: str, content: str) -> dict[str, Any]:
+    """Write a markdown knowledge note to AYAT's local Obsidian-compatible vault."""
+    OBSIDIAN_VAULT_DIR.mkdir(parents=True, exist_ok=True)
+    safe = "".join(c if c.isalnum() or c in ("-", "_", " ") else "_" for c in note_title).strip().replace(" ", "_") or "note"
+    target = OBSIDIAN_VAULT_DIR / f"{safe}.md"
+    target.write_text(content, encoding="utf-8")
+    return {"ok": True, "path": str(target), "bytes": target.stat().st_size}

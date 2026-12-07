@@ -1,0 +1,9 @@
+{
+  "cap_id": "test_cap",
+  "skill_id": "test_cap",
+  "cap_type": "mcp_server",
+  "repo_full_name": "",
+  "license": "MIT",
+  "dependencies": [],
+  "version": "1.0.1"
+}

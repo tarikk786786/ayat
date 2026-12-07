@@ -20,13 +20,13 @@ def is_product() -> bool:
 def name() -> str:
     try:
         from memory.config_manager import get_assistant_name
-        return get_assistant_name() or "Jarvis"
+        return get_assistant_name() or "AYAT"
     except Exception:
-        return "Jarvis"
+        return "AYAT"
 
 
 def mark() -> str:
-    return "Mark LVIII"
+    return "AYAT"
 
 
 def relay() -> dict:

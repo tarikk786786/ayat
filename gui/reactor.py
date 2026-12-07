@@ -95,17 +95,47 @@ class Reactor3D:
                         float(rng.uniform(-0.55, 0.55)), float(rng.uniform(0.25, 0.9)))
                        for _ in range(22)]
         self.spin = 0.0
+        self._hover_x = 0.0
+        self._hover_y = 0.0
+        self._tgt_hx = 0.0
+        self._tgt_hy = 0.0
+        self._pulse = 0.0
         self._view = _rx(_PITCH)
         self._cache_key = None
         self._under: QPixmap | None = None      # platform + back half of the latitudes
         self._lat_front: QPixmap | None = None  # front half of the latitudes
         self._box = QRectF()
+        # Faceted inner diamond core (octahedron edges)
+        v = np.array([
+            [0.0, 0.24, 0.0], [0.0, -0.24, 0.0],
+            [0.20, 0.0, 0.0], [-0.20, 0.0, 0.0],
+            [0.0, 0.0, 0.20], [0.0, 0.0, -0.20],
+        ])
+        edges = [(0,2),(0,3),(0,4),(0,5),(1,2),(1,3),(1,4),(1,5),(2,4),(4,3),(3,5),(5,2)]
+        self._core_edges = [(v[i], v[j]) for i, j in edges]
+
+    def set_hover(self, nx: float, ny: float) -> None:
+        """Set normalised cursor offset (-1..1) for smooth 3D camera tilt."""
+        self._tgt_hx = max(-1.0, min(1.0, float(nx)))
+        self._tgt_hy = max(-1.0, min(1.0, float(ny)))
+
+    def trigger_pulse(self) -> None:
+        """Trigger an interactive golden-emerald pulse wave from the core."""
+        self._pulse = 1.0
 
     # ── motion ────────────────────────────────────────────────────────────────
     def step(self, dt: float, speaking: bool, thinking: bool, muted: bool) -> None:
         dt = min(0.10, max(0.0, dt))
-        rate = 0.12 if muted else 0.38 + (1.5 if thinking else 0.0) + (0.8 if speaking else 0.0)
+        rate = 0.12 if muted else 0.42 + (1.5 if thinking else 0.0) + (0.85 if speaking else 0.0)
+        if self._pulse > 0.0:
+            rate += 1.2 * self._pulse
+            self._pulse = max(0.0, self._pulse - dt * 1.4)
         self.spin += dt * rate
+        # Smooth camera tilt toward cursor
+        lerp = min(1.0, dt * 6.0)
+        self._hover_x += (self._tgt_hx - self._hover_x) * lerp
+        self._hover_y += (self._tgt_hy - self._hover_y) * lerp
+        self._view = _rx(_PITCH + self._hover_y * 0.14) @ _ry(self._hover_x * 0.18)
 
     # ── projection ────────────────────────────────────────────────────────────
     def _project(self, pts, cx, cy, r):
@@ -200,7 +230,8 @@ class Reactor3D:
         amp = max(0.0, min(1.0, amp))
         dev = p.device()
         dpr = float(dev.devicePixelRatioF()) if dev is not None else 1.0
-        key = (round(cx), round(cy), round(r, 1), main.rgba(), dpr)
+        key = (round(cx), round(cy), round(r, 1), main.rgba(), dpr,
+               round(self._hover_x, 2), round(self._hover_y, 2))
         if key != self._cache_key or self._under is None:
             self._build_layers(cx, cy, r, main, dpr)
             self._cache_key = key
@@ -286,6 +317,23 @@ class Reactor3D:
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(heart))
         p.drawEllipse(QPointF(cx, cy), hr, hr)
+
+        # faceted inner diamond core (rotates counter to outer rings)
+        rot_core = _ry(-spin * 1.1) @ _rx(spin * 0.45)
+        p.setPen(QPen(_with_alpha(white, 0.45 + 0.35 * amp), 1.0))
+        for a3, b3 in self._core_edges:
+            pa = rot_core @ a3.reshape(3, 1)
+            pb = rot_core @ b3.reshape(3, 1)
+            ax, ay, _, _ = self._project(pa, cx, cy, r)
+            bx, by, _, _ = self._project(pb, cx, cy, r)
+            p.drawLine(QLineF(float(ax[0]), float(ay[0]), float(bx[0]), float(by[0])))
+
+        # interactive pulse wave on click
+        if self._pulse > 0.01:
+            pr = sr * (1.0 + (1.0 - self._pulse) * 2.1)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(_with_alpha(white, self._pulse * 0.7), 1.6))
+            p.drawEllipse(QPointF(cx, cy), pr, pr)
 
         p.drawPixmap(self._box.topLeft(), self._lat_front)
         for X, Y, Z, _s in meridians:

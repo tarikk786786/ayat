@@ -3,17 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>JARVIS</title>
+  <title>AYAT — Your world, understood.</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#103B36">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --bg:     #07090f;
-      --card:   rgba(255,255,255,0.04);
-      --border: rgba(255,255,255,0.08);
-      --accent: #6366f1;
-      --adim:   rgba(99,102,241,0.15);
-      --text:   #dde3ed;
-      --muted:  #5e6a7e;
+      --bg:     #171A1E;
+      --card:   #122422;
+      --border: rgba(197,164,109,0.25);
+      --accent: #C5A46D;
+      --adim:   rgba(16,59,54,0.45);
+      --text:   #F7F2E7;
+      --muted:  #8E9994;
     }
     html, body {
       height: 100%;
@@ -134,10 +137,10 @@
 </head>
 <body>
   <div class="card" id="card">
-    <div class="logo"><em>J</em>ARVIS</div>
-    <div class="sub">Remote Access</div>
+    <div class="logo"><em>A</em>YAT</div>
+    <div class="sub">Your world, understood. · Remote Access</div>
     <p id="reconnecting">Reconnecting…</p>
-    <p class="hint">Press <strong style="color:var(--text)">Remote Control</strong> in the JARVIS desktop app to get a QR code or session key.</p>
+    <p class="hint">Press <strong style="color:var(--text)">Remote Control</strong> in the AYAT desktop app to get a QR code or session key.</p>
     <div class="key-wrap">
       <input class="key-input" id="key" type="text" maxlength="6"
              autocomplete="off" autocorrect="off" spellcheck="false"
@@ -148,7 +151,7 @@
     <p class="voice-note">
       🎤 <strong style="color:var(--text)">Voice commands:</strong> open
       <code>chrome://flags</code> on your phone, search
-      <code>Insecure origins treated as secure</code>, add your JARVIS URL, tap Relaunch.
+      <code>Insecure origins treated as secure</code>, add your AYAT URL, tap Relaunch.
     </p>
   </div>
 
@@ -168,6 +171,7 @@
         if (d.ok && d.token) {
           sessionStorage.setItem('jarvis_key', d.key);
           sessionStorage.setItem('jarvis_token', d.token);
+    sessionStorage.setItem('ayat_token', d.token);
           location.replace('/');
           return;
         }
@@ -204,6 +208,7 @@
       if (data.ok && data.token) {
         sessionStorage.setItem('jarvis_key', key);
         sessionStorage.setItem('jarvis_token', data.token);
+      sessionStorage.setItem('ayat_token', data.token);
         location.href = '/';
       } else {
         inp.value = '';

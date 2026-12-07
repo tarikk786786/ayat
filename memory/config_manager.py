@@ -123,7 +123,7 @@ def is_configured() -> bool:
 
 def get_assistant_name() -> str:
     """Return the configured assistant name, or 'JARVIS' if not set."""
-    return load_api_keys().get("assistant_name", "JARVIS") or "JARVIS"
+    return load_api_keys().get("assistant_name", "AYAT") or "AYAT"
 
 
 def get_user_name() -> str:
@@ -136,7 +136,7 @@ def save_assistant_config(assistant_name: str, user_name: str) -> None:
     """Persist assistant name and user name to config."""
     ensure_config_dir()
     data = _read_for_write()
-    data["assistant_name"] = assistant_name.strip() or "JARVIS"
+    data["assistant_name"] = assistant_name.strip() or "AYAT"
     data["user_name"] = user_name.strip()
     _write_config(data)
 
@@ -144,8 +144,8 @@ def save_assistant_config(assistant_name: str, user_name: str) -> None:
 # ── Assistant voice ──────────────────────────────────────────────────────────
 # Gemini Live prebuilt voices. Names are proper nouns — identical in every
 # language, so this list is safe to show verbatim in any locale.
-AVAILABLE_VOICES = ["Charon", "Puck", "Kore", "Fenrir", "Aoede"]
-DEFAULT_VOICE    = "Charon"
+AVAILABLE_VOICES = ["Aoede", "Kore", "Leda", "Zephyr"]
+DEFAULT_VOICE    = "Aoede"
 
 
 def get_voice() -> str:
@@ -201,13 +201,13 @@ def get_hud_style() -> str:
     """
     # Mark 58: the Deck is the look a new install starts with; a choice
     # already made (the head, the reactor) is kept.
-    v = str(load_api_keys().get("hud_style", "deck")).strip().lower()
-    return v if v in HUD_STYLES else "deck"
+    v = str(load_api_keys().get("hud_style", "core")).strip().lower()
+    return v if v in HUD_STYLES else "core"
 
 
 def save_hud_style(style: str) -> None:
     s = str(style or "").strip().lower()
-    _save_flag("hud_style", s if s in HUD_STYLES else "deck")
+    _save_flag("hud_style", s if s in HUD_STYLES else "core")
 
 
 def get_ui_scale() -> float:
@@ -680,10 +680,10 @@ UI_LOOK_DEFAULTS = {
     "panels": "hud",        # hud | classic
     "motion": "full",       # full | calm | off
     "backdrop": "grid",     # grid | hex | stars | plain
-    "glow": 70,             # 0-100
-    "glass": 55,            # 0-100: how solid the panels are
+    "glow": 45,             # 0-100
+    "glass": 72,            # 0-100: how solid the panels are
     "parallax": True,
-    "scanlines": True,
+    "scanlines": False,
     "boot": True,
     "modules": {"systems": True, "windows": True, "network": True,
                 "status": True, "tasks": True},

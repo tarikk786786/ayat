@@ -434,9 +434,9 @@ class Dock(QWidget):
 
 
 # ── the Appearance panel ─────────────────────────────────────────────────────
-ACCENTS = (("CYAN", "#00d4ff"), ("ICE", "#8fe3ff"), ("EMERALD", "#00ffa3"),
-           ("GOLD", "#ffc233"), ("CRIMSON", "#ff3b5c"), ("VIOLET", "#a879ff"),
-           ("WHITE", "#d8e6ee"))
+ACCENTS = (("CHAMPAGNE", "#C5A46D"), ("EMERALD", "#2E8B78"), ("IVORY", "#F7F2E7"),
+           ("AMBER", "#D9A441"), ("JADE", "#38B889"), ("BRONZE", "#B8864D"),
+           ("CHARCOAL", "#9BA3A0"))
 
 
 class _Seg(QWidget):

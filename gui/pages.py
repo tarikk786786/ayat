@@ -1,0 +1,1451 @@
+"""gui/pages.py — AYAT Spatial OS Pages.
+
+Every page connects to its actual subsystem (never fake telemetry; missing
+sensors or disconnected services report UNAVAILABLE / DISCONNECTED).
+Design language: Deep Emerald (#103B36), Champagne Gold (#C5A46D),
+Warm Ivory (#F7F2E7), Charcoal (#171A1E).
+Created by Tarik Islam.
+"""
+from __future__ import annotations
+
+import csv
+import datetime
+import json
+import math
+import os
+import platform
+import time
+from pathlib import Path
+
+import psutil
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QGuiApplication
+from PyQt6.QtWidgets import (
+    QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
+    QLineEdit, QPushButton, QScrollArea, QSlider, QStackedWidget, QTabWidget,
+    QTextEdit, QVBoxLayout, QWidget,
+)
+
+from gui.look import LOOK
+from gui.metrics import _metrics
+from gui.style import btn_css, px_font, scroll_css
+from gui.theme import APP_CREATOR, APP_PROTOCOL, APP_VERSION, BASE_DIR, C
+from gui.widgets import DataRow, HoloPanel, RingGauge, Sparkline
+
+_OS = platform.system()
+
+
+def _card_style() -> str:
+    return (
+        f"background: {C.PANEL}; border: 1px solid {C.BORDER}; "
+        f"border-radius: 6px;"
+    )
+
+
+def _lbl(text: str, size: int = 11, color: str | None = None, bold: bool = False, mono: bool = False) -> QLabel:
+    l = QLabel(text)
+    l.setFont(px_font(size, QFont.Weight.DemiBold if bold else QFont.Weight.Normal, mono=mono))
+    l.setStyleSheet(f"color: {color or C.TEXT}; background: transparent; border: none;")
+    l.setWordWrap(True)
+    l.setMinimumHeight(size + 8)
+    return l
+
+
+def _badge(text: str, kind: str = "PRI") -> QLabel:
+    col = getattr(C, kind, C.PRI)
+    l = QLabel(f" {text} ")
+    l.setFont(px_font(9, QFont.Weight.DemiBold, spacing=1.0))
+    l.setStyleSheet(
+        f"color: {col}; background: {C.PANEL2}; border: 1px solid {col}; "
+        f"border-radius: 3px; padding: 2px 6px;"
+    )
+    l.setSizePolicy(l.sizePolicy().horizontalPolicy(), l.sizePolicy().verticalPolicy())
+    return l
+
+
+def _scroll_wrap(inner: QWidget) -> QScrollArea:
+    sc = QScrollArea()
+    sc.setWidget(inner)
+    sc.setWidgetResizable(True)
+    sc.setFrameShape(QFrame.Shape.NoFrame)
+    sc.setStyleSheet("QScrollArea { background: transparent; border: none; }" + scroll_css())
+    return sc
+
+
+def _btn(text: str, slot, primary: bool = False, height: int = 30) -> QPushButton:
+    b = QPushButton(text)
+    b.setFixedHeight(height)
+    b.setFont(px_font(10, QFont.Weight.DemiBold, spacing=1.0))
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    b.setStyleSheet(btn_css("primary" if primary else "dim"))
+    b.clicked.connect(slot)
+    return b
+
+
+class _BasePage(QWidget):
+    """Common header + scrollable body for every AYAT OS page."""
+
+    def __init__(self, title: str, subtitle: str, parent=None):
+        super().__init__(parent)
+        self.setStyleSheet("background: transparent;")
+        root = QVBoxLayout(self)
+        root.setContentsMargins(14, 10, 14, 10)
+        root.setSpacing(10)
+
+        hdr = QHBoxLayout()
+        hdr.setSpacing(10)
+        tcol = QVBoxLayout()
+        tcol.setSpacing(2)
+        self._title_lbl = _lbl(title, 16, C.WHITE, bold=True)
+        self._sub_lbl = _lbl(subtitle, 10, C.TEXT_DIM)
+        tcol.addWidget(self._title_lbl)
+        tcol.addWidget(self._sub_lbl)
+        hdr.addLayout(tcol, 1)
+        self._hdr_right = QHBoxLayout()
+        self._hdr_right.setSpacing(6)
+        hdr.addLayout(self._hdr_right)
+        root.addLayout(hdr)
+
+        self._body_w = QWidget()
+        self._body_w.setStyleSheet("background: transparent;")
+        self.body = QVBoxLayout(self._body_w)
+        self.body.setContentsMargins(0, 0, 6, 0)
+        self.body.setSpacing(10)
+        root.addWidget(_scroll_wrap(self._body_w), 1)
+
+    def on_show(self) -> None:
+        """Called whenever this page becomes active."""
+        self.refresh()
+
+    def refresh(self) -> None:
+        pass
+
+
+# ── 1. AI BRAIN ───────────────────────────────────────────────────────────────
+class AIBrainPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "AI BRAIN & MODEL ENGINE",
+            "Active LLM provider, capabilities, context limits, fallback order, and live configuration",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("OPEN PROVIDERS PANEL", win._open_providers, primary=True))
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh))
+
+        self._status_panel = HoloPanel("ACTIVE CONFIGURATION", "LIVE")
+        self._rows: dict[str, DataRow] = {}
+        for k in ("PROVIDER", "CONVERSATION MODEL", "THINKING MODE", "API KEY", "LOCAL ONLY", "FALLBACK ORDER"):
+            r = DataRow(k, "--")
+            self._rows[k] = r
+            self._status_panel.body.addWidget(r)
+        self.body.addWidget(self._status_panel)
+
+        self._models_panel = HoloPanel("8-BRAIN COGNITIVE ORCHESTRATOR", "core/brain_orchestrator.py")
+        self._model_box = QVBoxLayout()
+        self._model_box.setSpacing(6)
+        self._models_panel.body.addLayout(self._model_box)
+        self.body.addWidget(self._models_panel)
+
+        ctrl = HoloPanel("BRAIN CONTROLS", "CONFIG")
+        crow = QHBoxLayout()
+        self._think_btn = _btn("TOGGLE THINKING MODE", self._toggle_thinking)
+        crow.addWidget(self._think_btn)
+        crow.addWidget(_btn("CONFIGURE API KEY", win._show_setup))
+        crow.addStretch()
+        ctrl.body.addLayout(crow)
+        self.body.addWidget(ctrl)
+        self.body.addStretch()
+
+    def _toggle_thinking(self):
+        try:
+            from memory.config_manager import get_thinking_enabled, save_thinking_enabled
+            cur = get_thinking_enabled()
+            save_thinking_enabled(not cur)
+        except Exception:
+            pass
+        self.refresh()
+
+    def refresh(self) -> None:
+        try:
+            from core.brain_orchestrator import get_brain_status
+            st = get_brain_status()
+            self._rows["PROVIDER"].set_value(st["active_provider"], "GREEN" if (st["has_key"] or st["local_only"]) else "AMB")
+            self._rows["CONVERSATION MODEL"].set_value("gemini-3.1-flash-live-preview" if not st["local_only"] else "Custom Local LLM", "PRI")
+            self._rows["THINKING MODE"].set_value("ENABLED" if st["thinking_enabled"] else "STANDARD", "GREEN" if st["thinking_enabled"] else "TEXT_DIM")
+            self._rows["API KEY"].set_value("CONFIGURED" if st["has_key"] else "MISSING", "GREEN" if st["has_key"] else "RED")
+            self._rows["LOCAL ONLY"].set_value("YES" if st["local_only"] else "NO")
+            self._rows["FALLBACK ORDER"].set_value(" -> ".join(st["fallback_order"]))
+            roles = st["roles"]
+        except Exception as e:
+            self._rows["PROVIDER"].set_value(f"UNAVAILABLE ({e})", "RED")
+            roles = []
+
+        while self._model_box.count():
+            it = self._model_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+
+        for r in roles:
+            card = QFrame()
+            card.setStyleSheet(_card_style())
+            hl = QHBoxLayout(card)
+            hl.setContentsMargins(10, 8, 10, 8)
+            hl.addWidget(_lbl(r["title"], 11, C.WHITE, bold=True), 2)
+            hl.addWidget(_lbl(r["model"], 10, C.PRI), 2)
+            hl.addWidget(_lbl(r["purpose"], 10, C.TEXT_MED), 3)
+            hl.addWidget(_badge(r["state"], "GREEN" if r["state"] == "READY" else "AMB"), 0)
+            self._model_box.addWidget(card)
+
+
+# ── 2. VOICE STUDIO ───────────────────────────────────────────────────────────
+class VoiceStudioPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "VOICE STUDIO",
+            "Indian female voice profile, Hindi / Hinglish / Urdu capability, microphone, speaker & wake word",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("AUDIO DEVICES", win._open_audio_devices, primary=True))
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh))
+
+        info = HoloPanel("VOICE & LANGUAGE PROFILE", "LIVE")
+        self._v_rows: dict[str, DataRow] = {}
+        for k in ("ACTIVE VOICE", "PERSONA", "SUPPORTED LANGUAGES", "WAKE WORD", "PUSH-TO-TALK", "MICROPHONE", "SPEAKERS"):
+            r = DataRow(k, "--")
+            self._v_rows[k] = r
+            info.body.addWidget(r)
+        self.body.addWidget(info)
+
+        sel = HoloPanel("VOICE & LANGUAGE SELECTION", "CONTROLS")
+        form = QHBoxLayout()
+        form.addWidget(_lbl("Voice:", 11, C.TEXT_MED))
+        self._voice_cb = QComboBox()
+        self._voice_cb.addItems(["Aoede (Warm Female - Recommended)", "Kore (Clear Female)", "Charon", "Puck", "Fenrir"])
+        self._voice_cb.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:4px;")
+        form.addWidget(self._voice_cb, 1)
+
+        form.addWidget(_lbl("Speech Language:", 11, C.TEXT_MED))
+        self._lang_cb = QComboBox()
+        self._lang_cb.addItems(["Auto (English / Hindi / Hinglish / Urdu)", "Hinglish (Indian English + Hindi)", "Hindi (हिन्दी)", "Urdu (اردو)", "English (India)"])
+        self._lang_cb.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:4px;")
+        form.addWidget(self._lang_cb, 1)
+        form.addWidget(_btn("APPLY", self._apply_voice, primary=True))
+        sel.body.addLayout(form)
+
+        acts = QHBoxLayout()
+        acts.addWidget(_btn("CALIBRATE MICROPHONE (LOCAL)", self._test_mic))
+        acts.addWidget(_btn("PREVIEW VOICE", self._preview_voice))
+        acts.addWidget(_btn("TOGGLE WAKE WORD", self._toggle_wake))
+        self._profile_cb = QComboBox()
+        self._profile_cb.addItems(["Smart Conversation", "Noisy Environment", "Headphones", "Studio / Natural Voice", "Low-Latency Mode"])
+        self._profile_cb.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:4px;")
+        acts.addWidget(self._profile_cb)
+        acts.addStretch()
+        sel.body.addLayout(acts)
+        self._test_lbl = _lbl("Audio test idle.", 10, C.TEXT_DIM)
+        sel.body.addWidget(self._test_lbl)
+        self.body.addWidget(sel)
+
+        aud_p = HoloPanel("VEXYL-TTS & LANGUAGE-AWARE VOICE ROUTER", "providers/tts_vexyl.py · core/voice_router.py")
+        vrow = QHBoxLayout()
+        self._vexyl_spk = QComboBox()
+        self._vexyl_spk.addItems(["Divya (hi-IN Hindi/Hinglish)", "Zainab (ur-IN Urdu)"])
+        self._vexyl_spk.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:4px;")
+        self._vexyl_style = QComboBox()
+        self._vexyl_style.addItems(["warm", "default"])
+        self._vexyl_style.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:4px;")
+        self._vexyl_emo = QComboBox()
+        self._vexyl_emo.addItems(["calm", "affectionate", "playful", "reassuring", "happy", "sad", "apologetic", "professional"])
+        self._vexyl_emo.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:4px;")
+        vrow.addWidget(_lbl("VEXYL Speaker:", 10, C.TEXT_MED))
+        vrow.addWidget(self._vexyl_spk)
+        vrow.addWidget(_lbl("Style:", 10, C.TEXT_MED))
+        vrow.addWidget(self._vexyl_style)
+        vrow.addWidget(_lbl("Emotion:", 10, C.TEXT_MED))
+        vrow.addWidget(self._vexyl_emo)
+        vrow.addWidget(_btn("AUDITION VEXYL", self._audition_vexyl, primary=True))
+        aud_p.body.addLayout(vrow)
+
+        arow = QHBoxLayout()
+        self._route_inp = QLineEdit()
+        self._route_inp.setPlaceholderText("Test sentence (e.g. 'Assalam Alaikum Tarik, kaise ho?' or 'Haan yaar, aaj kaam karte hain')…")
+        self._route_inp.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;")
+        arow.addWidget(self._route_inp, 1)
+        arow.addWidget(_btn("DETECT & ROUTE", self._test_route, primary=True))
+        aud_p.body.addLayout(arow)
+        self._route_out = _lbl("Enter a sentence to test Hinglish / Hindi / Urdu / English voice routing.", 10, C.PRI)
+        aud_p.body.addWidget(self._route_out)
+
+        prow = QHBoxLayout()
+        self._pron_locale = QComboBox()
+        self._pron_locale.addItems(["hi-IN", "ur-IN", "en-IN"])
+        self._pron_locale.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:4px;")
+        self._pron_alias = QLineEdit()
+        self._pron_alias.setPlaceholderText("Pronunciation alias for 'Tarik' (default: तारिक़ / طارق / Tah-rik)…")
+        self._pron_alias.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;")
+        prow.addWidget(_lbl("Name Pronunciation (Tarik):", 10, C.TEXT_MED))
+        prow.addWidget(self._pron_locale)
+        prow.addWidget(self._pron_alias, 1)
+        prow.addWidget(_btn("SAVE OVERRIDE", self._save_pronunciation))
+        aud_p.body.addLayout(prow)
+
+        self._voice_table_box = QVBoxLayout()
+        self._voice_table_box.setSpacing(4)
+        aud_p.body.addLayout(self._voice_table_box)
+        self.body.addWidget(aud_p)
+        self.body.addStretch()
+
+    def _test_route(self):
+        try:
+            from core.voice_router import route_voice
+            res = route_voice(self._route_inp.text())
+            self._route_out.setText(
+                f"Language: {res['detected_language']}  |  Engine: {res['engine']}  |  "
+                f"Voice: {res['voice_id']}  |  Urdu Support: {'YES' if res['supports_urdu'] else 'NO'}  |  {res['status']}"
+            )
+        except Exception as e:
+            self._route_out.setText(f"Route error: {e}")
+
+    def _audition_vexyl(self):
+        txt = self._route_inp.text().strip() or "Assalamu Alaikum Tarik, kaise ho aap aaj? Sab theek hai."
+        spk = self._vexyl_spk.currentText()
+        lang_code = "ur-IN" if "Zainab" in spk else "hi-IN"
+        style = self._vexyl_style.currentText()
+        emo = self._vexyl_emo.currentText()
+        try:
+            from providers.tts_vexyl import synthesize as vexyl_synth
+            res = vexyl_synth(txt, lang_code=lang_code, style=style, emotion=emo, timeout=15.0)
+            if res.get("ok") and res.get("audio_bytes"):
+                import io, soundfile as sf, sounddevice as sd, numpy as np
+                data, sr = sf.read(io.BytesIO(res["audio_bytes"]), dtype="float32")
+                rms = float(np.sqrt(np.mean(data ** 2)))
+                if hasattr(self._win, "hud"):
+                    self._win.hud._emotion = emo
+                    self._win.hud.push_audio_level(min(1.0, rms * 4.0))
+                sd.play(data, sr)
+                self._route_out.setText(f"VEXYL {res['speaker']} ({style}/{emo}) played — {res.get('latency_ms', 0)} ms")
+            else:
+                self._route_out.setText(f"VEXYL {res.get('status', 'OFFLINE')}: Start vexyl-tts server (port 8092) or set VEXYL_TTS_URL")
+        except Exception as e:
+            self._route_out.setText(f"VEXYL audition error: {e}")
+
+    def _save_pronunciation(self):
+        alias = self._pron_alias.text().strip()
+        if not alias:
+            self._route_out.setText("Enter a pronunciation alias for 'Tarik' first.")
+            return
+        try:
+            from core.pronunciation import save_override
+            res = save_override("Tarik", self._pron_locale.currentText(), alias)
+            self._route_out.setText(f"Saved persistent pronunciation for Tarik ({res['locale']}): {res['alias']} (display text unchanged)")
+            self._pron_alias.clear()
+        except Exception as e:
+            self._route_out.setText(f"Pronunciation save error: {e}")
+
+    def _apply_voice(self):
+        vname = self._voice_cb.currentText().split(" ")[0].strip()
+        try:
+            from memory.config_manager import save_voice
+            save_voice(vname)
+        except Exception:
+            pass
+        self._test_lbl.setText(f"Saved voice: {vname} · Language profile: {self._lang_cb.currentText()}")
+        self.refresh()
+
+    def _test_mic(self):
+        try:
+            from core.audio_intelligence import calibrate_microphone
+            res = calibrate_microphone(duration_sec=0.4)
+            if res.get("ok"):
+                self._test_lbl.setText(
+                    f"Mic '{res.get('device')}' @ {res.get('sample_rate')}Hz — Score: {res['score']}/100 | "
+                    f"SNR: {res['snr_db']} dB | RMS: {res['rms']:.4f} | Status: {res['status']} (not saved)"
+                )
+            else:
+                self._test_lbl.setText(f"Mic calibration UNAVAILABLE: {res.get('error', '')}")
+        except Exception as e:
+            self._test_lbl.setText(f"Mic test UNAVAILABLE: {e}")
+
+    def _preview_voice(self):
+        try:
+            import pyttsx3  # optional local preview
+            eng = pyttsx3.init()
+            eng.say("Hello, I am Ayat. Your world, understood.")
+            eng.runAndWait()
+            self._test_lbl.setText("Played local voice preview.")
+        except Exception:
+            self._test_lbl.setText("Voice preview uses active Gemini Live session (speak or type in Home).")
+
+    def _toggle_wake(self):
+        try:
+            from memory.config_manager import get_wake_word_enabled, save_wake_word_enabled
+            save_wake_word_enabled(not get_wake_word_enabled())
+        except Exception:
+            pass
+        self.refresh()
+
+    def refresh(self) -> None:
+        try:
+            from memory.config_manager import get_push_to_talk_enabled, get_voice, get_wake_word_enabled
+            v = get_voice()
+            ww = get_wake_word_enabled()
+            ptt = get_push_to_talk_enabled()
+            self._v_rows["ACTIVE VOICE"].set_value(v, "PRI")
+            self._v_rows["PERSONA"].set_value("Indian Female (Warm, Multilingual)" if v in ("Aoede", "Kore") else v)
+            self._v_rows["SUPPORTED LANGUAGES"].set_value("English, Hindi, Hinglish, Urdu (Auto-detect)", "GREEN")
+            self._v_rows["WAKE WORD"].set_value("ENABLED ('Hey Ayat')" if ww else "DISABLED", "GREEN" if ww else "TEXT_DIM")
+            self._v_rows["PUSH-TO-TALK"].set_value("ENABLED" if ptt else "DISABLED")
+        except Exception as e:
+            self._v_rows["ACTIVE VOICE"].set_value(f"UNAVAILABLE ({e})", "RED")
+
+        try:
+            import sounddevice as sd
+            in_dev = sd.query_devices(kind="input")["name"]
+            out_dev = sd.query_devices(kind="output")["name"]
+            self._v_rows["MICROPHONE"].set_value(in_dev, "GREEN")
+            self._v_rows["SPEAKERS"].set_value(out_dev, "GREEN")
+        except Exception:
+            self._v_rows["MICROPHONE"].set_value("UNAVAILABLE", "AMB")
+            self._v_rows["SPEAKERS"].set_value("UNAVAILABLE", "AMB")
+
+        while self._voice_table_box.count():
+            it = self._voice_table_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        try:
+            from core.voice_router import VOICE_CATALOG
+            for vp in VOICE_CATALOG:
+                card = QFrame()
+                card.setStyleSheet(_card_style())
+                hl = QHBoxLayout(card)
+                hl.setContentsMargins(10, 6, 10, 6)
+                hl.addWidget(_lbl(f"{vp.engine} · {vp.voice_id}", 10, C.WHITE, bold=True), 2)
+                hl.addWidget(_lbl(", ".join(vp.languages), 10, C.PRI), 2)
+                hl.addWidget(_badge("URDU OK" if vp.supports_urdu else "NO URDU", "GREEN" if vp.supports_urdu else "AMB"), 0)
+                hl.addWidget(_lbl(vp.notes, 9, C.TEXT_DIM), 3)
+                self._voice_table_box.addWidget(card)
+        except Exception:
+            pass
+
+
+# ── 3. AVATAR STUDIO ──────────────────────────────────────────────────────────
+class AvatarStudioPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "AVATAR & 3D PRESENCE STUDIO",
+            "Switch between 3D Reactor, Arc Core, and 3D Human Avatar; control motion, lighting & expressions",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("APPEARANCE DRAWER", win._open_appearance, primary=True))
+
+        mode_p = HoloPanel("RENDERING MODE", "3D ENGINE")
+        mrow = QHBoxLayout()
+        mrow.addWidget(_btn("3D REACTOR (AYAT CORE)", lambda: self._set_style("core"), primary=True))
+        mrow.addWidget(_btn("ARC CORE (TELEMETRY)", lambda: self._set_style("deck")))
+        mrow.addWidget(_btn("3D HUMAN AVATAR (LIP-SYNC)", lambda: self._set_style("face")))
+        mode_p.body.addLayout(mrow)
+        self._mode_lbl = _lbl("", 10, C.PRI)
+        mode_p.body.addWidget(self._mode_lbl)
+        self.body.addWidget(mode_p)
+
+        exp_p = HoloPanel("MOTION & EXPRESSION CONTROLS", "REAL-TIME")
+        erow = QHBoxLayout()
+        for label, m in (("FULL MOTION", "full"), ("CALM", "calm"), ("REDUCED MOTION (OFF)", "off")):
+            erow.addWidget(_btn(label, lambda _=False, mv=m: LOOK.set("motion", mv)))
+        exp_p.body.addLayout(erow)
+
+        ex_row = QHBoxLayout()
+        ex_row.addWidget(_lbl("Test Expression / State:", 10, C.TEXT_MED))
+        for label, st in (("CALM / IDLE", "IDLE"), ("LISTENING", "LISTENING"), ("SPEAKING", "SPEAKING"), ("THINKING", "THINKING")):
+            ex_row.addWidget(_btn(label, lambda _=False, s=st: self._win.set_state(s)))
+        exp_p.body.addLayout(ex_row)
+
+        self._status_rows = {}
+        for k in ("CURRENT MODE", "LIP-SYNC ENGINE", "MOTION PROFILE", "PARALLAX", "CAMERA STATUS"):
+            r = DataRow(k, "--")
+            self._status_rows[k] = r
+            exp_p.body.addWidget(r)
+        self.body.addWidget(exp_p)
+
+        emo_p = HoloPanel("EMOTIONAL INTELLIGENCE ENGINE", "core/emotion_engine.py")
+        erow2 = QHBoxLayout()
+        self._emo_inp = QLineEdit()
+        self._emo_inp.setPlaceholderText("Test emotional context (e.g. 'I am feeling overwhelmed today, just listen')…")
+        self._emo_inp.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;")
+        erow2.addWidget(self._emo_inp, 1)
+        erow2.addWidget(_btn("ANALYSE", self._test_emotion, primary=True))
+        emo_p.body.addLayout(erow2)
+        self._emo_out = _lbl("Context-aware emotion engine ready (transparent AI, uncertainty-aware).", 10, C.PRI)
+        emo_p.body.addWidget(self._emo_out)
+        pgrid = QGridLayout()
+        presets = ["joy", "affection", "caring", "playful", "curiosity", "sukoon", "shukr", "sabr", "rahmah", "sadness", "apology", "calm"]
+        for idx, em in enumerate(presets):
+            pgrid.addWidget(_btn(em.upper(), lambda _=False, e=em: self._preview_emotion(e)), idx // 4, idx % 4)
+        emo_p.body.addLayout(pgrid)
+        self.body.addWidget(emo_p)
+        self.body.addStretch()
+
+    def _preview_emotion(self, emo: str):
+        try:
+            from core.emotion_engine import get_emotion_engine, load_emotion_library
+            eng = get_emotion_engine()
+            res = eng.apply_user_correction(emo)
+            preset = load_emotion_library().get(emo, {})
+            self._win.hud._emotion = emo
+            self._win.hud.update()
+            self._emo_out.setText(
+                f"Preview: {res.primary_emotion.upper()} | Voice Style: {preset.get('voice_style', 'calm')} | "
+                f"Gesture: {preset.get('gesture', 'calm_breathing')} | Brow: {preset.get('brow', 0.0)}"
+            )
+        except Exception as e:
+            self._emo_out.setText(f"Emotion preview error: {e}")
+
+    def _test_emotion(self):
+        try:
+            from core.emotion_engine import get_emotion_engine
+            plan = get_emotion_engine().build_response_plan(self._emo_inp.text())
+            a = plan["assessment"]
+            self._win.hud._emotion = a["primary_emotion"]
+            self._emo_out.setText(
+                f"Emotion: {a['primary_emotion']} (secondary: {', '.join(a['secondary_emotions']) or 'none'}) | "
+                f"Intensity: {a['intensity']:.0%} | Voice: {plan['voice_style']} | Gesture: {plan['gesture']}"
+            )
+        except Exception as e:
+            self._emo_out.setText(f"Emotion engine error: {e}")
+
+    def _set_style(self, st: str):
+        try:
+            self._win.hud.set_hud_style(st)
+            from memory.config_manager import save_hud_style
+            save_hud_style(st)
+        except Exception:
+            pass
+        self.refresh()
+
+    def refresh(self) -> None:
+        style = getattr(self._win.hud, "hud_style", "core")
+        self._mode_lbl.setText(f"Active 3D presentation: {style.upper()}")
+        self._status_rows["CURRENT MODE"].set_value(style.upper(), "PRI")
+        self._status_rows["LIP-SYNC ENGINE"].set_value("ACTIVE (Viseme + Audio RMS)" if getattr(self._win.hud, "_avatar", None) else "STANDBY", "GREEN")
+        self._status_rows["MOTION PROFILE"].set_value(str(LOOK.get("motion", "full")).upper())
+        self._status_rows["PARALLAX"].set_value("ON" if LOOK.get("parallax", True) else "OFF")
+        self._status_rows["CAMERA STATUS"].set_value("ACTIVE" if getattr(self._win, "_cam_streaming", False) else "IDLE")
+
+
+# ── 4. SKILL CENTER ───────────────────────────────────────────────────────────
+class SkillCenterPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "SKILL & PLUGIN CENTER",
+            "Installed plugins, health status, dependencies, and safe reload controls",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("PLUGIN MANAGER", win._open_plugin_manager, primary=True))
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh))
+
+        self._search = QLineEdit()
+        self._search.setPlaceholderText("Filter skills / plugins by name or status…")
+        self._search.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;")
+        self._search.textChanged.connect(self.refresh)
+        self.body.addWidget(self._search)
+
+        cpanel = HoloPanel("CAPABILITY FACTORY (CREATE SKILL)", "core/capability_factory.py")
+        crow = QHBoxLayout()
+        self._new_sk_name = QLineEdit()
+        self._new_sk_name.setPlaceholderText("Skill ID (e.g. uptime_monitor)…")
+        self._new_sk_name.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;")
+        self._new_sk_purpose = QLineEdit()
+        self._new_sk_purpose.setPlaceholderText("Purpose / workflow description…")
+        self._new_sk_purpose.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;")
+        crow.addWidget(self._new_sk_name, 1)
+        crow.addWidget(self._new_sk_purpose, 2)
+        crow.addWidget(_btn("CREATE SKILL", self._create_skill, primary=True))
+        cpanel.body.addLayout(crow)
+        self._sk_msg = _lbl("", 9, C.PRI)
+        cpanel.body.addWidget(self._sk_msg)
+        self.body.addWidget(cpanel)
+
+        dpanel = HoloPanel("MULTI-SOURCE CAPABILITY DISCOVERY (GITHUB · PYPI · NPM · HUGGING FACE)", "core/capability_discovery.py")
+        drow = QHBoxLayout()
+        self._disc_inp = QLineEdit()
+        self._disc_inp.setPlaceholderText("Discover external skills, MCP servers, packages, or models (e.g. 'mcp browser', 'indic tts')…")
+        self._disc_inp.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;")
+        drow.addWidget(self._disc_inp, 1)
+        drow.addWidget(_btn("DISCOVER ONLINE", self._run_discovery, primary=True))
+        dpanel.body.addLayout(drow)
+        self._disc_status = _lbl("Enter a query to search GitHub, PyPI, npm, Hugging Face, and local capabilities.", 9, C.TEXT_DIM)
+        dpanel.body.addWidget(self._disc_status)
+        self._disc_box = QVBoxLayout()
+        self._disc_box.setSpacing(4)
+        dpanel.body.addLayout(self._disc_box)
+        self.body.addWidget(dpanel)
+
+        self._list_panel = HoloPanel("REGISTERED SKILLS, PLUGINS & ACTIONS", "LIVE")
+        self._list_box = QVBoxLayout()
+        self._list_box.setSpacing(6)
+        self._list_panel.body.addLayout(self._list_box)
+        self.body.addWidget(self._list_panel)
+        self.body.addStretch()
+
+    def _create_skill(self):
+        name = self._new_sk_name.text().strip()
+        purpose = self._new_sk_purpose.text().strip()
+        if not name or not purpose:
+            self._sk_msg.setText("Enter both a Skill ID and a purpose.")
+            return
+        try:
+            from core.capability_factory import create_skill
+            res = create_skill(name, purpose)
+            self._sk_msg.setText(f"Created/updated skill '{res['slug']}' v{res['version']}")
+            self._new_sk_name.clear()
+            self._new_sk_purpose.clear()
+        except Exception as e:
+            self._sk_msg.setText(f"Error: {e}")
+        self.refresh()
+
+    def _run_discovery(self):
+        q = self._disc_inp.text().strip()
+        if not q:
+            return
+        while self._disc_box.count():
+            it = self._disc_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        try:
+            from core.capability_discovery import discover_capabilities
+            res = discover_capabilities(q, include_remote=True)
+            src_str = " · ".join(f"{k}: {v}" for k, v in res["sources"].items())
+            self._disc_status.setText(f"Found {res['count']} results  |  {src_str}")
+            for item in res["results"][:12]:
+                card = QFrame()
+                card.setStyleSheet(_card_style())
+                hl = QHBoxLayout(card)
+                hl.setContentsMargins(10, 6, 10, 6)
+                hl.addWidget(_lbl(item["name"], 10, C.WHITE, bold=True), 2)
+                hl.addWidget(_badge(item["source"].upper(), "PRI"), 0)
+                hl.addWidget(_lbl(item.get("description", ""), 9, C.TEXT_MED), 3)
+                hl.addWidget(_lbl(item.get("install", ""), 9, C.GREEN, mono=True), 2)
+                self._disc_box.addWidget(card)
+        except Exception as e:
+            self._disc_status.setText(f"Discovery error: {e}")
+
+    def refresh(self) -> None:
+        while self._list_box.count():
+            it = self._list_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+
+        q = self._search.text().strip().lower()
+        try:
+            from core.skill_registry import list_builtin_actions, list_skills
+            for sk in list_skills():
+                blob = f"{sk['name']} {sk['category']} {sk['purpose']}".lower()
+                if q and q not in blob:
+                    continue
+                card = QFrame()
+                card.setStyleSheet(_card_style())
+                hl = QHBoxLayout(card)
+                hl.setContentsMargins(10, 8, 10, 8)
+                hl.addWidget(_lbl(sk["name"], 11, C.WHITE, bold=True), 2)
+                hl.addWidget(_lbl(f"{sk['category']} v{sk['version']}", 10, C.PRI), 1)
+                hl.addWidget(_badge(sk["status"], "GREEN" if sk["status"] == "READY" else "AMB"), 0)
+                hl.addWidget(_lbl(f"{sk['purpose']} [{sk['permissions']}]", 10, C.TEXT_DIM), 3)
+                self._list_box.addWidget(card)
+            actions = [a for a in list_builtin_actions() if not q or q in a.lower()]
+            if actions:
+                self._list_box.addWidget(_lbl(f"Built-in Core Actions ({len(actions)}): " + ", ".join(actions), 10, C.TEXT_MED))
+        except Exception:
+            pass
+
+        items = []
+        if callable(getattr(self._win, "get_plugins", None)):
+            try:
+                items = self._win.get_plugins() or []
+            except Exception:
+                items = []
+        if not items:
+            pdir = BASE_DIR / "plugins"
+            if pdir.exists():
+                for f in sorted(pdir.glob("*.py")):
+                    if not f.name.startswith("_"):
+                        items.append({"name": f.stem, "status": "DISCOVERED", "description": f.name})
+
+        if not items:
+            self._list_box.addWidget(_lbl("No external plugins installed in plugins/. Built-in core tools are active.", 11, C.TEXT_DIM))
+            return
+
+        for p in items:
+            name = str(p.get("name", "unknown"))
+            status = str(p.get("status", p.get("state", "UNKNOWN"))).upper()
+            desc = str(p.get("description", p.get("error", "")))
+            if q and q not in name.lower() and q not in status.lower() and q not in desc.lower():
+                continue
+            card = QFrame()
+            card.setStyleSheet(_card_style())
+            hl = QHBoxLayout(card)
+            hl.addWidget(_lbl(name, 11, C.WHITE, bold=True), 2)
+            hl.addWidget(_badge(status, "GREEN" if "LOAD" in status or "BUILT" in status else "AMB"), 0)
+            hl.addWidget(_lbl(desc or "Installed plugin", 10, C.TEXT_DIM), 3)
+            self._list_box.addWidget(card)
+
+
+# ── 5. MCP CENTER ─────────────────────────────────────────────────────────────
+class MCPCenterPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "MCP SERVER CENTER",
+            "Registered Model Context Protocol servers, tools, connection health, and permissions",
+            parent,
+        )
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._panel = HoloPanel("MCP SERVERS", "REGISTRY")
+        self._box = QVBoxLayout()
+        self._panel.body.addLayout(self._box)
+        self.body.addWidget(self._panel)
+        self.body.addStretch()
+
+    def refresh(self) -> None:
+        while self._box.count():
+            it = self._box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        mcp_cfg = BASE_DIR / "config" / "mcp_servers.json"
+        if not mcp_cfg.exists():
+            self._box.addWidget(_lbl("DISCONNECTED — No config/mcp_servers.json registered in this workspace.", 11, C.AMB))
+            self._box.addWidget(_lbl("Built-in AYAT action tools (actions/) and plugins (plugins/) are active.", 10, C.TEXT_DIM))
+            return
+        try:
+            data = json.loads(mcp_cfg.read_text(encoding="utf-8"))
+            servers = data.get("mcpServers", data)
+            for name, cfg in servers.items():
+                card = QFrame()
+                card.setStyleSheet(_card_style())
+                hl = QHBoxLayout(card)
+                hl.addWidget(_lbl(name, 11, C.WHITE, bold=True), 2)
+                hl.addWidget(_badge("REGISTERED", "PRI"), 0)
+                hl.addWidget(_lbl(str(cfg.get("command", cfg.get("url", ""))), 10, C.TEXT_DIM), 3)
+                self._box.addWidget(card)
+        except Exception as e:
+            self._box.addWidget(_lbl(f"Error reading MCP config: {e}", 11, C.RED))
+
+
+# ── 6. AGENT & TASK CENTER ────────────────────────────────────────────────────
+class AgentTaskPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "AGENTS, TASKS & AUTOMATION",
+            "Active background jobs, scheduled routines, checkpoints, and execution status",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+
+        self._agents_p = HoloPanel("REGISTERED AGENT PROFILES", "agents/")
+        self._agents_box = QVBoxLayout()
+        self._agents_p.body.addLayout(self._agents_box)
+        self.body.addWidget(self._agents_p)
+
+        self._tasks_p = HoloPanel("BACKGROUND TASKS", "LIVE")
+        self._tasks_box = QVBoxLayout()
+        self._tasks_p.body.addLayout(self._tasks_box)
+        self.body.addWidget(self._tasks_p)
+
+        self._routines_p = HoloPanel("SCHEDULED ROUTINES", "AUTOMATION")
+        self._routines_box = QVBoxLayout()
+        self._routines_p.body.addLayout(self._routines_box)
+        self.body.addWidget(self._routines_p)
+        self.body.addStretch()
+
+    def refresh(self) -> None:
+        for box in (self._agents_box, self._tasks_box, self._routines_box):
+            while box.count():
+                it = box.takeAt(0)
+                if it.widget():
+                    it.widget().deleteLater()
+
+        adir = BASE_DIR / "agents"
+        try:
+            from core.orin_control_plane import SPECIALIST_AGENTS
+            for ag in SPECIALIST_AGENTS:
+                card = QFrame()
+                card.setStyleSheet(_card_style())
+                hl = QHBoxLayout(card)
+                hl.setContentsMargins(10, 8, 10, 8)
+                hl.addWidget(_lbl(ag.name, 11, C.WHITE, bold=True), 2)
+                hl.addWidget(_badge(f"LVL {ag.max_autonomy_level}", "PRI"), 0)
+                hl.addWidget(_lbl(f"{ag.role} · [{ag.access}]", 10, C.TEXT_MED), 4)
+                self._agents_box.addWidget(card)
+        except Exception:
+            pass
+        if adir.exists():
+            for md in sorted(adir.glob("*.md")):
+                first_line = ""
+                try:
+                    lines = [ln.strip() for ln in md.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+                    first_line = " · ".join(lines[:2])[:140]
+                except Exception:
+                    pass
+                card = QFrame()
+                card.setStyleSheet(_card_style())
+                hl = QHBoxLayout(card)
+                hl.setContentsMargins(10, 8, 10, 8)
+                hl.addWidget(_lbl(md.stem.upper(), 11, C.WHITE, bold=True), 1)
+                hl.addWidget(_badge("AVAILABLE", "GREEN"), 0)
+                hl.addWidget(_lbl(first_line or md.name, 10, C.TEXT_DIM), 3)
+                self._agents_box.addWidget(card)
+
+        tasks = []
+        if callable(getattr(self._win, "get_tasks", None)):
+            try:
+                tasks = self._win.get_tasks() or []
+            except Exception:
+                tasks = []
+        if not tasks:
+            self._tasks_box.addWidget(_lbl("IDLE — No active or recent background tasks.", 11, C.TEXT_DIM))
+        else:
+            for t in tasks[:20]:
+                card = QFrame()
+                card.setStyleSheet(_card_style())
+                hl = QHBoxLayout(card)
+                hl.addWidget(_lbl(str(t.get("title", t.get("id", "Task"))), 11, C.WHITE, bold=True), 2)
+                st = str(t.get("state", "unknown")).upper()
+                hl.addWidget(_badge(st, "GREEN" if st == "DONE" else "PRI"), 0)
+                hl.addWidget(_lbl(str(t.get("progress", "")), 10, C.TEXT_DIM), 2)
+                self._tasks_box.addWidget(card)
+
+        routines = []
+        if callable(getattr(self._win, "get_routines", None)):
+            try:
+                routines = self._win.get_routines() or []
+            except Exception:
+                routines = []
+        if not routines:
+            self._routines_box.addWidget(_lbl("No routines loaded.", 11, C.TEXT_DIM))
+        else:
+            for r in routines:
+                card = QFrame()
+                card.setStyleSheet(_card_style())
+                hl = QHBoxLayout(card)
+                hl.addWidget(_lbl(str(r.get("name", "Routine")), 11, C.WHITE, bold=True), 2)
+                en = bool(r.get("enabled", True))
+                hl.addWidget(_badge("ENABLED" if en else "DISABLED", "GREEN" if en else "TEXT_DIM"), 0)
+                hl.addWidget(_lbl(str(r.get("schedule", r.get("when", ""))), 10, C.TEXT_DIM), 2)
+                self._routines_box.addWidget(card)
+
+
+# ── 7. MEMORY ─────────────────────────────────────────────────────────────────
+class MemoryPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "MEMORY & KNOWLEDGE LEDGER",
+            "Inspect, search, add, and manage persistent facts stored in memory/long_term.json",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("MEMORY OVERLAY", win._open_memory_panel))
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+
+        bar = QHBoxLayout()
+        self._search = QLineEdit()
+        self._search.setPlaceholderText("Search saved memories…")
+        self._search.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;")
+        self._search.textChanged.connect(self.refresh)
+        bar.addWidget(self._search, 1)
+        self._add_inp = QLineEdit()
+        self._add_inp.setPlaceholderText("Add a new fact to remember…")
+        self._add_inp.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;")
+        bar.addWidget(self._add_inp, 1)
+        bar.addWidget(_btn("SAVE FACT", self._add_fact, primary=True))
+        self.body.addLayout(bar)
+
+        self._mem_p = HoloPanel("STORED MEMORY", "LOCAL")
+        self._mem_box = QVBoxLayout()
+        self._mem_p.body.addLayout(self._mem_box)
+        self.body.addWidget(self._mem_p)
+        self.body.addStretch()
+
+    def _add_fact(self):
+        txt = self._add_inp.text().strip()
+        if not txt:
+            return
+        try:
+            from memory.memory_manager import load_memory, save_memory
+            mem = load_memory()
+            notes = mem.setdefault("notes", [])
+            if isinstance(notes, list):
+                notes.append({"text": txt, "date": datetime.date.today().isoformat()})
+            save_memory(mem)
+            self._add_inp.clear()
+        except Exception:
+            pass
+        self.refresh()
+
+    def refresh(self) -> None:
+        while self._mem_box.count():
+            it = self._mem_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        q = self._search.text().strip().lower()
+        try:
+            from memory.memory_manager import load_memory
+            mem = load_memory()
+        except Exception as e:
+            self._mem_box.addWidget(_lbl(f"UNAVAILABLE: {e}", 11, C.RED))
+            return
+
+        shown = 0
+        for section, val in mem.items():
+            if not val:
+                continue
+            s_str = json.dumps(val, ensure_ascii=False, indent=2) if isinstance(val, (dict, list)) else str(val)
+            if q and q not in section.lower() and q not in s_str.lower():
+                continue
+            card = QFrame()
+            card.setStyleSheet(_card_style())
+            card.setMinimumHeight(116)
+            vl = QVBoxLayout(card)
+            vl.setContentsMargins(12, 10, 12, 10)
+            vl.setSpacing(4)
+            vl.addWidget(_lbl(section.upper(), 10, C.PRI, bold=True))
+            vl.addWidget(_lbl(s_str[:800], 10, C.TEXT_MED, mono=True))
+            self._mem_box.addWidget(card)
+            shown += 1
+        if not shown:
+            self._mem_box.addWidget(_lbl("No matching memory entries found.", 11, C.TEXT_DIM))
+
+
+# ── 8. ISLAMIC KNOWLEDGE ──────────────────────────────────────────────────────
+_ISLAMIC_SOURCES = [
+    {
+        "category": "Quran",
+        "title": "Al-Fatihah (The Opening) — 1:1-7",
+        "arabic": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+        "text": "In the name of Allah, the Entirely Merciful, the Especially Merciful. All praise is due to Allah, Lord of the worlds.",
+        "source": "The Noble Quran · Surah Al-Fatihah (1:1-7)",
+    },
+    {
+        "category": "Quran",
+        "title": "Ayat al-Kursi — Al-Baqarah 2:255",
+        "arabic": "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ",
+        "text": "Allah — there is no deity except Him, the Ever-Living, the Sustainer of all existence. Neither drowsiness overtakes Him nor sleep.",
+        "source": "The Noble Quran · Surah Al-Baqarah (2:255)",
+    },
+    {
+        "category": "Hadith",
+        "title": "Actions are judged by intentions",
+        "arabic": "إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ",
+        "text": "The reward of deeds depends upon the intentions, and every person will get the reward according to what they intended.",
+        "source": "Sahih al-Bukhari, Book 1, Hadith 1 · Sahih Muslim 1907",
+    },
+    {
+        "category": "Hadith",
+        "title": "The best among you",
+        "arabic": "خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ",
+        "text": "The best among you are those who learn the Quran and teach it.",
+        "source": "Sahih al-Bukhari, Book 66, Hadith 5027",
+    },
+    {
+        "category": "Seerah",
+        "title": "The First Revelation at Cave Hira",
+        "arabic": "اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ",
+        "text": "Prophet Muhammad (peace be upon him) received the first verses of Surah Al-Alaq (96:1-5) through Angel Jibril in Ramadan at Jabal al-Nour, Makkah.",
+        "source": "Sahih al-Bukhari 3 · Ibn Hisham, Al-Sirah al-Nabawiyyah",
+    },
+    {
+        "category": "Tafsir",
+        "title": "Tafsir of Surah Al-Asr (103:1-3)",
+        "arabic": "وَالْعَصْرِ إِنَّ الْإِنسَانَ لَفِي خُسْرٍ",
+        "text": "Imam al-Shafi'i noted that if people reflected on Surah Al-Asr alone, it would suffice them: success requires faith, righteous deeds, truth, and patience.",
+        "source": "Tafsir Ibn Kathir · Surah Al-Asr (103:1-3)",
+    },
+    {
+        "category": "Duas",
+        "title": "Dua for Beneficial Knowledge",
+        "arabic": "رَبِّ زِدْنِي عِلْمًا",
+        "text": "My Lord, increase me in knowledge. (O Allah, I ask You for beneficial knowledge, goodly provision, and acceptable deeds.)",
+        "source": "Quran 20:114 · Sunan Ibn Majah 925",
+    },
+    {
+        "category": "Adhkar",
+        "title": "Morning & Evening Remembrance",
+        "arabic": "حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ",
+        "text": "Allah is sufficient for me; there is no deity except Him. Upon Him I rely, and He is the Lord of the Mighty Throne. (Recite 7 times morning & evening.)",
+        "source": "Hisn al-Muslim (Fortress of the Muslim) · Sunan Abi Dawud 5081",
+    },
+]
+
+
+class IslamicKnowledgePage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "ISLAMIC KNOWLEDGE",
+            "Quran, Hadith, Seerah, Tafsir, Duas, Adhkar, Salah, Qibla bearing & Hijri calendar — with verified sources",
+            parent,
+        )
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+
+        top = QHBoxLayout()
+        qibla_p = HoloPanel("QIBLA, HIJRI CALENDAR & SALAH ESTIMATE", "COMPUTED")
+        self._qibla_row = DataRow("QIBLA BEARING (FROM KAABA)", "--")
+        self._hijri_row = DataRow("APPROX. HIJRI DATE", "--")
+        self._salah_row = DataRow("SALAH SCHEDULE (ESTIMATE)", "--")
+        qibla_p.body.addWidget(self._qibla_row)
+        qibla_p.body.addWidget(self._hijri_row)
+        qibla_p.body.addWidget(self._salah_row)
+        qibla_p.body.addWidget(_lbl("Note: AYYAT is an AI companion, not a Mufti. Verify complex fiqh rulings with qualified scholars.", 9, C.TEXT_DIM))
+        top.addWidget(qibla_p, 1)
+        self.body.addLayout(top)
+
+        fbar = QHBoxLayout()
+        self._cat_cb = QComboBox()
+        self._cat_cb.addItems(["All Categories", "Quran", "Hadith", "Seerah", "Tafsir", "Duas", "Adhkar"])
+        self._cat_cb.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px;")
+        self._cat_cb.currentTextChanged.connect(self.refresh)
+        fbar.addWidget(self._cat_cb)
+        self._search = QLineEdit()
+        self._search.setPlaceholderText("Search Quran, Hadith, Seerah, Duas, or source reference…")
+        self._search.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;")
+        self._search.textChanged.connect(self.refresh)
+        fbar.addWidget(self._search, 1)
+        self.body.addLayout(fbar)
+
+        self._res_box = QVBoxLayout()
+        self._res_box.setSpacing(8)
+        self.body.addLayout(self._res_box)
+        self.body.addStretch()
+
+    @staticmethod
+    def _qibla_bearing(lat_deg: float, lon_deg: float) -> float:
+        kaaba_lat = math.radians(21.4225)
+        kaaba_lon = math.radians(39.8262)
+        lat = math.radians(lat_deg)
+        dlon = kaaba_lon - math.radians(lon_deg)
+        y = math.sin(dlon) * math.cos(kaaba_lat)
+        x = math.cos(lat) * math.sin(kaaba_lat) - math.sin(lat) * math.cos(kaaba_lat) * math.cos(dlon)
+        return (math.degrees(math.atan2(y, x)) + 360.0) % 360.0
+
+    @staticmethod
+    def _approx_hijri(d: datetime.date) -> str:
+        # Civil/tabular Islamic calendar approximation
+        jd = d.toordinal() + 1721425
+        l = jd - 1948440 + 10632
+        n = (l - 1) // 10631
+        l = l - 10631 * n + 354
+        j = ((10985 - l) // 5316) * ((50 * l) // 17719) + (l // 5670) * ((43 * l) // 15238)
+        l = l - ((30 - j) // 15) * ((17719 * j) // 50) - (j // 16) * ((15238 * j) // 43) + 29
+        month = (24 * l) // 709
+        day = l - (709 * month) // 24
+        year = 30 * n + j - 30
+        months = ["Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Ula",
+                  "Jumada al-Akhirah", "Rajab", "Sha'ban", "Ramadan", "Shawwal", "Dhu al-Qi'dah", "Dhu al-Hijjah"]
+        mname = months[max(0, min(11, month - 1))]
+        return f"{day} {mname} {year} AH"
+
+    def refresh(self) -> None:
+        from core.islamic_knowledge import (
+            VERIFIED_ENTRIES, approx_hijri_date, approx_prayer_times, qibla_bearing,
+        )
+        self._hijri_row.set_value(approx_hijri_date(), "PRI")
+        lat, lon, city = 28.6139, 77.2090, "Default (New Delhi)"
+        try:
+            from core.region import get_location
+            loc = get_location() or {}
+            if loc.get("lat") is not None and loc.get("lon") is not None:
+                lat, lon = float(loc["lat"]), float(loc["lon"])
+                city = str(loc.get("city") or "Local")
+        except Exception:
+            pass
+        b = qibla_bearing(lat, lon)
+        self._qibla_row.set_value(f"{b:.1f}° from North ({city})", "GREEN")
+        pt = approx_prayer_times(lat, lon)
+        self._salah_row.set_value(" · ".join(f"{k} {v}" for k, v in pt.items() if k != "Sunrise"), "PRI")
+
+        while self._res_box.count():
+            it = self._res_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+
+        cat = self._cat_cb.currentText()
+        q = self._search.text().strip().lower()
+        for item in VERIFIED_ENTRIES:
+            if cat != "All Categories" and item["category"] != cat:
+                continue
+            blob = f"{item['title']} {item['translation']} {item['source']} {item['grade']}".lower()
+            if q and q not in blob:
+                continue
+            card = QFrame()
+            card.setStyleSheet(_card_style())
+            card.setMinimumHeight(124)
+            vl = QVBoxLayout(card)
+            vl.setContentsMargins(12, 10, 12, 10)
+            vl.setSpacing(4)
+            top = QHBoxLayout()
+            top.addWidget(_lbl(item["title"], 12, C.WHITE, bold=True), 1)
+            top.addWidget(_badge(item["category"].upper(), "PRI"), 0)
+            vl.addLayout(top)
+            vl.addWidget(_lbl(item["arabic"], 14, C.ACC2))
+            vl.addWidget(_lbl(item["translation"], 11, C.TEXT_MED))
+            vl.addWidget(_lbl(f"Source: {item['source']}  |  Grade: {item['grade']}", 9, C.GREEN))
+            self._res_box.addWidget(card)
+
+
+# ── 9. RESEARCH ───────────────────────────────────────────────────────────────
+class ResearchPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "RESEARCH & SAVED REPORTS",
+            "Inspect saved reports in reports/ and open documents for reading",
+            parent,
+        )
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._list_p = HoloPanel("SAVED REPORTS", "reports/")
+        self._list_box = QVBoxLayout()
+        self._list_p.body.addLayout(self._list_box)
+        self.body.addWidget(self._list_p)
+
+        self._reader = QTextEdit()
+        self._reader.setReadOnly(True)
+        self._reader.setMinimumHeight(220)
+        self._reader.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:8px;")
+        self.body.addWidget(self._reader, 1)
+
+    def refresh(self) -> None:
+        while self._list_box.count():
+            it = self._list_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        rdir = BASE_DIR / "reports"
+        files = sorted(rdir.glob("*.md"), reverse=True) if rdir.exists() else []
+        if not files:
+            self._list_box.addWidget(_lbl("No saved research reports in reports/ yet.", 11, C.TEXT_DIM))
+            return
+        for f in files[:20]:
+            row = QHBoxLayout()
+            row.addWidget(_lbl(f.name, 11, C.WHITE), 1)
+            row.addWidget(_btn("OPEN", lambda _=False, p=f: self._reader.setPlainText(p.read_text(encoding="utf-8", errors="replace"))))
+            self._list_box.addLayout(row)
+
+
+# ── 10. SYSTEM MONITOR (LIVE REAL TELEMETRY) ──────────────────────────────────
+class SystemMonitorPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "LIVE SYSTEM MONITOR",
+            "Real-time CPU, RAM, GPU, Disk, Network, Display, Process, and Audio telemetry (UNAVAILABLE if sensor absent)",
+            parent,
+        )
+        self._hdr_right.addWidget(_btn("EXPORT SNAPSHOT (JSON)", self._export_json, primary=True))
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh))
+
+        tabs = QTabWidget()
+        tabs.setStyleSheet(
+            f"QTabWidget::pane {{ border: 1px solid {C.BORDER}; background: {C.PANEL}; }}"
+            f"QTabBar::tab {{ background: {C.PANEL2}; color: {C.TEXT_DIM}; padding: 6px 12px; border: 1px solid {C.BORDER}; }}"
+            f"QTabBar::tab:selected {{ color: {C.PRI}; border-bottom: 2px solid {C.PRI}; }}"
+        )
+        self._tabs = tabs
+        self.body.addWidget(tabs, 1)
+
+        # Overview / CPU / RAM / GPU / Disk / Net
+        ov = QWidget()
+        ov_lay = QVBoxLayout(ov)
+        self._cpu_row = DataRow("CPU USAGE & CORES", "--")
+        self._freq_row = DataRow("CPU FREQUENCY", "--")
+        self._temp_row = DataRow("CPU TEMPERATURE", "--")
+        self._ram_row = DataRow("RAM USED / TOTAL", "--")
+        self._gpu_row = DataRow("GPU USAGE & VRAM", "--")
+        self._disk_row = DataRow("SYSTEM DISK", "--")
+        self._net_row = DataRow("NETWORK RATE", "--")
+        for r in (self._cpu_row, self._freq_row, self._temp_row, self._ram_row, self._gpu_row, self._disk_row, self._net_row):
+            ov_lay.addWidget(r)
+        self._net_spark = Sparkline(samples=80, floor=0.25)
+        ov_lay.addWidget(self._net_spark)
+        ov_lay.addStretch()
+        tabs.addTab(ov, "CPU / RAM / GPU / DISK / NET")
+
+        # Processes tab
+        pr = QWidget()
+        pr_lay = QVBoxLayout(pr)
+        self._proc_filter = QLineEdit()
+        self._proc_filter.setPlaceholderText("Filter running processes…")
+        self._proc_filter.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px;")
+        self._proc_filter.textChanged.connect(self._refresh_procs)
+        pr_lay.addWidget(self._proc_filter)
+        self._proc_text = QTextEdit()
+        self._proc_text.setReadOnly(True)
+        self._proc_text.setFont(px_font(10, mono=True))
+        self._proc_text.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER};")
+        pr_lay.addWidget(self._proc_text, 1)
+        tabs.addTab(pr, "PROCESSES")
+
+        # Displays tab
+        dp = QWidget()
+        self._disp_lay = QVBoxLayout(dp)
+        tabs.addTab(dp, "DISPLAYS")
+
+        # Audio tab
+        au = QWidget()
+        self._audio_lay = QVBoxLayout(au)
+        tabs.addTab(au, "AUDIO DEVICES")
+
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._tick)
+
+    def on_show(self) -> None:
+        self._timer.start(1500)
+        self.refresh()
+
+    def hideEvent(self, event):
+        self._timer.stop()
+        super().hideEvent(event)
+
+    def _export_json(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Export Telemetry Snapshot", "ayat_telemetry.json", "JSON (*.json)")
+        if not path:
+            return
+        snap = _metrics.snapshot()
+        snap["timestamp"] = datetime.datetime.now().isoformat()
+        snap["processes"] = len(psutil.pids())
+        Path(path).write_text(json.dumps(snap, indent=2), encoding="utf-8")
+
+    def _tick(self):
+        if self.isVisible():
+            self.refresh()
+
+    def _refresh_procs(self):
+        q = self._proc_filter.text().strip().lower()
+        rows = []
+        for p in psutil.process_iter(["pid", "name", "cpu_percent", "memory_info"]):
+            try:
+                info = p.info
+                name = info.get("name") or ""
+                if q and q not in name.lower():
+                    continue
+                mem_mb = (info.get("memory_info").rss / (1024 * 1024)) if info.get("memory_info") else 0.0
+                rows.append((mem_mb, info.get("pid"), name, info.get("cpu_percent") or 0.0))
+            except Exception:
+                continue
+        rows.sort(reverse=True)
+        lines = [f"{'PID':>7}  {'RAM(MB)':>9}  {'CPU%':>6}  NAME"]
+        for mem_mb, pid, name, cpu in rows[:60]:
+            lines.append(f"{pid:>7}  {mem_mb:>9.1f}  {cpu:>6.1f}  {name}")
+        self._proc_text.setPlainText("\n".join(lines))
+
+    def refresh(self) -> None:
+        snap = _metrics.snapshot()
+        cpu = snap["cpu"]
+        mem = psutil.virtual_memory()
+        freq = psutil.cpu_freq()
+        self._cpu_row.set_value(f"{cpu:.1f}% ({psutil.cpu_count(logical=True)} logical cores)", "PRI")
+        self._freq_row.set_value(f"{freq.current:.0f} MHz" if freq else "UNAVAILABLE")
+        self._temp_row.set_value(f"{snap['tmp']:.1f} °C" if snap["tmp"] >= 0 else "UNAVAILABLE")
+        self._ram_row.set_value(f"{mem.used / (1024**3):.2f} GB / {mem.total / (1024**3):.2f} GB ({mem.percent:.1f}%)", "GREEN")
+        self._gpu_row.set_value(f"{snap['gpu']:.1f}%" if snap["gpu"] >= 0 else "UNAVAILABLE")
+        try:
+            root = os.environ.get("SystemDrive", "C:") + "\\" if _OS == "Windows" else "/"
+            du = psutil.disk_usage(root)
+            self._disk_row.set_value(f"{du.used / (1024**3):.1f} / {du.total / (1024**3):.1f} GB ({du.percent:.1f}%)")
+        except Exception:
+            self._disk_row.set_value("UNAVAILABLE")
+        net = snap["net"]
+        self._net_spark.push(net)
+        self._net_row.set_value(f"{net * 1024:.0f} KB/s" if net < 1.0 else f"{net:.2f} MB/s")
+        self._refresh_procs()
+
+        while self._disp_lay.count():
+            it = self._disp_lay.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        for i, scr in enumerate(QGuiApplication.screens(), 1):
+            g = scr.geometry()
+            self._disp_lay.addWidget(_lbl(
+                f"Display {i}: {scr.name()} — {g.width()}x{g.height()} @ {scr.refreshRate():.0f} Hz (Scale {scr.devicePixelRatio():.2f}x)",
+                11, C.WHITE,
+            ))
+        self._disp_lay.addStretch()
+
+        while self._audio_lay.count():
+            it = self._audio_lay.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        try:
+            import sounddevice as sd
+            in_def = sd.query_devices(kind="input")["name"]
+            out_def = sd.query_devices(kind="output")["name"]
+            self._audio_lay.addWidget(_lbl(f"Default Input (Mic): {in_def}", 11, C.GREEN, bold=True))
+            self._audio_lay.addWidget(_lbl(f"Default Output (Speaker): {out_def}", 11, C.PRI, bold=True))
+            for idx, d in enumerate(sd.query_devices()):
+                if d.get("max_input_channels", 0) > 0 or d.get("max_output_channels", 0) > 0:
+                    kind = "IN/OUT" if (d["max_input_channels"] > 0 and d["max_output_channels"] > 0) else ("MIC" if d["max_input_channels"] > 0 else "SPK")
+                    self._audio_lay.addWidget(_lbl(f"[{idx}] {kind} — {d['name']}", 10, C.TEXT_MED))
+        except Exception as e:
+            self._audio_lay.addWidget(_lbl(f"Audio device list UNAVAILABLE: {e}", 11, C.AMB))
+        self._audio_lay.addStretch()
+
+
+# ── 11. DESKTOP & WINDOW MANAGER ──────────────────────────────────────────────
+class DesktopManagerPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "AYAT DESKTOP, WINDOW & DISPLAY MANAGER",
+            "Manage native Windows applications and AYAT internal views: minimize, maximize, restore, snap, focus, close",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH WINDOWS", self.refresh, primary=True))
+
+        self._ayat_p = HoloPanel("AYAT INTERNAL WINDOWS", "OS LAYER")
+        ay_row = QHBoxLayout()
+        ay_row.addWidget(_btn("NORMAL WINDOW", self._win.showNormal))
+        ay_row.addWidget(_btn("MAXIMIZE", self._win.showMaximized))
+        ay_row.addWidget(_btn("FULLSCREEN TOGGLE", lambda: self._win.showNormal() if self._win.isFullScreen() else self._win.showFullScreen()))
+        ay_row.addWidget(_btn("MINIMIZE", self._win.showMinimized))
+        self._ayat_p.body.addLayout(ay_row)
+        self.body.addWidget(self._ayat_p)
+
+        self._win_p = HoloPanel("NATIVE RUNNING APPLICATIONS", "WINDOW CONTROL")
+        self._win_box = QVBoxLayout()
+        self._win_p.body.addLayout(self._win_box)
+        self.body.addWidget(self._win_p)
+        self.body.addStretch()
+
+    def _act(self, app_name: str, action: str):
+        try:
+            from actions.window_control import window_control
+            window_control({"action": action, "app": app_name})
+        except Exception:
+            pass
+        QTimer.singleShot(250, self.refresh)
+
+    def refresh(self) -> None:
+        while self._win_box.count():
+            it = self._win_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        if _OS != "Windows":
+            self._win_box.addWidget(_lbl("Native window list is Windows-specific.", 11, C.TEXT_DIM))
+            return
+        try:
+            from actions.window_control import list_open_apps
+            apps = list_open_apps() or []
+        except Exception as e:
+            self._win_box.addWidget(_lbl(f"UNAVAILABLE: {e}", 11, C.AMB))
+            return
+        if not apps:
+            self._win_box.addWidget(_lbl("No external application windows detected.", 11, C.TEXT_DIM))
+            return
+        for app in apps[:20]:
+            name = app.get("name") or app.get("title") or str(app)
+            card = QFrame()
+            card.setStyleSheet(_card_style())
+            hl = QHBoxLayout(card)
+            hl.addWidget(_lbl(name, 11, C.WHITE, bold=True), 2)
+            for label, act in (("FOCUS", "focus"), ("MIN", "minimize"), ("MAX", "maximize"), ("LEFT", "snap_left"), ("RIGHT", "snap_right"), ("CLOSE", "close")):
+                hl.addWidget(_btn(label, lambda _=False, n=name, a=act: self._act(n, a), height=26))
+            self._win_box.addWidget(card)
+
+
+# ── 12. SELF-HEALING, SECURITY & SETTINGS ─────────────────────────────────────
+class SelfHealingPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "SELF-HEALING & DIAGNOSTICS",
+            "Run live code/module health checks, inspect detected issues, and verify subsystems",
+            parent,
+        )
+        self._hdr_right.addWidget(_btn("RUN HEALTH CHECK", self.refresh, primary=True))
+        self._panel = HoloPanel("SUBSYSTEM DIAGNOSTICS", "LIVE")
+        self._box = QVBoxLayout()
+        self._panel.body.addLayout(self._box)
+        self.body.addWidget(self._panel)
+        self.body.addStretch()
+
+    def refresh(self) -> None:
+        while self._box.count():
+            it = self._box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        checks = [
+            ("PyQt6 GUI Engine", "PyQt6.QtWidgets"),
+            ("Google GenAI SDK", "google.genai"),
+            ("Audio Engine (sounddevice)", "sounddevice"),
+            ("System Telemetry (psutil)", "psutil"),
+            ("Browser Automation (playwright)", "playwright"),
+            ("OpenCV Vision", "cv2"),
+            ("FastAPI Dashboard", "fastapi"),
+        ]
+        for label, mod in checks:
+            card = QFrame()
+            card.setStyleSheet(_card_style())
+            hl = QHBoxLayout(card)
+            hl.addWidget(_lbl(label, 11, C.WHITE), 2)
+            try:
+                __import__(mod)
+                hl.addWidget(_badge("HEALTHY", "GREEN"))
+            except Exception as e:
+                hl.addWidget(_badge("UNAVAILABLE", "RED"))
+                hl.addWidget(_lbl(str(e), 9, C.TEXT_DIM), 2)
+            self._box.addWidget(card)
+
+
+class SecurityPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "SECURITY & PERMISSIONS",
+            "Secrets status, unlock PIN, microphone/camera state, and access registry",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("SET UNLOCK PIN", win._set_unlock_pin, primary=True))
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh))
+        self._p = HoloPanel("SECURITY STATUS", "LIVE")
+        self._rows: dict[str, DataRow] = {}
+        for k in ("API KEY STORE", "UNLOCK PIN", "MICROPHONE", "CAMERA STREAM", "DASHBOARD HTTPS"):
+            r = DataRow(k, "--")
+            self._rows[k] = r
+            self._p.body.addWidget(r)
+        self.body.addWidget(self._p)
+        self.body.addStretch()
+
+    def refresh(self) -> None:
+        try:
+            from memory.config_manager import is_configured, load_api_keys
+            cfg = load_api_keys()
+            has_key = is_configured()
+            self._rows["API KEY STORE"].set_value("PRESENT (config/api_keys.json, git-ignored)" if has_key else "NOT SET", "GREEN" if has_key else "AMB")
+            self._rows["UNLOCK PIN"].set_value("CONFIGURED (PBKDF2)" if cfg.get("lock_pin") else "NOT SET")
+            self._rows["DASHBOARD HTTPS"].set_value("ENABLED" if cfg.get("dashboard_https") else "HTTP LOCAL")
+        except Exception:
+            pass
+        self._rows["MICROPHONE"].set_value("MUTED" if getattr(self._win, "_muted", False) else "ACTIVE", "AMB" if getattr(self._win, "_muted", False) else "GREEN")
+        self._rows["CAMERA STREAM"].set_value("ACTIVE" if getattr(self._win, "_cam_streaming", False) else "IDLE")
+
+
+class SettingsPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "AYAT SETTINGS & ABOUT",
+            f"{APP_VERSION} — {APP_PROTOCOL} · {APP_CREATOR}",
+            parent,
+        )
+        self._win = win
+        p = HoloPanel("SYSTEM & APPEARANCE", "PERSISTENT")
+        row1 = QHBoxLayout()
+        row1.addWidget(_btn("CUSTOMISE ASSISTANT", win._open_customize, primary=True))
+        row1.addWidget(_btn("APPEARANCE & THEME", win._open_appearance))
+        row1.addWidget(_btn("AUDIO DEVICES", win._open_audio_devices))
+        row1.addWidget(_btn("ENGINE & PROVIDERS", win._open_providers))
+        p.body.addLayout(row1)
+        self.body.addWidget(p)
+
+        about = HoloPanel("ABOUT AYAT", "IDENTITY")
+        about.body.addWidget(_lbl("Product: AYAT — Personal AI Companion", 12, C.WHITE, bold=True))
+        about.body.addWidget(_lbl("Creator: Tarik Islam", 11, C.PRI, bold=True))
+        about.body.addWidget(_lbl("Tagline: Your world, understood.", 11, C.TEXT_MED))
+        about.body.addWidget(_lbl("Design Language: Deep Emerald (#103B36) · Champagne Gold (#C5A46D) · Warm Ivory (#F7F2E7) · Charcoal (#171A1E)", 10, C.TEXT_DIM))
+        self.body.addWidget(about)
+        self.body.addStretch()

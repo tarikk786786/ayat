@@ -1,0 +1,213 @@
+"""core/brain_orchestrator.py — AYAT Universal Multi-Brain Orchestrator.
+
+Independent backend intelligence layer providing:
+- 8 Cognitive Brain Roles & 10 Task-Specific Routing Profiles
+- Multi-Provider Model Registry (Gemini, OpenAI-compatible, Anthropic, DeepSeek, Groq, OpenRouter, Local Ollama/LM Studio)
+- Cooldown & Fallback Chain Management (never silently drops context)
+- Safety & Permission Gate for destructive / sensitive tool calls
+- Real Observability Metrics (call counts, latencies, errors; zero fabricated data)
+Created by Tarik Islam.
+"""
+from __future__ import annotations
+
+import os
+import time
+from dataclasses import dataclass
+from typing import Any
+
+
+@dataclass(frozen=True)
+class BrainRole:
+    key: str
+    title: str
+    purpose: str
+    default_model: str
+    context_limit: str
+    capabilities: str
+
+
+BRAIN_ROLES: tuple[BrainRole, ...] = (
+    BrainRole("conversation", "Conversation Brain", "Real-time Hinglish, Urdu, Hindi & English companion", "gemini-3.1-flash-live-preview", "128K", "Native Audio, Vision, Tools"),
+    BrainRole("reasoning", "Reasoning Brain", "Complex planning, analysis & multi-step decisions", "gemini-2.5-flash", "1M", "Deep Thinking, Structured Output"),
+    BrainRole("coding", "Coding Brain", "Repository analysis, debugging & safe code repair", "gemini-2.5-flash / coding provider", "1M", "Code Gen, AST & Tool Execution"),
+    BrainRole("research", "Research Brain", "Web search, source comparison & citation checks", "gemini-2.5-flash", "1M", "Grounded Search, Reports"),
+    BrainRole("vision", "Vision Brain", "Screen understanding & camera perception", "gemini-3.1-flash-live-preview", "128K", "Multimodal Image & Screen"),
+    BrainRole("memory", "Memory Brain", "Personal facts, project context & session recall", "memory_manager + fast LLM", "Local JSON", "Persistent Recall"),
+    BrainRole("fast", "Fast Brain", "Intent classification, routing & quick extraction", "gemini-2.5-flash-lite", "1M", "Low-Latency Routing"),
+    BrainRole("review", "Review Brain", "Verification, safety checks & quality gates", "gemini-2.5-flash", "1M", "Audit & Self-Healing"),
+)
+
+TASK_ROUTING_TABLE: dict[str, dict[str, Any]] = {
+    "main_conversation": {"role": "conversation", "preferred": ["gemini-3.1-flash-live-preview", "gpt-4o", "claude-3-7-sonnet"], "requires_tools": True},
+    "complex_reasoning": {"role": "reasoning", "preferred": ["gemini-2.5-flash", "deepseek-reasoner", "claude-3-7-sonnet"], "requires_tools": False},
+    "coding": {"role": "coding", "preferred": ["gemini-2.5-flash", "deepseek-chat", "qwen-2.5-coder-32b"], "requires_tools": True},
+    "research": {"role": "research", "preferred": ["gemini-2.5-flash", "gpt-4o-search"], "requires_tools": True},
+    "quick_response": {"role": "fast", "preferred": ["gemini-2.5-flash-lite", "llama-3.3-70b-groq"], "requires_tools": False},
+    "vision": {"role": "vision", "preferred": ["gemini-3.1-flash-live-preview", "gemini-2.5-flash", "gpt-4o"], "requires_tools": False},
+    "multilingual_indic": {"role": "conversation", "preferred": ["gemini-3.1-flash-live-preview", "sarvam-m", "gemini-2.5-flash"], "requires_tools": False},
+    "planning": {"role": "reasoning", "preferred": ["gemini-2.5-flash", "claude-3-7-sonnet"], "requires_tools": True},
+    "tool_execution": {"role": "fast", "preferred": ["gemini-2.5-flash", "gpt-4o-mini"], "requires_tools": True},
+    "background_task": {"role": "fast", "preferred": ["gemini-2.5-flash-lite", "ollama-local"], "requires_tools": True},
+}
+
+PROVIDER_REGISTRY: tuple[dict[str, Any], ...] = (
+    {"id": "groq", "name": "Groq Inference", "env_key": "GROQ_API_KEY", "base_url": "https://api.groq.com/openai/v1", "default_model": "llama-3.3-70b-versatile", "local": False, "multimodal": False},
+    {"id": "openrouter", "name": "OpenRouter", "env_key": "OPENROUTER_API_KEY", "base_url": "https://openrouter.ai/api/v1", "default_model": "openai/gpt-4o-mini", "local": False, "multimodal": True},
+    {"id": "nvidia", "name": "NVIDIA NIM", "env_key": "NVIDIA_API_KEY", "base_url": "https://integrate.api.nvidia.com/v1", "default_model": "meta/llama-3.1-70b-instruct", "local": False, "multimodal": False},
+    {"id": "deepseek", "name": "DeepSeek", "env_key": "DEEPSEEK_API_KEY", "base_url": "https://api.deepseek.com/v1", "default_model": "deepseek-chat", "local": False, "multimodal": False},
+    {"id": "huggingface", "name": "Hugging Face Inference", "env_key": "HUGGINGFACE_TOKEN", "base_url": "https://router.huggingface.co/v1", "default_model": "Qwen/Qwen2.5-72B-Instruct", "local": False, "multimodal": False},
+    {"id": "aimlapi", "name": "AI/ML API", "env_key": "AIMLAPI_KEY", "base_url": "https://api.aimlapi.com/v1", "default_model": "gpt-4o-mini", "local": False, "multimodal": True},
+    {"id": "gemini", "name": "Google Gemini", "env_key": "GEMINI_API_KEY", "base_url": "", "default_model": "gemini-2.5-flash", "local": False, "multimodal": True},
+    {"id": "openai", "name": "OpenAI / Compatible", "env_key": "OPENAI_API_KEY", "base_url": "https://api.openai.com/v1", "default_model": "gpt-4o-mini", "local": False, "multimodal": True},
+    {"id": "anthropic", "name": "Anthropic Claude", "env_key": "ANTHROPIC_API_KEY", "base_url": "", "default_model": "claude-3-7-sonnet", "local": False, "multimodal": True},
+    {"id": "sarvam", "name": "Sarvam AI (Indic)", "env_key": "SARVAM_API_KEY", "base_url": "", "default_model": "sarvam-m", "local": False, "multimodal": False},
+    {"id": "ollama", "name": "Ollama / LM Studio", "env_key": "", "base_url": "http://127.0.0.1:11434/v1", "default_model": "llama3.2", "local": True, "multimodal": False},
+)
+
+_DESTRUCTIVE_TOOLS = frozenset({
+    "shutdown_jarvis", "delete_file", "format_drive", "kill_process", "close_all_except",
+})
+
+
+class BrainOrchestrator:
+    """Central task router, cooldown tracker, permission gate, and observability ledger."""
+
+    def __init__(self) -> None:
+        self._cooldowns: dict[str, float] = {}
+        self._metrics: dict[str, dict[str, Any]] = {}
+        self._audit_log: list[dict[str, Any]] = []
+
+    def mark_cooldown(self, model_id: str, seconds: float = 60.0) -> None:
+        self._cooldowns[model_id] = time.time() + max(1.0, seconds)
+
+    def is_in_cooldown(self, model_id: str) -> bool:
+        until = self._cooldowns.get(model_id, 0.0)
+        if until and time.time() < until:
+            return True
+        self._cooldowns.pop(model_id, None)
+        return False
+
+    def route_task(self, task_type: str, has_vision: bool = False) -> dict[str, Any]:
+        spec = TASK_ROUTING_TABLE.get(task_type, TASK_ROUTING_TABLE["main_conversation"])
+        candidates = list(spec["preferred"])
+        if has_vision and task_type != "vision":
+            candidates = ["gemini-3.1-flash-live-preview", "gemini-2.5-flash"] + candidates
+        selected = next((m for m in candidates if not self.is_in_cooldown(m)), candidates[-1])
+        return {
+            "task_type": task_type,
+            "role": spec["role"],
+            "selected_model": selected,
+            "fallback_chain": candidates,
+            "requires_tools": spec["requires_tools"],
+        }
+
+    def record_execution(self, model_id: str, latency_ms: float, ok: bool, error: str = "") -> None:
+        rec = self._metrics.setdefault(model_id, {"calls": 0, "errors": 0, "avg_latency_ms": 0.0, "last_error": ""})
+        n = rec["calls"]
+        rec["avg_latency_ms"] = round((rec["avg_latency_ms"] * n + latency_ms) / (n + 1), 2)
+        rec["calls"] = n + 1
+        if not ok:
+            rec["errors"] += 1
+            rec["last_error"] = error[:200]
+
+    def validate_tool_permission(self, tool_name: str, args: dict[str, Any] | None = None, approved: bool = False) -> dict[str, Any]:
+        tname = (tool_name or "").strip().lower()
+        requires_approval = tname in _DESTRUCTIVE_TOOLS or any(k in tname for k in ("delete", "remove", "shutdown", "wipe"))
+        allowed = (not requires_approval) or approved
+        entry = {
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "tool": tname,
+            "requires_approval": requires_approval,
+            "allowed": allowed,
+        }
+        self._audit_log.append(entry)
+        if len(self._audit_log) > 100:
+            self._audit_log = self._audit_log[-100:]
+        return entry
+
+    def observability_snapshot(self) -> dict[str, Any]:
+        return {
+            "cooldowns": {k: round(v - time.time(), 1) for k, v in self._cooldowns.items() if v > time.time()},
+            "model_metrics": dict(self._metrics),
+            "recent_audit": list(self._audit_log[-15:]),
+        }
+
+    def build_provider_chain(self, preferred: str = "") -> list[dict[str, str]]:
+        """Return configured OpenAI-compatible providers in failover priority order."""
+        chain: list[dict[str, str]] = []
+        for p in PROVIDER_REGISTRY:
+            env_k = p.get("env_key", "")
+            base = p.get("base_url", "")
+            if not base or p["id"] in ("gemini", "anthropic", "sarvam"):
+                continue
+            raw_val = os.getenv(env_k, "").strip() if env_k else ""
+            # Handle space/whitespace-separated backup tokens gracefully by taking first valid token
+            api_key = raw_val.split()[0] if raw_val else ""
+            if api_key and not self.is_in_cooldown(p["id"]):
+                chain.append({
+                    "id": p["id"],
+                    "name": p["name"],
+                    "base_url": os.getenv(f"{p['id'].upper()}_BASE_URL", base).strip().rstrip("/"),
+                    "api_key": api_key,
+                    "model": p["default_model"],
+                })
+        if preferred:
+            chain.sort(key=lambda x: 0 if x["id"] == preferred.lower() else 1)
+        return chain
+
+
+_ORCHESTRATOR = BrainOrchestrator()
+
+
+def get_orchestrator() -> BrainOrchestrator:
+    return _ORCHESTRATOR
+
+
+def get_brain_status() -> dict[str, Any]:
+    """Return live configuration and per-role routing from memory/config_manager.py."""
+    from memory.config_manager import get_thinking_enabled, is_configured, load_api_keys
+
+    cfg = load_api_keys()
+    local_only = bool(cfg.get("local_only", False))
+    prov = cfg.get("providers") or {}
+    active_provider = prov.get("active") or ("Local / Custom" if local_only else "Google Gemini Live")
+    has_key = is_configured()
+    thinking = get_thinking_enabled()
+    custom_llm = prov.get("llm_model") or ""
+    coding_prov = prov.get("coding_provider") or active_provider
+
+    roles_out = []
+    for r in BRAIN_ROLES:
+        model = custom_llm if (local_only and custom_llm) else r.default_model
+        provider = str(coding_prov) if (r.key == "coding" and coding_prov != active_provider) else str(active_provider)
+        state = "READY" if (has_key or local_only) else "UNCONFIGURED"
+        roles_out.append({
+            "key": r.key,
+            "title": r.title,
+            "purpose": r.purpose,
+            "model": model,
+            "provider": provider,
+            "context_limit": r.context_limit,
+            "capabilities": r.capabilities,
+            "state": state,
+        })
+
+    providers_status = []
+    for p in PROVIDER_REGISTRY:
+        configured = (p["id"] == "gemini" and has_key) or (bool(p["env_key"]) and bool(os.getenv(p["env_key"], "").strip())) or p["local"]
+        providers_status.append({**p, "configured": configured})
+
+    return {
+        "active_provider": str(active_provider),
+        "has_key": has_key,
+        "local_only": local_only,
+        "thinking_enabled": thinking,
+        "fallback_order": [
+            str(active_provider),
+            "Configured OpenAI-Compatible Provider (providers/llm_openai.py)",
+            "Local Offline Pipeline (providers/engine_pipeline.py)",
+        ],
+        "roles": roles_out,
+        "providers": providers_status,
+        "observability": _ORCHESTRATOR.observability_snapshot(),
+    }

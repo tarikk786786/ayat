@@ -1,0 +1,17 @@
+{
+  "name": "live_system_telemetry",
+  "category": "Live System Telemetry",
+  "version": "1.0.0",
+  "purpose": "Monitor CPU, RAM, GPU, Disk, Network, Displays, Processes & Audio",
+  "permissions": [
+    "system"
+  ],
+  "dependencies": [
+    "psutil"
+  ],
+  "os": [
+    "Windows",
+    "macOS",
+    "Linux"
+  ]
+}

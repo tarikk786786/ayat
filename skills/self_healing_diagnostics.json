@@ -1,0 +1,17 @@
+{
+  "name": "self_healing_diagnostics",
+  "category": "Self-Healing Diagnostics",
+  "version": "1.0.0",
+  "purpose": "Verify core modules, dependencies, and subsystem health",
+  "permissions": [
+    "diagnostics"
+  ],
+  "dependencies": [
+    "PyQt6"
+  ],
+  "os": [
+    "Windows",
+    "macOS",
+    "Linux"
+  ]
+}

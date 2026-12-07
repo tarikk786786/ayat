@@ -1,0 +1,17 @@
+{
+  "name": "memory_ledger",
+  "category": "Persistent Memory Ledger",
+  "version": "1.0.0",
+  "purpose": "Store, search, edit and delete personal facts and project memory",
+  "permissions": [
+    "memory"
+  ],
+  "dependencies": [
+    "json"
+  ],
+  "os": [
+    "Windows",
+    "macOS",
+    "Linux"
+  ]
+}

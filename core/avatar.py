@@ -251,7 +251,8 @@ class HoloAvatar:
              muted: bool = False, state: str = "",
              v_open: float | None = None, v_wide: float = 0.0,
              v_level: float | None = None,
-             v_seq: list | None = None, v_hop: float = 0.02) -> None:
+             v_seq: list | None = None, v_hop: float = 0.02,
+             emotion: str = "") -> None:
         """Advance the animation.
 
         `amp` is the 0..1 display audio level. `v_open` / `v_wide` / `v_level`
@@ -358,6 +359,17 @@ class HoloAvatar:
             self._bias_at = 0.0
             brow_bias = 0.10 if st == "LISTENING" else 0.0
             lid_tgt = 1.0
+
+        em = (emotion or "").strip().lower()
+        if em in ("happiness", "joy", "excitement", "affection", "love", "warm", "gratitude"):
+            brow_bias += 0.16
+            lid_tgt = max(lid_tgt, 1.04)
+        elif em in ("sadness", "grief", "loneliness", "empathy", "compassion", "concern"):
+            brow_bias -= 0.10
+            lid_tgt = min(lid_tgt, 0.86)
+        elif em in ("curiosity", "surprise", "confusion", "inspiration"):
+            brow_bias += 0.24
+            lid_tgt = max(lid_tgt, 1.08)
 
         for i in (0, 1):
             self._gaze_bias[i] += (self._bias_tgt[i] - self._gaze_bias[i]) * 0.06
@@ -499,6 +511,21 @@ class HoloAvatar:
         p.setBrush(QBrush(grad))
         p.drawEllipse(QRectF(cx - ar, cy - ar, ar * 2, ar * 2))
 
+        # ── modest emerald & champagne-gold hijab / shoulder silhouette ─────
+        from PyQt6.QtGui import QPainterPath, QPen
+        ox = cx + self._yaw * r * 0.14
+        oy = cy + self._pitch * r * 0.12
+        drape = QPainterPath()
+        drape.moveTo(ox - r * 0.92, oy + r * 0.15)
+        drape.cubicTo(ox - r * 0.98, oy - r * 1.18, ox + r * 0.98, oy - r * 1.18, ox + r * 0.92, oy + r * 0.15)
+        drape.cubicTo(ox + r * 1.05, oy + r * 0.85, ox + r * 1.35, oy + r * 1.38, ox + r * 1.48, oy + r * 1.65)
+        drape.lineTo(ox - r * 1.48, oy + r * 1.65)
+        drape.cubicTo(ox - r * 1.35, oy + r * 1.38, ox - r * 1.05, oy + r * 0.85, ox - r * 0.92, oy + r * 0.15)
+        drape.closeSubpath()
+        p.setBrush(QBrush(QColor(16, 59, 54, 155)))
+        p.setPen(QPen(_c(primary, 135), 1.6))
+        p.drawPath(drape)
+
         # ── project ─────────────────────────────────────────────────────────
         w = _CAM_D - verts[:, 2]
         np.maximum(w, 0.35, out=w)
@@ -508,7 +535,8 @@ class HoloAvatar:
 
         if self.shaded:
             self._paint_surface(p, xs, ys, norms, verts, primary, bg, amp)
-        self._paint_wire(p, xs, ys, norms, verts, primary, bg, amp)
+        else:
+            self._paint_wire(p, xs, ys, norms, verts, primary, bg, amp)
         self._paint_features(p, xs, ys, norms, r, primary, accent, bg, amp)
 
     def _paint_surface(self, p: QPainter, xs, ys, norms, verts,

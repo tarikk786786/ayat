@@ -1,0 +1,239 @@
+"""core/conversation_engine.py — Provider-Independent Conversation Brain for AYAT.
+
+Coordinates:
+- Language detection & emotion classification
+- Persistent conversation & long-term memory recall
+- Islamic knowledge (Qibla, Hijri, Salah, verified Quran/Hadith/Duas)
+- Multi-provider LLM routing (OpenAI-compatible, Gemini, Ollama) with honest local fallback
+- Real latency/metric recording via BrainOrchestrator
+Created by Tarik Islam.
+"""
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+from typing import Any
+
+from core.ayat_store import add_message, get_messages
+from core.brain_orchestrator import get_orchestrator
+from core.desktop_services import log_event
+from core.emotion_engine import get_emotion_engine
+from core.voice_router import detect_language, route_voice
+from gui.theme import BASE_DIR
+from memory.config_manager import load_api_keys
+
+
+def _load_system_prompt(language: str, emotion: str) -> str:
+    prompt_file = BASE_DIR / "core" / "prompt.txt"
+    base = ""
+    if prompt_file.exists():
+        try:
+            base = prompt_file.read_text(encoding="utf-8")[:2600]
+        except Exception:
+            base = ""
+    return (
+        f"{base}\n\n"
+        f"[LIVE CONTEXT]\n"
+        f"- User: Tarik Islam (address as Tarik, never Boss/Sir).\n"
+        f"- Detected language: {language}.\n"
+        f"- Detected emotion: {emotion}.\n"
+        f"- Be warm, gentle, natural, culturally respectful, and transparent that you are an AI companion."
+    )
+
+
+def _try_llm_reply(user_text: str, history: list[dict[str, Any]], language: str, emotion: str, task_type: str = "main_conversation") -> tuple[str | None, str, str]:
+    """Attempt a real LLM call via configured providers. Returns (reply, model_used, provider_note)."""
+    orch = get_orchestrator()
+    route = orch.route_task(task_type)
+    selected_model = route["selected_model"]
+    sys_prompt = _load_system_prompt(language, emotion)
+
+    # 1. Try configured OpenAI-compatible provider chain with automatic fallback
+    #    (Groq -> OpenRouter -> NVIDIA NIM -> DeepSeek -> HuggingFace -> AIMLAPI -> OpenAI)
+    cfg = load_api_keys()
+    preferred = os.getenv("DEFAULT_LLM_PROVIDER", "").strip()
+    chain = orch.build_provider_chain(preferred=preferred)
+    if chain:
+        import httpx
+        from core.event_bus import publish as publish_event
+        msgs = [{"role": "system", "content": sys_prompt}]
+        for h in history[-8:]:
+            msgs.append({"role": h.get("role", "user"), "content": h.get("content", "")})
+        msgs.append({"role": "user", "content": user_text})
+        for prov_cfg in chain:
+            t0 = time.perf_counter()
+            model_name = prov_cfg["model"]
+            try:
+                r = httpx.post(
+                    f"{prov_cfg['base_url']}/chat/completions",
+                    headers={"Content-Type": "application/json", "Authorization": f"Bearer {prov_cfg['api_key']}"},
+                    json={"model": model_name, "messages": msgs, "temperature": 0.7},
+                    timeout=18.0,
+                )
+                ms = (time.perf_counter() - t0) * 1000.0
+                if r.status_code == 200:
+                    txt = r.json()["choices"][0]["message"]["content"].strip()
+                    orch.record_execution(f"{prov_cfg['id']}:{model_name}", ms, True)
+                    publish_event("ayat.brain.inference", "conversation_engine", {"provider": prov_cfg["id"], "model": model_name, "ms": round(ms, 1)})
+                    return txt, model_name, prov_cfg["id"]
+                orch.record_execution(f"{prov_cfg['id']}:{model_name}", ms, False, f"HTTP {r.status_code}")
+                orch.mark_cooldown(prov_cfg["id"], seconds=60.0)
+            except Exception as exc:
+                orch.record_execution(f"{prov_cfg['id']}:{model_name}", (time.perf_counter() - t0) * 1000.0, False, str(exc))
+                orch.mark_cooldown(prov_cfg["id"], seconds=45.0)
+
+    # 2. Try Gemini text API if key looks like a standard AIza key
+    gem_key = (cfg.get("gemini_api_key") or os.getenv("GEMINI_API_KEY") or "").strip()
+    if gem_key.startswith("AIza"):
+        t0 = time.perf_counter()
+        try:
+            from core import gemini
+            conv_ctx = "\n".join(f"{h.get('role', 'user')}: {h.get('content', '')}" for h in history[-6:])
+            full_prompt = f"{sys_prompt}\n\nRecent conversation:\n{conv_ctx}\n\nTarik: {user_text}\nAYAT:"
+            reply = gemini.text(full_prompt, tier=gemini.FAST)
+            ms = (time.perf_counter() - t0) * 1000.0
+            if reply:
+                orch.record_execution("gemini-2.5-flash", ms, True)
+                return reply.strip(), "gemini-2.5-flash", "gemini"
+            orch.record_execution("gemini-2.5-flash", ms, False, "Empty response")
+        except Exception as exc:
+            orch.record_execution("gemini-2.5-flash", (time.perf_counter() - t0) * 1000.0, False, str(exc))
+
+    return None, "ayat-local-companion", "local_fallback"
+
+
+def _local_companion_reply(user_text: str, language: str, emotion: str) -> str:
+    """Honest, warm, culturally grounded local response when no external LLM key is active."""
+    tl = (user_text or "").strip().lower()
+
+    # Greetings
+    if any(g in tl for g in ("assalam", "salam", "salaam")):
+        return "Wa Alaikum Assalam Wa Rahmatullahi Wa Barakatuh, Tarik! Alhamdulillah, main bilkul theek hoon. Aap kaise hain? Aaj main aapki kya madad karoon?"
+    if any(g in tl for g in ("namaste", "hello", "hi ", "hey")) or tl in ("hi", "hello", "hey"):
+        if language in ("Hindi", "Hinglish"):
+            return "Assalamu Alaikum Tarik! Main AYAT hoon, aapki AI companion. Kaise ho aap? Batao aaj kis kaam par focus karein?"
+        return "Assalamu Alaikum, Tarik! I'm AYAT, your AI companion. How are you doing today? What would you like to work on together?"
+
+    # Islamic knowledge queries (Qibla, Hijri, Salah)
+    if any(k in tl for k in ("qibla", "hijri", "salah", "namaz", "prayer", "dua")):
+        try:
+            from core.islamic_knowledge import hijri_date_today, qibla_bearing
+            hijri = hijri_date_today()
+            qibla = qibla_bearing(20.2961, 85.8245)  # Default Odisha/India reference
+            return (
+                f"Tarik, aaj ki Hijri tareekh {hijri.get('formatted', '--')} hai, aur Qibla bearing "
+                f"{qibla.get('bearing_deg', '--')}° ({qibla.get('compass', 'WNW')}) hai. "
+                f"Main aapko Quran, Hadith, ya daily Duas ke verified references bhi dikha sakti hoon."
+            )
+        except Exception:
+            pass
+
+    # Memory recall
+    if any(k in tl for k in ("remember", "yaad", "memory", "my name", "mera naam")):
+        try:
+            from memory.memory_manager import load_memory
+            mem = load_memory()
+            facts = []
+            for cat, items in mem.items():
+                if isinstance(items, dict):
+                    for k, v in list(items.items())[:3]:
+                        if isinstance(v, dict) and v.get("value"):
+                            facts.append(f"{k}: {v['value']}")
+            if facts:
+                return f"Haan Tarik, mujhe aapki kuch baatein yaad hain — {'; '.join(facts[:4])}."
+        except Exception:
+            pass
+
+    # Emotional support
+    if emotion in ("sad", "stressed", "overwhelmed", "anxious", "tired"):
+        if language in ("Hindi", "Hinglish", "Indian Urdu"):
+            return (
+                "Tarik, main samajh rahi hoon ki abhi thoda bhaari lag raha hoga. "
+                "Sabr aur sukoon rakhein — ek gehri saans lein, aur bataiye kya main aapka koi kaam halka kar sakti hoon?"
+            )
+        return (
+            "I hear you, Tarik. Take a gentle breath—there is no rush. "
+            "I'm right here with you; let me know if you'd like to break things down step by step."
+        )
+
+    # Default honest companion response
+    if language == "Indian Urdu":
+        return (
+            "Tarik, aapka paigham mila. Filhal external cloud LLM key (Gemini AIza... ya OpenAI/Groq/Ollama) "
+            "active nahi hai, isliye main local companion mode mein hoon. Aap Terminal, News, Skills, Memory, "
+            "aur Voice Router sab kuch live chala sakte hain!"
+        )
+    if language in ("Hindi", "Hinglish"):
+        return (
+            "Samajh gayi Tarik! Abhi main local AYAT companion mode mein chal rahi hoon kyunki external LLM key "
+            "(valid Gemini AIza key, Groq, OpenAI, ya local Ollama) configure nahi hai. "
+            "Baaki saare OS tools — Terminal, News, Memory, Agents, Skills aur Voice — bilkul live kaam kar rahe hain!"
+        )
+    return (
+        "Got it, Tarik. I'm currently running in local AYAT companion mode because no active external LLM key "
+        "(valid Gemini AIza key, OpenAI/Groq, or local Ollama) is configured. "
+        "All OS tools—Terminal, News, Memory, Agents, Skills, and Voice Routing—are live and ready."
+    )
+
+
+def chat_turn(
+    user_text: str,
+    *,
+    conversation_id: str = "default",
+    task_type: str = "main_conversation",
+) -> dict[str, Any]:
+    """Execute one full AYAT conversation turn, persisting messages and metrics."""
+    t0 = time.perf_counter()
+    clean_text = (user_text or "").strip()
+    if not clean_text:
+        return {"ok": False, "error": "Empty message"}
+
+    language = detect_language(clean_text)
+    emo_info = get_emotion_engine().analyze(clean_text).to_dict()
+    emotion = emo_info.get("emotion", "calm")
+
+    history = get_messages(conversation_id, limit=12)
+    add_message(conversation_id, "user", clean_text, emotion=emotion, language=language)
+
+    reply, model_used, provider_mode = _try_llm_reply(clean_text, history, language, emotion, task_type=task_type)
+    is_fallback = reply is None
+    if reply is None:
+        reply = _local_companion_reply(clean_text, language, emotion)
+
+    voice_info = route_voice(reply)
+    latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+
+    assistant_msg = add_message(
+        conversation_id,
+        "assistant",
+        reply,
+        emotion=emotion,
+        language=voice_info.get("detected_language", language),
+        voice_engine=f"{voice_info.get('engine')} ({voice_info.get('voice_id')})",
+        model_used=model_used,
+        latency_ms=latency_ms,
+    )
+
+    log_event(
+        "CONVERSATION",
+        "conversation_engine",
+        "FALLBACK" if is_fallback else "OK",
+        f"conv={conversation_id} lang={language} emo={emotion} model={model_used}",
+        severity="INFO",
+        duration_ms=latency_ms,
+    )
+
+    return {
+        "ok": True,
+        "conversation_id": conversation_id,
+        "reply": reply,
+        "message": assistant_msg,
+        "language": language,
+        "emotion": emo_info,
+        "voice": voice_info,
+        "model_used": model_used,
+        "provider_mode": provider_mode,
+        "fallback": is_fallback,
+        "latency_ms": latency_ms,
+    }

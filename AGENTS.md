@@ -1,4 +1,11 @@
-# Rules for coding agents working on JARVIS
+# Rules for coding agents working on AYAT
+
+**Canonical Repository:** `https://github.com/tarikk786786/ayat.git` (`main` branch) · **Creator:** Tarik Islam
+
+Before making changes, every coding agent MUST read:
+- `docs/AYAT_PROJECT_BIBLE.md`
+- `docs/AYAT_REQUIREMENTS_LEDGER.md`
+- `docs/SMART_HOME_ARCHITECTURE.md` & `docs/SMART_HOME_SECURITY.md`
 
 The built-in coding agent (`actions/dev_agent.py`) reads this file before every
 change it makes to this project, and so should any other agent or contributor.

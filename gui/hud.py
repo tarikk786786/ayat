@@ -48,15 +48,19 @@ except Exception:      # pragma: no cover — the classic core still draws
 
 
 class HudCanvas(QWidget):
-    def __init__(self, face_path: str, assistant_name: str = "J.A.R.V.I.S", parent=None):
+    core_clicked = pyqtSignal()
+
+    def __init__(self, face_path: str, assistant_name: str = "AYAT", parent=None):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
+        self.setMouseTracking(True)
         self.setMinimumSize(300, 300)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
         self.muted    = False
         self.speaking = False
         self.state    = "INITIALISING"
+        self._emotion = "warm"
         self._assistant_name = assistant_name
 
         # The holographic head that fills the HUD. If it could not be imported
@@ -362,12 +366,16 @@ class HudCanvas(QWidget):
         except Exception:
             pass
 
+        if self._reactor is not None:
+            self._reactor.set_hover(self._par[0], self._par[1])
+
         if self._avatar is not None and self.hud_style == "face":
             self._avatar.step(dt, amp, speaking=self.speaking,
                               muted=self.muted, state=self.state,
                               v_open=v_open, v_wide=v_wide or 0.0,
                               v_level=v_level, v_seq=v_seq,
-                              v_hop=(sched[2] if sched is not None else 0.02))
+                              v_hop=(sched[2] if sched is not None else 0.02),
+                              emotion=self._emotion)
         else:
             if self._reactor is not None:
                 self._reactor.step(dt, self.speaking,
@@ -656,7 +664,7 @@ class HudCanvas(QWidget):
                 fs = max(8.0, min(11.0, r * 0.034))
                 name = str(self._assistant_name or "").upper()[:18]
                 arc_text(c, " ".join(name), rr, -90.0, fs, with_alpha(C.WHITE, 0.85))
-                arc_text(c, "MARK  LVIII", rr, 90.0, fs * 0.85, with_alpha(main, 0.6), bottom=True)
+                arc_text(c, "TARIK ISLAM", rr, 90.0, fs * 0.85, with_alpha(main, 0.6), bottom=True)
             if net and r > 120 and b >= 1.0:
                 p.setFont(px_font(9, mono=True))
                 p.setPen(QPen(with_alpha(main, 0.65)))
@@ -956,6 +964,27 @@ class HudCanvas(QWidget):
                     p.drawEllipse(QPointF(x, y), 8, 8)
                     break
                 d -= ln
+
+    def mouseMoveEvent(self, event):
+        w, h = max(1, self.width()), max(1, self.height())
+        nx = (event.position().x() - w * 0.5) / (w * 0.5)
+        ny = (event.position().y() - h * 0.5) / (h * 0.5)
+        if self._reactor is not None:
+            self._reactor.set_hover(nx, ny)
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event):
+        if self._reactor is not None:
+            self._reactor.set_hover(0.0, 0.0)
+        super().leaveEvent(event)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            if self._reactor is not None:
+                self._reactor.trigger_pulse()
+            self.core_clicked.emit()
+            self.update()
+        super().mousePressEvent(event)
 
     def paintEvent(self, _):
         p = QPainter(self)
