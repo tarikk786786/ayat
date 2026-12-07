@@ -116,6 +116,26 @@ def test_local_provider_chain():
                 os.environ[key] = value
 
 
+def test_orin_approval_and_runtime_link():
+    """Approval must be explicit and the control-plane task must retain its runtime link."""
+    import tempfile
+    from core.orin_control_plane import create_task, approve_task, record_task_runtime, list_recent_tasks
+
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Path(tmp) / "orin-test.db"
+        pending = create_task("Remove a protected file", agent_id="VESK",
+                              action="delete", approved=False, db_path=db)
+        assert pending["status"] == "WAITING_APPROVAL"
+        approved = approve_task(pending["id"], db_path=db)
+        assert approved and approved["ok"] is True
+        assert approved["status"] == "APPROVED"
+        assert record_task_runtime(pending["id"], "runtime-test-1", "queued", db_path=db)
+        listed = list_recent_tasks(db_path=db)
+        assert listed[0]["runtime_task_id"] == "runtime-test-1"
+        assert listed[0]["runtime_status"] == "queued"
+        again = approve_task(pending["id"], db_path=db)
+        assert again and again["ok"] is False
+
 def test_gui_15_pages():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt6.QtWidgets import QApplication
@@ -141,6 +161,7 @@ if __name__ == "__main__":
         test_voice_router,
         test_brain_and_skills,
         test_local_provider_chain,
+        test_orin_approval_and_runtime_link,
         test_gui_15_pages,
     ]
     for fn in tests:
