@@ -64,7 +64,11 @@ OBSERVABILITY
 | OpenAudio / Emotion2Vec+ | Vocal emotion / events | Deferred (CPU/RAM); interface reserved |
 | pyannote / SpeechBrain / WeSpeaker | Diarization / embeddings | Deferred; consent-based enrollment only |
 | IndicF5 / VEXYL / Hinglish TTS / Piper | TTS | VEXYL primary when online; others fallback/catalog |
-| Silero VAD / openWakeWord / DeepFilterNet | Perception | Wake exists; VAD/denoise adapters reserved |
+| Silero VAD | Speech start/stop | Adapter `vad_silero.py`; optional refine via `AYAT_SILERO_VAD=1` |
+| DeepFilterNet | Denoise | Adapter `denoise.py` (passthrough if missing) |
+| openWakeWord | Wake phrase | `core/wake_word.py` — UX “Hey Ayat”; `hey_jarvis` fallback until custom model |
+| pyannote.audio | Diarization | Adapter `diarization.py` (needs HF token; not identity) |
+| WhisperLiveKit | Streaming ASR | Adapter `streaming_asr.py` — registered, not co-primary mic owner |
 
 ## Ethics (non-negotiable)
 

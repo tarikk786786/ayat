@@ -131,10 +131,19 @@ pynvml                       # system_monitor + the HUD's GPU meter (NVIDIA)
 # only ever uses Gemini should not pay for them. Deleting providers/ removes
 # the whole feature and the app runs exactly as it did before it existed.
 
-# ── Optional: local wake word ("Hey Jarvis") ──────────────────────────────────
+# ── Optional: local wake word ("Hey Ayat" UX; hey_jarvis model fallback) ──────
 # Deliberately NOT installed by default — it's opt-in. Enable it (and download
 # the tiny model) with one click from ⚙ → WAKE WORD in the app, or install it
 # yourself with:  pip install openwakeword
+# Custom AYAT ONNX models may be placed under config/models/wake/.
+#
+# ── Optional: specialist audio tools (adapters in core/human_voice/) ──────────
+# Do not install blindly — each is heavy and CPU/GPU sensitive:
+#   pip install torch          # required for Silero VAD neural path
+#   # Silero loads via torch.hub (snakers4/silero-vad); enable with AYAT_SILERO_VAD=1
+#   pip install deepfilternet  # DeepFilterNet denoise (optional)
+#   pip install pyannote.audio # diarization (needs HF token; not identity)
+#   # WhisperLiveKit: evaluate upstream before install — never as second mic owner
 #
 # macOS / Linux OS actions (volume, brightness, reminders) shell out to native
 # tools (pactl / brightnessctl / osascript / systemd), so no extra Python

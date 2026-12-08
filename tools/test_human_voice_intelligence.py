@@ -66,6 +66,27 @@ def test_pipeline_status_phase1():
     assert "diarization" in caps["deferred"]
 
 
+def test_specialists_catalog():
+    from core.human_voice.specialists import list_specialists
+    from core.wake_word import active_wake_model, wake_phrase_label
+    from core.human_voice.vad_silero import is_speech, status as vad_status
+    import numpy as np
+
+    specs = {s["id"]: s for s in list_specialists()}
+    for required in ("silero_vad", "deepfilternet", "openwakeword", "pyannote_audio", "whisperlivekit"):
+        assert required in specs, required
+        assert specs[required]["github"].startswith("https://github.com/")
+        assert specs[required]["role"]
+    assert "Ayat" in wake_phrase_label()
+    assert active_wake_model()
+    st = vad_status()
+    assert "installed" in st
+    # Energy fallback must work without torch.
+    out = is_speech(np.zeros(512, dtype=np.float32), sample_rate=16000)
+    assert out["ok"] is True
+    assert out["backend"] in ("silero", "energy_fallback", "empty")
+
+
 def test_chat_turn_exposes_primary_emotion_alias():
     from core.conversation_engine import chat_turn
 
@@ -85,6 +106,7 @@ if __name__ == "__main__":
         test_personality_and_prosody,
         test_pipeline_status_phase1,
         test_chat_turn_exposes_primary_emotion_alias,
+        test_specialists_catalog,
     ):
         fn()
         print(f"PASS  {fn.__name__}")

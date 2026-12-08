@@ -213,7 +213,7 @@ export const VoiceStudioPanel: React.FC<
           <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>
             <b style={{ color: '#C5A46D' }}>STT &amp; VAD</b>
             <div>Faster-Whisper: {diag.stt_engines?.faster_whisper?.installed ? 'INSTALLED' : 'NOT INSTALLED'}</div>
-            <div>Silero VAD: {diag.stt_engines?.silero_vad?.installed ? 'PACKAGE PRESENT' : 'NOT INSTALLED'} (not driven primary)</div>
+            <div>Silero VAD: {diag.stt_engines?.silero_vad?.installed ? 'PACKAGE PRESENT' : 'NOT INSTALLED'} · enable with AYAT_SILERO_VAD=1</div>
             <div>Web mic: MediaRecorder → server Whisper</div>
           </div>
           <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>
@@ -221,6 +221,29 @@ export const VoiceStudioPanel: React.FC<
             <div>Inputs: {diag.audio_devices?.inputs?.length || 0} · Outputs: {diag.audio_devices?.outputs?.length || 0}</div>
             <div>Windows SAPI: {diag.windows_sapi?.available ? 'AVAILABLE' : 'N/A'}</div>
           </div>
+        </div>
+      )}
+
+      {Array.isArray(intel?.specialists?.specialists) && (
+        <div style={{ display: 'grid', gap: 6 }}>
+          <b style={{ color: '#C5A46D', fontSize: 12 }}>Specialist components (not chat LLMs)</b>
+          {intel.specialists.specialists.map((s: any) => (
+            <div key={s.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'grid', gap: 2 }}>
+              <div>
+                <b style={{ color: '#F7F2E7' }}>{s.name}</b>
+                {' · '}
+                <span style={{ color: s.status === 'available' ? '#38B889' : '#D9A441' }}>{String(s.status || '').toUpperCase()}</span>
+                {s.installed ? ' · installed' : ' · not installed'}
+              </div>
+              <div style={{ color: '#C7C0B0' }}>{s.role}</div>
+              <div style={{ color: '#8E9994' }}>{s.detail}</div>
+              {s.github && (
+                <a href={s.github} target="_blank" rel="noreferrer" style={{ color: '#C5A46D' }}>
+                  {s.github.replace('https://github.com/', 'github.com/')}
+                </a>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </div>

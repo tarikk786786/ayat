@@ -18,6 +18,7 @@ from core.human_voice.prosody import EXPRESSION_VOCABULARY, resolve_prosody
 
 
 def system_status() -> dict[str, Any]:
+    from core.human_voice.specialists import specialist_summary
     from core.voice_pipeline import voice_diagnostics
     from core.voice_router import get_local_voice_stack_status
 
@@ -31,6 +32,7 @@ def system_status() -> dict[str, Any]:
         "preferences": prefs,
         "expression_vocabulary": list(EXPRESSION_VOCABULARY),
         "adapters": adapter_summary(),
+        "specialists": specialist_summary(),
         "stack": get_local_voice_stack_status(),
         "diagnostics": voice_diagnostics(),
         "benchmark": benchmark_plan(),
@@ -40,6 +42,7 @@ def system_status() -> dict[str, Any]:
             "SenseVoiceSmall is not an Indian-language emotion engine.",
             "Diarization is not identity recognition.",
             "Pipecat/LiveKit/Bolo are deferred adapters — not co-primaries.",
+            "Specialists (Silero/DeepFilterNet/openWakeWord/pyannote/WhisperLiveKit) are optional tools, not chat LLMs.",
         ],
     }
 

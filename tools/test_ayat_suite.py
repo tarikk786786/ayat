@@ -188,6 +188,7 @@ def test_human_voice_intelligence():
         test_language_intel_hinglish_and_odia,
         test_personality_and_prosody,
         test_pipeline_status_phase1,
+        test_specialists_catalog,
     )
     test_language_intel_hinglish_and_odia()
     test_emotion_layers_are_uncertain_cues()
@@ -195,6 +196,7 @@ def test_human_voice_intelligence():
     test_personality_and_prosody()
     test_pipeline_status_phase1()
     test_chat_turn_exposes_primary_emotion_alias()
+    test_specialists_catalog()
 
 
 if __name__ == "__main__":

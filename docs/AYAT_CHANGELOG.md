@@ -59,6 +59,13 @@
 - Voice Studio UI: personality, analyze panel, honest STT/VAD labels
 - No blind install of Bolo/Pipecat/LiveKit/SenseVoice as primaries
 
+### Specialist audio tools (adapters)
+- Silero VAD, DeepFilterNet, openWakeWord, pyannote.audio, WhisperLiveKit registered with GitHub links
+- Modules: `vad_silero`, `denoise`, `diarization`, `streaming_asr`, `specialists`
+- openWakeWord UX phrase “Hey Ayat” (`hey_jarvis` fallback until custom model in `config/models/wake/`)
+- Optional Silero refine in PipelineEngine via `AYAT_SILERO_VAD=1`
+- API: `/api/voice/specialists` · Voice Studio specialist panel
+
 ### Still open
 - MCP remains registry-only (no full protocol SDK client)
 - Most specialists still fall back to TaskEngine `general` (honest note recorded)

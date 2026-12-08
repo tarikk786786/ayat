@@ -980,6 +980,13 @@ class DashboardServer:
             from core.human_voice import list_capability_map, system_status
             return {**system_status(), "capabilities": list_capability_map()}
 
+        @app.get("/api/voice/specialists")
+        async def api_voice_specialists(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.human_voice import specialist_summary
+            return specialist_summary()
+
         @app.post("/api/voice/intelligence/analyze")
         async def api_voice_intelligence_analyze(req: Request):
             if not _auth(req):

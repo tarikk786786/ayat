@@ -84,13 +84,21 @@ def adapter_summary() -> dict[str, Any]:
     by_status: dict[str, int] = {}
     for r in rows:
         by_status[r["status"]] = by_status.get(r["status"], 0) + 1
+    specialists = {}
+    try:
+        from core.human_voice.specialists import specialist_summary
+        specialists = specialist_summary()
+    except Exception as exc:
+        specialists = {"ok": False, "error": str(exc), "specialists": []}
     return {
         "adapters": rows,
         "counts": by_status,
+        "specialists": specialists,
         "primary_transports": ["desktop_gemini_live_or_pipeline", "web_mediarecorder_utterance"],
         "forbidden": [
             "Do not run Pipecat + LiveKit Agents + TEN as three competing primaries",
             "Do not claim SenseVoiceSmall for Hindi/Urdu/Odia emotion",
             "Do not treat diarization as identity recognition",
+            "Do not open WhisperLiveKit as a second microphone owner",
         ],
     }
