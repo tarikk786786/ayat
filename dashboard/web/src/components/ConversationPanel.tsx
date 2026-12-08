@@ -238,6 +238,7 @@ export const ConversationPanel: React.FC<Props> = ({
 
       const context = new AudioContext()
       audioContextRef.current = context
+      await context.resume()
       const source = context.createMediaStreamSource(stream)
       const analyser = context.createAnalyser()
       analyser.fftSize = 2048
