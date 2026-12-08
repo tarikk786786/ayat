@@ -13,21 +13,13 @@
 - `orin_control_plane`: classify action+title; fail-closed unknown actions; `approve_task`, runtime link + status sync; collision-resistant IDs
 - `dashboard/server.py`: ORIN→TaskEngine dispatch; ignore client `approved` on create; fail-closed smart-home/terminal/capability routes; live task status sync
 - Branding: README + setup identity → AYAT (upstream attribution retained)
-- Tests: `test_local_provider_chain`, `test_orin_approval_and_runtime_link` — suite now **8/8 PASS** in this environment
+- Tests: `test_local_provider_chain`, `test_orin_approval_and_runtime_link`
 
 ### Follow-up after deep audits
 - Capability Center no longer hardcodes `approved: true`
 - Auto-login copy → AYAT
 - Chat records orchestrator route suggestions on the event bus
 - `docs/AYAT_AUDIT_FOLLOWUPS.md` captures agent findings vs Phase C status
-
-### Still open
-- Automations still mark success without executing `action_json`
-- MCP remains registry-only (no protocol client)
-- Web mic still browser `SpeechRecognition` en-IN on this branch (PR #2 not yet adapted)
-- Specialist-to-profile routing still maps to `general`
-- `validate_tool_permission` still unused on Live tool path
-- LiteLLM / LangGraph / vector memory not introduced (by design)
 
 ### Visual Experience Engine V1
 - Curated GitHub effects catalogue → `docs/AYAT_FRONTEND_EFFECTS_REGISTER.md`
@@ -45,13 +37,32 @@
 - Settings UI wired to `/api/settings` (local-only)
 - Removed unused LivingCoreMesh; documented orphan `llm_client`
 - Report: `docs/AYAT_E2E_INTEGRATION_AUDIT.md`
-- Suite now **9/9** including honesty tests (when run via `test_ayat_suite.py`)
+- Suite **9/9** including honesty tests via `test_ayat_suite.py`
+
+### Git change management
+- Protocol: `docs/AYAT_GIT_CHANGE_MANAGEMENT.md`
+- Push gate: `tools/verify_push_ready.py` (compileall + suite + conditional web build; secret-path scan; no force-push)
+- Branch tip tracked on `cursor/master-audit-architecture-705a` → `origin` (verified equal after each push)
+
+### Still open
+- MCP remains registry-only (no full protocol SDK client)
+- Specialist-to-profile routing still maps to `general`
+- `validate_tool_permission` still unused on Live tool path
+- LiteLLM / LangGraph / vector memory not introduced (by design)
+- Windows Live + Playwright E2E verification pending
+- Draft PRs `#1` / `#2` remain open on older tips; this branch absorbed their intents via adaptation, not tip ancestry
 
 ### Next
 - Real MCP SDK client
 - Broader automation action types
 - VXE V2: Motion + XYFlow + ECharts (selective)
 - Windows Live + Playwright E2E verification
+- Open / refresh PR from `cursor/master-audit-architecture-705a` into `main` after human review
+
+## Sync record
+| When (Asia/Calcutta) | Branch | Tip | Gates | Remote |
+|---|---|---|---|---|
+| 2026-12-09 00:40 IST | `cursor/master-audit-architecture-705a` | see `git rev-parse HEAD` after push | verify_push_ready PASS (9/9 + web build) | local ahead 1 pre-push |
 
 ## Prior
 - `3c52bfa` — feat(ayat): complete AYAT OS backend, voice pipeline, 3D avatar & web workspace
