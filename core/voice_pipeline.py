@@ -331,7 +331,15 @@ def voice_diagnostics() -> dict[str, Any]:
             "faster_whisper": {"installed": _has_mod("faster_whisper"), "license": "MIT"},
             "whisper": {"installed": _has_mod("whisper"), "license": "MIT"},
             "silero_vad": {"installed": _has_mod("silero_vad"), "license": "MIT"},
-            "browser_web_speech": {"available": True, "note": "Live streaming mic STT in Chromium/Edge"},
+            "browser_media_recorder": {
+                "available": True,
+                "note": "Captures complete utterances; server-side multilingual faster-whisper performs recognition",
+            },
+            "browser_web_speech": {
+                "available": False,
+                "note": "Not used for AYAT dashboard transcription because it pins a single browser language and weakens Hindi/Hinglish/Urdu code-switching",
+            },
+            "whisper_model": {"name": _WHISPER_MODEL_NAME, "loaded": _WHISPER_MODEL is not None, "beam_size": 5},
         },
         "cloud_fallbacks": {
             "sarvam_configured": bool(os.getenv("SARVAM_API_KEY")),
