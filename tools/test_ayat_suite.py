@@ -165,15 +165,19 @@ def test_gui_15_pages():
 
 def test_integration_honesty():
     from tools.test_integration_honesty import (
+        test_agent_profile_mapping_is_honest,
         test_automation_notify_executes,
         test_automation_unsupported_does_not_fake_success,
         test_mcp_statuses_are_honest,
+        test_orin_task_automation_awaits_approval_honestly,
         test_skill_smoke_test_is_honest,
     )
     test_automation_notify_executes()
     test_automation_unsupported_does_not_fake_success()
     test_mcp_statuses_are_honest()
     test_skill_smoke_test_is_honest()
+    test_orin_task_automation_awaits_approval_honestly()
+    test_agent_profile_mapping_is_honest()
 
 
 if __name__ == "__main__":

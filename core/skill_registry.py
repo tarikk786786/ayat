@@ -11,7 +11,9 @@ import platform
 from pathlib import Path
 from typing import Any
 
-from gui.theme import BASE_DIR
+from core.paths import data_dir
+
+BASE_DIR = data_dir()
 
 
 def list_skills() -> list[dict[str, Any]]:

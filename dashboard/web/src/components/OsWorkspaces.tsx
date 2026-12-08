@@ -396,8 +396,12 @@ export const McpAutomationsPanel: React.FC<CommonProps> = ({ authHeaders, onErro
             <div>
               <b style={{ color: '#C5A46D' }}>{s.name}</b> ({s.transport}) · <span style={{ color: '#8E9994' }}>{s.endpoint}</span>
             </div>
-            <button onClick={() => toggleMcp(s.id, !s.enabled)} style={{ padding: '3px 8px', borderRadius: 4, border: 'none', background: s.enabled ? '#38B889' : '#D9534F', color: '#171A1E', fontWeight: 700, cursor: 'pointer' }}>
-              {s.enabled ? 'ACTIVE' : 'DISABLED'}
+            <button
+              onClick={() => toggleMcp(s.id, !s.enabled)}
+              title="Enabled only means the catalogue entry is on — not a live MCP session"
+              style={{ padding: '3px 8px', borderRadius: 4, border: 'none', background: s.enabled ? '#38B889' : '#D9534F', color: '#171A1E', fontWeight: 700, cursor: 'pointer' }}
+            >
+              {String(s.status || (s.enabled ? 'REGISTERED' : 'DISABLED')).toUpperCase()}
             </button>
           </div>
         ))}

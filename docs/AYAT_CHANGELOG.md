@@ -44,12 +44,19 @@
 - Push gate: `tools/verify_push_ready.py` (compileall + suite + conditional web build; secret-path scan; no force-push)
 - Branch tip tracked on `cursor/master-audit-architecture-705a` → `origin` (verified equal after each push)
 
+### Orphan / disconnect follow-up
+- MCP UI + schema honesty; desktop MCP page uses `ayat_store`
+- Headless-safe `core.paths` for store/ORIN/skills/conversation (no Qt import)
+- Shared ORIN→TaskEngine dispatch with NOVA→researcher mapping
+- Automation `orin_task` dispatches when allowed, else `TASK_AWAITING_APPROVAL`
+- `secretstore.protect` fail-closed; `action_loader` calls `validate_tool_permission`
+
 ### Still open
 - MCP remains registry-only (no full protocol SDK client)
-- Specialist-to-profile routing still maps to `general`
-- `validate_tool_permission` still unused on Live tool path
+- Most specialists still fall back to TaskEngine `general` (honest note recorded)
 - LiteLLM / LangGraph / vector memory not introduced (by design)
 - Windows Live + Playwright E2E verification pending
+- P1 orphan modules catalogued, not mass-deleted
 - Draft PRs `#1` / `#2` remain open on older tips; this branch absorbed their intents via adaptation, not tip ancestry
 
 ### Next

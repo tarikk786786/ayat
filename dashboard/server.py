@@ -716,20 +716,8 @@ class _Throttle:
 
 def _dispatch_orin_task(task_record: dict) -> dict:
     """Run an authorized ORIN task through AYAT's existing singleton task engine."""
-    from core.orin_control_plane import record_task_runtime
-    from core.tasks.desktop import ensure
-    try:
-        runtime = ensure().start(
-            task=str(task_record.get("title") or "").strip(),
-            agent="general", deliver="panel", origin="dashboard",
-            title=str(task_record.get("title") or "ORIN task"),
-            extra={"orin_task_id": task_record.get("id")},
-        )
-        record_task_runtime(task_record["id"], runtime["id"], runtime.get("status", "queued"))
-        return {"runtime_task_id": runtime["id"], "runtime_status": runtime.get("status", "queued")}
-    except Exception as exc:
-        record_task_runtime(task_record["id"], "", "failed", error=f"{type(exc).__name__}: {exc}")
-        return {"runtime_task_id": None, "runtime_status": "dispatch_failed", "error": f"{type(exc).__name__}: {exc}"}
+    from core.orin_control_plane import dispatch_to_task_engine
+    return dispatch_to_task_engine(task_record)
 
 
 class DashboardServer:

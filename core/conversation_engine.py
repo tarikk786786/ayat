@@ -20,7 +20,9 @@ from core.brain_orchestrator import get_orchestrator
 from core.desktop_services import log_event
 from core.emotion_engine import get_emotion_engine
 from core.voice_router import detect_language, route_voice
-from gui.theme import BASE_DIR
+from core.paths import data_dir
+
+BASE_DIR = data_dir()
 from memory.config_manager import load_api_keys
 
 

@@ -158,8 +158,21 @@ class ActionRegistry:
         rec = self._actions.get(name)
         if rec is None or not rec.valid:
             return f"Action '{name}' is not available."
+        ctx = ctx or {}
+        # Shared honesty gate (alongside core.confirm for irreversible UI prompts).
         try:
-            return _call_handler(rec.handler, parameters, ctx or {}) or "Done."
+            from core.brain_orchestrator import get_orchestrator
+            approved = bool(ctx.get("approved") or ctx.get("user_confirmed") or ctx.get("confirmed"))
+            gate = get_orchestrator().validate_tool_permission(name, parameters, approved=approved)
+            if not gate.get("allowed"):
+                return (
+                    f"Tool '{name}' blocked: approval required before a destructive action. "
+                    "Confirm in the UI, then retry."
+                )
+        except Exception as gate_exc:
+            self._logger(f"Tool permission gate unavailable for '{name}': {gate_exc}")
+        try:
+            return _call_handler(rec.handler, parameters, ctx) or "Done."
         except Exception as e:
             self._logger(f"Action '{name}' crashed during run(): {e}")
             traceback.print_exc()

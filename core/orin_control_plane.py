@@ -22,9 +22,81 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from gui.theme import BASE_DIR
+from core.paths import data_dir
 
+BASE_DIR = data_dir()
 DB_PATH = BASE_DIR / "memory" / "ayat_os.db"
+
+# Specialist agents are control-plane metadata. TaskEngine currently ships
+# `general` + `researcher` profiles — map honestly; never invent workers.
+_AGENT_TO_PROFILE = {
+    "NOVA": "researcher",
+    "ORIN": "general",
+    "VESK": "general",
+    "LUMA": "general",
+    "KIRA": "general",
+    "DASH": "general",
+    "LOOP": "general",
+}
+
+
+def task_engine_profile_for(agent_id: str) -> tuple[str, str]:
+    """Return (profile_name, honesty_note)."""
+    aid = (agent_id or "ORIN").strip().upper() or "ORIN"
+    profile = _AGENT_TO_PROFILE.get(aid, "general")
+    if aid == "NOVA" and profile == "researcher":
+        return profile, "NOVA mapped to TaskEngine researcher profile"
+    if aid in _AGENT_TO_PROFILE and profile == "general" and aid != "ORIN":
+        return profile, f"{aid} has no dedicated TaskEngine profile yet; using general"
+    return profile, f"Using TaskEngine profile '{profile}'"
+
+
+def dispatch_to_task_engine(task_record: dict[str, Any], db_path: Path = DB_PATH) -> dict[str, Any]:
+    """Run an authorized ORIN task through AYAT's singleton TaskEngine."""
+    from core.tasks.desktop import ensure
+
+    agent_id = str(task_record.get("agent_id") or "ORIN")
+    profile, note = task_engine_profile_for(agent_id)
+    try:
+        runtime = ensure().start(
+            task=str(task_record.get("title") or "").strip(),
+            agent=profile,
+            deliver="panel",
+            origin="dashboard",
+            title=str(task_record.get("title") or "ORIN task"),
+            extra={
+                "orin_task_id": task_record.get("id"),
+                "orin_agent_id": agent_id,
+                "profile_note": note,
+            },
+        )
+        record_task_runtime(
+            task_record["id"],
+            runtime["id"],
+            runtime.get("status", "queued"),
+            db_path=db_path,
+        )
+        return {
+            "runtime_task_id": runtime["id"],
+            "runtime_status": runtime.get("status", "queued"),
+            "agent_profile": profile,
+            "profile_note": note,
+        }
+    except Exception as exc:
+        record_task_runtime(
+            task_record["id"],
+            "",
+            "failed",
+            error=f"{type(exc).__name__}: {exc}",
+            db_path=db_path,
+        )
+        return {
+            "runtime_task_id": None,
+            "runtime_status": "dispatch_failed",
+            "error": f"{type(exc).__name__}: {exc}",
+            "agent_profile": profile,
+            "profile_note": note,
+        }
 
 NETWORK_MODES = ("offline", "local_network", "internet_research")
 

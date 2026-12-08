@@ -75,6 +75,42 @@ def test_skill_smoke_test_is_honest():
     assert result["checked"]["executes_tools"] is False
 
 
+def test_orin_task_automation_awaits_approval_honestly():
+    from core.ayat_store import create_automation, run_automation
+
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Path(tmp) / "ayat.db"
+        auto = create_automation(
+            "Sensitive Orin",
+            "manual",
+            "on_demand",
+            {
+                "type": "orin_task",
+                "title": "delete all project files permanently",
+                "action": "delete",
+                "agent_id": "VESK",
+            },
+            db_path=db,
+        )
+        result = run_automation(auto["id"], db_path=db)
+        assert result["ok"] is True
+        assert result["status"] == "TASK_AWAITING_APPROVAL"
+        assert result["executed"] == "orin_task_created"
+        assert result["dispatch"] == "awaiting_approval"
+        assert result["task"]["status"] == "WAITING_APPROVAL"
+
+
+def test_agent_profile_mapping_is_honest():
+    from core.orin_control_plane import task_engine_profile_for
+
+    nova_profile, nova_note = task_engine_profile_for("NOVA")
+    assert nova_profile == "researcher"
+    assert "researcher" in nova_note.lower()
+    vesk_profile, vesk_note = task_engine_profile_for("VESK")
+    assert vesk_profile == "general"
+    assert "no dedicated" in vesk_note.lower() or "general" in vesk_note.lower()
+
+
 if __name__ == "__main__":
     test_automation_notify_executes()
     print("PASS: automation notify executes")
@@ -84,3 +120,7 @@ if __name__ == "__main__":
     print("PASS: MCP statuses honest")
     test_skill_smoke_test_is_honest()
     print("PASS: skill smoke test honest")
+    test_orin_task_automation_awaits_approval_honestly()
+    print("PASS: orin_task awaits approval honestly")
+    test_agent_profile_mapping_is_honest()
+    print("PASS: agent profile mapping honest")

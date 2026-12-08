@@ -39,19 +39,32 @@
 - Capability Center no longer hardcodes approval  
 - Visual Experience Engine particle core + quality tiers  
 
+## Follow-up from orphan/disconnect pass
+
+| Issue | Fix |
+|---|---|
+| MCP toggle UI labeled ACTIVE | Shows catalogue `status` (REGISTERED/INTERNAL/DISABLED) |
+| MCP schema default READY | Default + normalize on open → REGISTERED/INTERNAL |
+| Desktop MCP read separate JSON | Live page reads `ayat_store` catalogue |
+| `ayat_store` imported PyQt via `gui.theme` | Switched to `core.paths.data_dir()` (also conversation/skill/orin) |
+| `orin_task` never dispatched | Dispatches when QUEUED/allowed; sensitive → `TASK_AWAITING_APPROVAL` |
+| ORIN always `agent="general"` | Shared `dispatch_to_task_engine`; NOVA→researcher; others honest fallback |
+| `secretstore.protect` fail-open plaintext | Fail closed with `OSError` |
+| `validate_tool_permission` unused | Called from `action_loader.run` before handlers |
+
 ## Remains incomplete (honest)
 
 | Item | Why not claimed fixed |
 |---|---|
 | Real MCP protocol client (stdio/HTTP SDK) | Status honesty only; no `tools/call` yet |
 | Automation types beyond notify/obsidian/orin_task | Explicit UNSUPPORTED_ACTION |
-| Live tool path ↔ `validate_tool_permission` | Desktop still uses `confirm.py`; not unified |
-| Specialist agents as real workers | Still profile metadata + TaskEngine `general` |
+| Dedicated TaskEngine profiles for VESK/LUMA/… | Mapped honestly to `general` until profiles exist |
 | `llm_client.py` unification | Documented orphan; not deleted |
 | Full Playwright OS E2E + Windows Live smoke | Environment limits |
 | Many APIs still without dedicated UI | Wired settings; others deferred |
 | JARVIS crypto salt / token legacy names | Compatibility retained |
 | Vector memory / LiteLLM / LangGraph | Intentionally deferred |
+| P1 orphan modules (`cameras.py`, `phonegate.py`, …) | Catalogued; not mass-deleted in this pass |
 
 ## Production-ready claim
 
