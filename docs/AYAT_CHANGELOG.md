@@ -1,36 +1,31 @@
 # AYAT Changelog
 
-## Unreleased — Phase Zero audit (2026-12-09, Asia/Calcutta)
+## Unreleased — Phase Zero + Phase C (2026-12-09, Asia/Calcutta)
 
-### Added
-- `docs/AYAT_REPOSITORY_AUDIT.md` — evidence-based repository audit
-- `docs/AYAT_CURRENT_FEATURE_MATRIX.md` — feature status inventory
-- `docs/AYAT_GAP_ANALYSIS.md`
-- `docs/AYAT_MASTER_ARCHITECTURE.md`
-- `docs/AYAT_AGENT_ARCHITECTURE.md`
-- `docs/AYAT_MODEL_ROUTING.md`
-- `docs/AYAT_MEMORY_ARCHITECTURE.md`
-- `docs/AYAT_CAPABILITY_SYSTEM.md`
-- `docs/AYAT_MCP_ARCHITECTURE.md`
-- `docs/AYAT_SECURITY_MODEL.md`
-- `docs/AYAT_EVENT_ARCHITECTURE.md`
-- `docs/AYAT_IMPLEMENTATION_ROADMAP.md`
-- `docs/AYAT_TESTING_STRATEGY.md`
-- `docs/AYAT_DEPENDENCY_REGISTER.md`
-- `docs/audit-baseline/` — SHA, suite logs, import checks
+### Added (Phase Zero)
+- Full architecture/audit doc set under `docs/AYAT_*.md`
+- `docs/audit-baseline/` evidence (suite logs, SHA)
+- Hermes / InfiniBot adaptation blueprints + runtime audit plan (from repair branch)
 
-### Known limitations (baseline `main` @ 3c52bfa)
-- ORIN tasks / approvals do not dispatch TaskEngine
-- Automations mark success without executing actions
-- MCP registry has no protocol client
-- Client `approved` flags trusted on several routes
-- Local Ollama omitted from provider chain without API key
-- Web mic uses browser SpeechRecognition `en-IN`
-- README still branded Mark LVIII
+### Changed (Phase C — core unification)
+- `brain_orchestrator`: keyless local Ollama/LM Studio in provider chain; `OLLAMA_BASE_URL` / `OLLAMA_MODEL`
+- `conversation_engine`: honor local-only mode, saved local model, active provider preference
+- `orin_control_plane`: classify action+title; fail-closed unknown actions; `approve_task`, runtime link + status sync; collision-resistant IDs
+- `dashboard/server.py`: ORIN→TaskEngine dispatch; ignore client `approved` on create; fail-closed smart-home/terminal/capability routes; live task status sync
+- Branding: README + setup identity → AYAT (upstream attribution retained)
+- Tests: `test_local_provider_chain`, `test_orin_approval_and_runtime_link` — suite now **8/8 PASS** in this environment
+
+### Still open
+- Automations still mark success without executing `action_json`
+- MCP remains registry-only (no protocol client)
+- Web mic still browser `SpeechRecognition` en-IN on this branch (PR #2 not yet adapted)
+- Specialist-to-profile routing still maps to `general`
+- LiteLLM / LangGraph / vector memory not introduced (by design)
 
 ### Next
-- Phase C core unification (adapt PR #1 patterns)
-- Phase F voice mic path (adapt PR #2 patterns)
+- Phase D capability/MCP honesty
+- Phase F adapt PR #2 Whisper mic path
+- Windows E2E verification
 
 ## Prior
 - `3c52bfa` — feat(ayat): complete AYAT OS backend, voice pipeline, 3D avatar & web workspace

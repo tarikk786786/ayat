@@ -714,6 +714,24 @@ class _Throttle:
             self._fails.pop(who, None)
 
 
+def _dispatch_orin_task(task_record: dict) -> dict:
+    """Run an authorized ORIN task through AYAT's existing singleton task engine."""
+    from core.orin_control_plane import record_task_runtime
+    from core.tasks.desktop import ensure
+    try:
+        runtime = ensure().start(
+            task=str(task_record.get("title") or "").strip(),
+            agent="general", deliver="panel", origin="dashboard",
+            title=str(task_record.get("title") or "ORIN task"),
+            extra={"orin_task_id": task_record.get("id")},
+        )
+        record_task_runtime(task_record["id"], runtime["id"], runtime.get("status", "queued"))
+        return {"runtime_task_id": runtime["id"], "runtime_status": runtime.get("status", "queued")}
+    except Exception as exc:
+        record_task_runtime(task_record["id"], "", "failed", error=f"{type(exc).__name__}: {exc}")
+        return {"runtime_task_id": None, "runtime_status": "dispatch_failed", "error": f"{type(exc).__name__}: {exc}"}
+
+
 class DashboardServer:
 
     def __init__(self):
@@ -1066,13 +1084,14 @@ class DashboardServer:
             body = await req.json()
             from core.smart_home import control_device, parse_smarthome_voice_command
             if body.get("voice_text"):
-                res = parse_smarthome_voice_command(str(body["voice_text"]), approved=bool(body.get("approved", False)))
+                # Never trust a browser-supplied approval flag for physical devices.
+                res = parse_smarthome_voice_command(str(body["voice_text"]), approved=False)
             else:
                 res = control_device(
                     entity_id=str(body.get("entity_id", "")),
                     service=str(body.get("service", "turn_on")),
                     data=body.get("data"),
-                    approved=bool(body.get("approved", False)),
+                    approved=False,
                 )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
@@ -1090,7 +1109,7 @@ class DashboardServer:
                 trigger_type=str(body.get("trigger_type", "time")),
                 trigger_spec=str(body.get("trigger_spec", "")),
                 action_spec=str(body.get("action_spec", "")),
-                approved=bool(body.get("approved", False)),
+                approved=False,
             )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
@@ -1178,7 +1197,7 @@ class DashboardServer:
                 repo_full_name=str(body.get("repo_full_name", "")),
                 dependencies=body.get("dependencies"),
                 license_id=str(body.get("license", "MIT")),
-                approved=bool(body.get("approved", False)),
+                approved=False,
             )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
@@ -1211,7 +1230,7 @@ class DashboardServer:
                 execute_terminal,
                 str(body.get("command", "")),
                 cwd=body.get("cwd"),
-                approved=bool(body.get("approved", False)),
+                approved=False,
             )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
@@ -1454,8 +1473,18 @@ class DashboardServer:
         async def api_tasks_list(req: Request, limit: int = 25):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.orin_control_plane import list_recent_tasks
-            return {"tasks": list_recent_tasks(limit=limit)}
+            from core.orin_control_plane import list_recent_tasks, sync_task_runtime_status
+            tasks = list_recent_tasks(limit=limit)
+            runtime_ids = [item for item in tasks if item.get("runtime_task_id")]
+            if runtime_ids:
+                from core.tasks.desktop import ensure
+                task_engine = ensure()
+                for item in runtime_ids:
+                    runtime_task = task_engine.get(item["runtime_task_id"])
+                    if runtime_task:
+                        sync_task_runtime_status(item["id"], runtime_task)
+                tasks = list_recent_tasks(limit=limit)
+            return {"tasks": tasks}
 
         @app.post("/api/tasks")
         async def api_tasks_create(req: Request):
@@ -1463,25 +1492,29 @@ class DashboardServer:
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             body = await req.json()
             from core.orin_control_plane import create_task
-            return create_task(
+            # A request payload is never an approval signal.
+            task_record = create_task(
                 str(body.get("title", "Untitled Task")),
                 agent_id=str(body.get("agent_id", "ORIN")),
                 action=str(body.get("action", "plan")),
-                approved=bool(body.get("approved", False)),
+                approved=False,
             )
+            if task_record.get("status") == "QUEUED":
+                task_record.update(_dispatch_orin_task(task_record))
+            return task_record
 
         @app.post("/api/tasks/{task_id}/approve")
         async def api_task_approve(req: Request, task_id: str):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.orin_control_plane import _init_db
-            conn = _init_db()
-            try:
-                cur = conn.execute("UPDATE tasks SET status = 'APPROVED' WHERE id = ?", (task_id,))
-                conn.commit()
-                return {"ok": cur.rowcount > 0, "task_id": task_id, "status": "APPROVED"}
-            finally:
-                conn.close()
+            from core.orin_control_plane import approve_task
+            task_record = approve_task(task_id)
+            if task_record is None:
+                return JSONResponse({"ok": False, "error": "Task not found"}, status_code=404)
+            if not task_record.get("ok"):
+                return JSONResponse(task_record, status_code=409)
+            dispatch = _dispatch_orin_task(task_record)
+            return {"ok": True, "task_id": task_id, "status": "APPROVED", **dispatch}
 
         @app.post("/api/skills/create")
         async def api_skills_create(req: Request):

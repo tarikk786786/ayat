@@ -15,15 +15,15 @@ Rollback point: `main` @ `3c52bfa`. Work branch pattern: `cursor/<name>-705a`.
 - [ ] Architecture diagrams rendered in canvas + mermaid in docs (ongoing)
 - [ ] API contract changelog for ORIN façade
 
-## PHASE C — CORE (next implementation)
+## PHASE C — CORE (in progress on `cursor/master-audit-architecture-705a`)
 
-1. Port/adapt PR #1: keyless local providers + conversation local-only honor  
-2. ORIN approve → TaskEngine dispatch + status sync  
-3. Fail-closed client approval flags  
-4. Shared `ExecutionRecord` minimal schema  
-5. Branding README/setup identity fix  
-6. Tests for local chain + ORIN lifecycle  
-7. Changelog entry  
+1. [x] Port/adapt PR #1: keyless local providers + conversation local-only honor  
+2. [x] ORIN approve → TaskEngine dispatch + status sync  
+3. [x] Fail-closed client approval flags on sensitive dashboard routes  
+4. [~] Shared execution metadata via ORIN result JSON + runtime_task_id (full ExecutionRecord schema still Phase C+/E)  
+5. [x] Branding README/setup identity fix  
+6. [x] Tests for local chain + ORIN lifecycle (`test_ayat_suite` 8/8)  
+7. [x] Changelog entry  
 
 **Out of scope for C:** LiteLLM, LangGraph, new vector DB, full MCP SDK.
 
