@@ -17,6 +17,11 @@
   --ayat-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --ayat-font-display: 'Cormorant Garamond', Georgia, serif;
   --ayat-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  /* Visual Experience Engine motion tokens */
+  --ayat-motion-micro: 140ms;
+  --ayat-motion-panel: 260ms;
+  --ayat-motion-scene: 480ms;
+  --ayat-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 *, *::before, *::after {
@@ -101,7 +106,20 @@ html, body {
   border-radius: 14px;
   padding: 18px;
   min-width: 0;
-  animation: ayatFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: ayatFadeUp var(--ayat-motion-panel) var(--ayat-ease-out);
+}
+
+.ayat-shell[data-ayat-state='listening'] .ayat-brand-title {
+  text-shadow: 0 0 18px rgba(56, 184, 137, 0.35);
+}
+
+.ayat-shell[data-ayat-state='thinking'] .ayat-brand-title,
+.ayat-shell[data-ayat-state='executing'] .ayat-brand-title {
+  text-shadow: 0 0 18px rgba(197, 164, 109, 0.4);
+}
+
+.ayat-shell[data-ayat-state='error'] .ayat-brand-title {
+  text-shadow: 0 0 18px rgba(217, 83, 79, 0.45);
 }
 
 .ayat-btn {

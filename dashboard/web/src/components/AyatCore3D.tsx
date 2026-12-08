@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Sparkles } from '@react-three/drei'
 import * as THREE from 'three'
+import { ParticleOrb } from '../visual/ParticleOrb'
 
 export type AyatState =
   | 'idle'
@@ -35,6 +36,8 @@ interface CoreProps {
   gesture?: AyatGesture
   audioLevel?: number
   reducedMotion: boolean
+  /** Particle budget from Visual Experience quality tier */
+  particleCount?: number
   onCoreClick: () => void
 }
 
@@ -356,10 +359,12 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
   gesture = 'idle',
   audioLevel = 0,
   reducedMotion,
+  particleCount = 220,
   force2D = false,
   onCoreClick,
 }) => {
   const webglOk = useMemo(() => !force2D && hasWebGL(), [force2D])
+  const dprMax = reducedMotion ? 1 : particleCount > 300 ? 1.5 : 1.25
 
   if (!webglOk) {
     return (
@@ -391,8 +396,9 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
   }
 
   return (
-    <div style={{ width: '100%', height: '100%', minHeight: 300 }}>
-      <Canvas camera={{ position: [0, 0.25, 3.85], fov: 42 }} dpr={[1, 1.5]}>
+    <div style={{ width: '100%', height: '100%', minHeight: 300 }} data-ayat-vxe="companion">
+      <Canvas camera={{ position: [0, 0.25, 3.85], fov: 42 }} dpr={[1, dprMax]}>
+        <color attach="background" args={['#081412']} />
         <ambientLight intensity={0.6} />
         <pointLight position={[3, 4, 4]} intensity={1.3} color="#F7F2E7" />
         <pointLight position={[-3, -2, 2]} intensity={0.7} color="#103B36" />
@@ -407,7 +413,13 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
             onCoreClick={onCoreClick}
           />
         ) : (
-          <LivingCoreMesh state={state} audioLevel={audioLevel} reducedMotion={reducedMotion} onCoreClick={onCoreClick} />
+          <ParticleOrb
+            state={state}
+            audioLevel={audioLevel}
+            reducedMotion={reducedMotion}
+            particleCount={particleCount}
+            onCoreClick={onCoreClick}
+          />
         )}
         <OrbitControls enableZoom={false} enablePan={false} autoRotate={false} />
       </Canvas>

@@ -13,6 +13,11 @@
 | Playwright | Browser + E2E | Keep as primary browser approach candidate |
 | psutil | System metrics | Keep |
 | SQLite (stdlib) | Persistence | Keep primary DB |
+| Three.js / R3F / Drei | Web 3D OS | Keep — Visual Experience Engine foundation |
+| Lucide | Web icons | Keep |
+| Zustand | Web visual/UI state | **Adopted V1** (`dashboard/web`) |
+
+See also `docs/AYAT_FRONTEND_EFFECTS_REGISTER.md` for the full animation/effects catalogue decisions.
 
 ## Evaluate later (not installing in Phase C)
 

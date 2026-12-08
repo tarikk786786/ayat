@@ -29,9 +29,18 @@
 - `validate_tool_permission` still unused on Live tool path
 - LiteLLM / LangGraph / vector memory not introduced (by design)
 
+### Visual Experience Engine V1
+- Curated GitHub effects catalogue → `docs/AYAT_FRONTEND_EFFECTS_REGISTER.md`
+- Architecture → `docs/AYAT_VISUAL_EXPERIENCE_ENGINE.md`
+- `dashboard/web/src/visual/*`: tokens, quality tiers, Zustand store, custom ParticleOrb
+- Core mode uses state-driven particle sphere (no tsParticles/Vanta install)
+- ECO/BALANCED/HIGH particle budgets; brand motion CSS tokens
+- Web build verified (`npm run build`)
+
 ### Next
 - Phase D capability/MCP honesty
 - Phase F adapt PR #2 Whisper mic path
+- VXE V2: Motion + XYFlow + ECharts (selective)
 - Windows E2E verification
 
 ## Prior

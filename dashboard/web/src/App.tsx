@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { AyatCore3D, AyatGesture, AyatOutfit, AyatState, AyatVisualMode } from './components/AyatCore3D'
+import { useVisualExperience } from './visual'
 import { FloatingWindow, WinState } from './components/FloatingWindow'
 import { MusicStudio } from './components/MusicStudio'
 import { SmartHomeCenter } from './components/SmartHomeCenter'
@@ -97,14 +98,34 @@ export function App() {
   const [obsRoutes, setObsRoutes] = useState<any[]>([])
   const [obsSys, setObsSys] = useState<any>(null)
 
+  const vxe = useVisualExperience()
+
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
     setReducedMotion(mq.matches)
+    vxe.setReducedMotion(mq.matches)
+    vxe.refreshQuality()
     fetch('/api/health')
       .then((r) => r.json())
       .then((d) => setHealth(d))
       .catch(() => setHealth({ ok: false }))
   }, [])
+
+  useEffect(() => {
+    vxe.setSessionState(ayatState)
+  }, [ayatState])
+
+  useEffect(() => {
+    vxe.setAudioLevel(audioLevel)
+  }, [audioLevel])
+
+  useEffect(() => {
+    vxe.setReducedMotion(reducedMotion)
+  }, [reducedMotion])
+
+  useEffect(() => {
+    vxe.setForce2D(force2D)
+  }, [force2D])
 
   useEffect(() => {
     try {
@@ -326,7 +347,7 @@ export function App() {
   ]
 
   return (
-    <div className="ayat-shell">
+    <div className="ayat-shell" data-ayat-state={ayatState} data-ayat-vxe-tier={vxe.quality.tier}>
       <header className="ayat-header">
         <div>
           <div className="ayat-brand-title">AYAT</div>
@@ -387,7 +408,16 @@ export function App() {
                 onClick={() => setVisualMode((m) => (m === 'core' ? 'avatar' : 'core'))}
                 style={{ fontSize: 10, padding: '3px 8px', borderRadius: 4, border: '1px solid rgba(56,184,137,0.5)', background: visualMode === 'avatar' ? '#38B889' : 'transparent', color: visualMode === 'avatar' ? '#171A1E' : '#38B889', fontWeight: 700, cursor: 'pointer' }}
               >
-                {visualMode === 'core' ? 'Core' : '3D Avatar'}
+                {visualMode === 'core' ? 'Particle Core' : '3D Avatar'}
+              </button>
+              <button
+                type="button"
+                className="ayat-btn"
+                title={`Visual quality: ${vxe.quality.tier} (${vxe.quality.reason})`}
+                onClick={() => vxe.setPreferEco(!vxe.preferEco)}
+                style={{ fontSize: 10, padding: '3px 8px' }}
+              >
+                VXE {vxe.preferEco ? 'ECO' : vxe.quality.tier.toUpperCase()}
               </button>
               {visualMode === 'avatar' && (
                 <>
@@ -427,6 +457,7 @@ export function App() {
               gesture={avatarGesture}
               audioLevel={audioLevel}
               reducedMotion={reducedMotion}
+              particleCount={vxe.quality.particleCount}
               force2D={force2D}
               onCoreClick={() => setAyatState((p) => (p === 'idle' ? 'listening' : 'idle'))}
             />
