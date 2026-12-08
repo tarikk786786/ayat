@@ -212,6 +212,27 @@ def test_ayat_evolve():
     test_source_coverage_honesty()
 
 
+def test_activepieces_gateway():
+    from tools.test_activepieces_gateway import (
+        test_approve_then_dispatch_posts_webhook,
+        test_catalog_covers_requested_apps,
+        test_disabled_gateway_snapshot_is_honest,
+        test_normalize_preserves_reachable_label,
+        test_public_settings_never_expose_api_key,
+        test_sensitive_invoke_requires_approval,
+        test_status_classifier_never_returns_connected_from_health,
+        test_webhook_receiver_rejects_bad_secret,
+    )
+    test_catalog_covers_requested_apps()
+    test_status_classifier_never_returns_connected_from_health()
+    test_disabled_gateway_snapshot_is_honest()
+    test_sensitive_invoke_requires_approval()
+    test_approve_then_dispatch_posts_webhook()
+    test_webhook_receiver_rejects_bad_secret()
+    test_normalize_preserves_reachable_label()
+    test_public_settings_never_expose_api_key()
+
+
 if __name__ == "__main__":
     tests = [
         test_branding_audit,
@@ -225,6 +246,7 @@ if __name__ == "__main__":
         test_integration_honesty,
         test_human_voice_intelligence,
         test_ayat_evolve,
+        test_activepieces_gateway,
     ]
     for fn in tests:
         fn()

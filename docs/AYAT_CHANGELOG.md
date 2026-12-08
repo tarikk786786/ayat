@@ -1,5 +1,19 @@
 # AYAT Changelog
 
+## Unreleased — Activepieces Integrations Gateway (2026-12-09, Asia/Calcutta)
+
+### Added
+- `core/integrations/` Activepieces gateway (config, health/MCP probe, catalog, approvals, audit, webhook invoke)
+- `deploy/activepieces/` hobby Docker Compose + credential docs
+- Dashboard **Integrations** panel + `/api/integrations*` routes (fail-closed approvals)
+- Plugin `plugins/activepieces_gateway.py`
+- Docs: `docs/AYAT_ACTIVEPIECES_INTEGRATIONS.md`
+- Tests: `tools/test_activepieces_gateway.py` (suite-wired)
+
+### Honesty
+- Never claims MCP `CONNECTED` from health alone (`REACHABLE` / `UNREACHABLE` / `DISABLED`)
+- App OAuth tokens stay in Activepieces; AYAT stores only gateway URL + optional API/webhook secrets via `secretstore`
+
 ## Unreleased — Phase Zero + Phase C (2026-12-09, Asia/Calcutta)
 
 ### Added (Phase Zero)

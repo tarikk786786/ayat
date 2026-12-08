@@ -2,9 +2,11 @@
 
 ## Current (honest)
 
-`core/ayat_store` seeds three MCP rows (`ACTIVE`/`READY`) including a pretend filesystem stdio command. APIs support list/register/toggle. **There is no MCP protocol client** (no initialize, tools/list, tools/call, session lifecycle).
+`core/ayat_store` seeds MCP rows as `REGISTERED` / `INTERNAL` only. APIs support list/register/toggle. **There is still no general MCP protocol client** (no initialize, tools/list, tools/call, session lifecycle) for arbitrary servers.
 
-GUI MCP page reads `config/mcp_servers.json` if present; otherwise shows disconnected.
+**Activepieces gateway (Phase 1):** `core/integrations/` probes a self-hosted Activepieces instance (`/api/v1/health` + OAuth discovery), upserts catalogue id `mcp_activepieces`, and may label it `REACHABLE` — never `CONNECTED` without a live MCP session. See `docs/AYAT_ACTIVEPIECES_INTEGRATIONS.md`.
+
+GUI MCP page + Integrations dashboard reflect these honest labels.
 
 ## Target
 

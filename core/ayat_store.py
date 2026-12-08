@@ -119,6 +119,9 @@ def get_conn(db_path: Path = DB_PATH) -> sqlite3.Connection:
                 WHEN status IN ('ACTIVE', 'READY', 'CONNECTED') THEN 'REGISTERED'
                 ELSE status
             END
+            WHERE status IN ('ACTIVE', 'READY', 'CONNECTED')
+               OR transport = 'internal'
+               OR enabled = 0
             """
         )
         conn.commit()
@@ -372,7 +375,11 @@ def toggle_mcp_server(server_id: str, enabled: bool, db_path: Path = DB_PATH) ->
 
 
 def normalize_mcp_statuses(db_path: Path = DB_PATH) -> int:
-    """Rewrite legacy over-claimed ACTIVE/READY/CONNECTED labels to REGISTERED/INTERNAL."""
+    """Rewrite legacy over-claimed ACTIVE/READY/CONNECTED labels to REGISTERED/INTERNAL.
+
+    Preserves honest probe labels used by the Activepieces gateway
+    (REACHABLE / UNREACHABLE / DISABLED).
+    """
     conn = get_conn(db_path)
     try:
         cur = conn.execute(
@@ -384,6 +391,9 @@ def normalize_mcp_statuses(db_path: Path = DB_PATH) -> int:
                 WHEN status IN ('ACTIVE', 'READY', 'CONNECTED') THEN 'REGISTERED'
                 ELSE status
             END
+            WHERE transport = 'internal'
+               OR enabled = 0
+               OR status IN ('ACTIVE', 'READY', 'CONNECTED')
             """
         )
         conn.commit()

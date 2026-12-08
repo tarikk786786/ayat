@@ -8,6 +8,7 @@ import { ApiMarketplace } from './components/ApiMarketplace'
 import { CapabilityCenter } from './components/CapabilityCenter'
 import { ConversationPanel } from './components/ConversationPanel'
 import { EvolvePanel } from './components/EvolvePanel'
+import { IntegrationsPanel } from './components/IntegrationsPanel'
 import {
   AgentsTasksPanel,
   FileManagerPanel,
@@ -40,7 +41,7 @@ import {
   Terminal,
 } from 'lucide-react'
 
-type Section = 'core' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'settings'
+type Section = 'core' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'discovery' | 'evolve' | 'mcp' | 'integrations' | 'files' | 'settings'
 type AppWinId = 'terminal' | 'news' | 'logs' | 'devices' | 'backend_intel' | 'notifications' | 'music' | 'smarthome' | 'marketplace' | 'cap_center'
 
 const LAYOUT_KEY = 'ayat_os_windows_v1'
@@ -345,6 +346,7 @@ export function App() {
     { id: 'discovery', label: 'Discover', icon: <Search size={14} /> },
     { id: 'evolve', label: 'Evolve', icon: <Rocket size={14} /> },
     { id: 'mcp', label: 'MCP & Auto', icon: <Plug size={14} /> },
+    { id: 'integrations', label: 'Integrations', icon: <Globe size={14} /> },
     { id: 'files', label: 'Files', icon: <FolderOpen size={14} /> },
     { id: 'settings', label: 'Settings', icon: <Settings size={14} /> },
   ]
@@ -522,6 +524,7 @@ export function App() {
           {section === 'agents' && <AgentsTasksPanel authHeaders={authHeaders} onError={setErrorMsg} />}
           {section === 'evolve' && <EvolvePanel authHeaders={authHeaders} onError={setErrorMsg} />}
           {section === 'mcp' && <McpAutomationsPanel authHeaders={authHeaders} onError={setErrorMsg} />}
+          {section === 'integrations' && <IntegrationsPanel authHeaders={authHeaders} onError={setErrorMsg} />}
           {section === 'files' && <FileManagerPanel authHeaders={authHeaders} onError={setErrorMsg} />}
 
           {section === 'skills' && (

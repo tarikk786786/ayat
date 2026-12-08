@@ -1685,6 +1685,114 @@ class DashboardServer:
             from core.ayat_store import toggle_mcp_server
             return toggle_mcp_server(server_id, bool(body.get("enabled", True)))
 
+        # ── Activepieces Integrations Gateway ─────────────────────────────────
+        @app.get("/api/integrations")
+        async def api_integrations_dashboard(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations import gateway as integ
+            return integ.dashboard_snapshot()
+
+        @app.get("/api/integrations/status")
+        async def api_integrations_status(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations import gateway as integ
+            return integ.get_gateway_status()
+
+        @app.post("/api/integrations/config")
+        async def api_integrations_config(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.integrations import gateway as integ
+            kwargs = {}
+            if "enabled" in body:
+                kwargs["enabled"] = bool(body.get("enabled"))
+            if "base_url" in body:
+                kwargs["base_url"] = str(body.get("base_url") or "")
+            if "mcp_path" in body:
+                kwargs["mcp_path"] = str(body.get("mcp_path") or "")
+            if "project_id" in body:
+                kwargs["project_id"] = str(body.get("project_id") or "")
+            if "api_key" in body and str(body.get("api_key") or "").strip():
+                kwargs["api_key"] = str(body.get("api_key"))
+            if "webhook_secret" in body and str(body.get("webhook_secret") or "").strip():
+                kwargs["webhook_secret"] = str(body.get("webhook_secret"))
+            if "allowed_pieces" in body and isinstance(body.get("allowed_pieces"), list):
+                kwargs["allowed_pieces"] = body.get("allowed_pieces")
+            return integ.save_gateway_config(**kwargs)
+
+        @app.post("/api/integrations/probe")
+        async def api_integrations_probe(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations import gateway as integ
+            return integ.probe_and_sync()
+
+        @app.post("/api/integrations/invoke")
+        async def api_integrations_invoke(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.integrations import gateway as integ
+            # Never trust a browser-supplied approval flag for sensitive dispatch.
+            result = integ.invoke_integration(
+                str(body.get("piece_id") or ""),
+                str(body.get("action") or ""),
+                body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                webhook_url=str(body.get("webhook_url") or ""),
+                approved=False,
+            )
+            if result.get("status") == "WAITING_APPROVAL":
+                return JSONResponse(result, status_code=202)
+            if not result.get("ok"):
+                return JSONResponse(result, status_code=400)
+            return result
+
+        @app.get("/api/integrations/approvals")
+        async def api_integrations_approvals(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations import gateway as integ
+            return {"approvals": integ.list_pending_approvals()}
+
+        @app.post("/api/integrations/approvals/{approval_id}")
+        async def api_integrations_resolve_approval(req: Request, approval_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.integrations import gateway as integ
+            approve = bool(body.get("approve"))
+            execute = bool(body.get("execute", True)) if approve else False
+            result = integ.resolve_approval(approval_id, approve=approve, execute=execute)
+            if not result.get("ok"):
+                return JSONResponse(result, status_code=400)
+            return result
+
+        @app.post("/api/integrations/webhook")
+        async def api_integrations_webhook(req: Request):
+            # Shared-secret auth (not session token) — for Activepieces → AYAT callbacks.
+            from core.integrations import gateway as integ
+            body = {}
+            try:
+                body = await req.json()
+            except Exception:
+                body = {}
+            secret = (
+                req.headers.get("x-ayat-webhook-secret")
+                or req.query_params.get("secret")
+                or ""
+            )
+            result = integ.receive_webhook(
+                body if isinstance(body, dict) else {},
+                provided_secret=str(secret),
+                headers={k: v for k, v in req.headers.items()},
+            )
+            if not result.get("ok"):
+                return JSONResponse(result, status_code=401)
+            return result
+
         @app.get("/api/automations")
         async def api_automations_list(req: Request):
             if not _auth(req):
