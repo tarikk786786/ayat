@@ -35,7 +35,6 @@ export const ConversationPanel: React.FC<Props> = ({
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const rafRef = useRef<number | null>(null)
-  const recogRef = useRef<any>(null)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const mediaStreamRef = useRef<MediaStream | null>(null)
   const audioContextRef = useRef<AudioContext | null>(null)
@@ -329,7 +328,7 @@ export const ConversationPanel: React.FC<Props> = ({
         const rms = Math.sqrt(sum / samples.length)
         onAudioLevel(Math.min(1, rms * 12))
         const now = performance.now()
-        if (rms > 0.012) {
+        if (rms > 0.008) {
           if (!speechStartedAt) speechStartedAt = now
           lastSpeechAt = now
         }
