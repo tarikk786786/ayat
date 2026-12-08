@@ -1,0 +1,6 @@
+suite=6/6 PASS
+brain_factory=4/4 PASS
+voice_pipeline=20/20 PASS
+pronunciation=PASS
+audio_intelligence=FAIL (no PortAudio devices in this VM)
+playwright_e2e=NOT_RUN (browsers not installed yet)
