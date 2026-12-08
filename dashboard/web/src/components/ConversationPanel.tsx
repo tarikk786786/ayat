@@ -36,6 +36,11 @@ export const ConversationPanel: React.FC<Props> = ({
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const rafRef = useRef<number | null>(null)
   const recogRef = useRef<any>(null)
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const mediaStreamRef = useRef<MediaStream | null>(null)
+  const audioContextRef = useRef<AudioContext | null>(null)
+  const micRafRef = useRef<number | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   const loadConversations = async () => {
@@ -63,7 +68,13 @@ export const ConversationPanel: React.FC<Props> = ({
       loadConversations()
       loadMessages(convId)
     }
-    return () => stopAudioPlayback()
+    return () => {
+      stopAudioPlayback()
+      if (micRafRef.current !== null) cancelAnimationFrame(micRafRef.current)
+      mediaRecorderRef.current?.state !== 'inactive' && mediaRecorderRef.current?.stop()
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
+      audioContextRef.current?.close().catch(() => {})
+    }
   }, [hasToken])
 
   useEffect(() => {
@@ -195,61 +206,154 @@ export const ConversationPanel: React.FC<Props> = ({
     }
   }
 
-  const toggleMic = () => {
+  const toggleMic = async () => {
     if (micActive) {
-      try {
-        recogRef.current?.stop()
-      } catch {}
-      setMicActive(false)
-      setLiveTranscript('')
-      onStateChange('idle')
+      const recorder = mediaRecorderRef.current
+      if (recorder && recorder.state !== 'inactive') recorder.stop()
       return
     }
 
-    // Barge-in: stop AYAT speaking immediately when Tarik activates mic
+    // Barge-in: stop AYAT speaking immediately when Tarik activates mic.
     stopAudioPlayback()
-    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-    if (!SpeechRec) {
-      onError('Browser SpeechRecognition API unavailable here. Type your message or use Voice Studio diagnostics.')
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      onError('This browser cannot capture microphone audio for multilingual recognition. Use the AYAT dashboard in current Chrome or Edge over HTTPS/localhost.')
       return
     }
 
-    const rec = new SpeechRec()
-    rec.continuous = true
-    rec.interimResults = true
-    rec.lang = 'en-IN'
-    rec.onstart = () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      })
+      mediaStreamRef.current = stream
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '')
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+      mediaRecorderRef.current = recorder
+      audioChunksRef.current = []
+
+      const context = new AudioContext()
+      audioContextRef.current = context
+      const source = context.createMediaStreamSource(stream)
+      const analyser = context.createAnalyser()
+      analyser.fftSize = 2048
+      source.connect(analyser)
+      const samples = new Uint8Array(analyser.fftSize)
+      let speechStartedAt = 0
+      let lastSpeechAt = 0
+      const recordingStartedAt = performance.now()
+
+      const cleanupMic = () => {
+        if (micRafRef.current !== null) {
+          cancelAnimationFrame(micRafRef.current)
+          micRafRef.current = null
+        }
+        mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
+        mediaStreamRef.current = null
+        audioContextRef.current?.close().catch(() => {})
+        audioContextRef.current = null
+        mediaRecorderRef.current = null
+        onAudioLevel(0)
+        setMicActive(false)
+      }
+
+      const transcribeBlob = async (blob: Blob) => {
+        cleanupMic()
+        if (blob.size < 1200) {
+          setLiveTranscript('')
+          onStateChange('idle')
+          onError('I could not hear a clear sentence. Please try again, a little closer to the microphone.')
+          return
+        }
+        setLiveTranscript('Recognising Hindi / Hinglish / Urdu / English…')
+        onStateChange('thinking')
+        try {
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(String(reader.result || ''))
+            reader.onerror = () => reject(new Error('Could not read microphone recording'))
+            reader.readAsDataURL(blob)
+          })
+          const response = await fetch('/api/voice/transcribe', {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ audio_b64: dataUrl, language: 'auto' }),
+          })
+          if (!response.ok) throw new Error(`Speech recognition HTTP ${response.status}`)
+          const result = await response.json()
+          const transcript = String(result.text || '').trim()
+          if (!result.ok || !transcript) {
+            throw new Error(result.error || 'No clear speech detected. Please repeat the unclear part.')
+          }
+          setLiveTranscript('')
+          await sendMessage(transcript)
+        } catch (error: any) {
+          setLiveTranscript('')
+          onStateChange('idle')
+          onError(error?.message || 'Speech recognition failed. Please try again.')
+        }
+      }
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) audioChunksRef.current.push(event.data)
+      }
+      recorder.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+        audioChunksRef.current = []
+        void transcribeBlob(blob)
+      }
+      recorder.onerror = () => {
+        cleanupMic()
+        onStateChange('idle')
+        onError('Microphone recording failed. Check the selected input device and browser permission.')
+      }
+
+      recorder.start(250)
       setMicActive(true)
+      setLiveTranscript('Listening… speak naturally in Hindi, Hinglish, Urdu or English')
       onStateChange('listening')
-    }
-    rec.onresult = (ev: any) => {
-      // Barge-in on speech detection
-      if (audioRef.current && !audioRef.current.paused) {
-        interruptAyat()
+
+      const monitor = () => {
+        if (recorder.state !== 'recording') return
+        analyser.getByteTimeDomainData(samples)
+        let sum = 0
+        for (let i = 0; i < samples.length; i++) {
+          const v = (samples[i] - 128) / 128
+          sum += v * v
+        }
+        const rms = Math.sqrt(sum / samples.length)
+        onAudioLevel(Math.min(1, rms * 12))
+        const now = performance.now()
+        if (rms > 0.012) {
+          if (!speechStartedAt) speechStartedAt = now
+          lastSpeechAt = now
+        }
+        // End a turn only after speech has started and then remained quiet.
+        // A hard cap prevents a forgotten open microphone from recording forever.
+        if ((speechStartedAt && now - lastSpeechAt > 900 && now - speechStartedAt > 350) ||
+            now - recordingStartedAt > 30000) {
+          recorder.stop()
+          return
+        }
+        micRafRef.current = requestAnimationFrame(monitor)
       }
-      let interim = ''
-      let finalTxt = ''
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const res = ev.results[i]
-        if (res.isFinal) finalTxt += res[0].transcript
-        else interim += res[0].transcript
-      }
-      setLiveTranscript(interim)
-      if (finalTxt.trim()) {
-        setLiveTranscript('')
-        sendMessage(finalTxt.trim())
-      }
-    }
-    rec.onerror = (ev: any) => {
+      micRafRef.current = requestAnimationFrame(monitor)
+    } catch (error: any) {
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
+      mediaStreamRef.current = null
+      audioContextRef.current?.close().catch(() => {})
+      audioContextRef.current = null
       setMicActive(false)
       onStateChange('idle')
-      if (ev.error !== 'no-speech') onError(`Mic error: ${ev.error}`)
+      onError(error?.name === 'NotAllowedError'
+        ? 'Microphone permission was denied. Allow microphone access for this AYAT site.'
+        : (error?.message || 'Could not start the microphone. Check your input device.'))
     }
-    rec.onend = () => {
-      setMicActive(false)
-    }
-    recogRef.current = rec
-    rec.start()
   }
 
   const startNewConversation = async () => {
