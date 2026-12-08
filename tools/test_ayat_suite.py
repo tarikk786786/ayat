@@ -163,6 +163,19 @@ def test_gui_15_pages():
     win.close()
 
 
+def test_integration_honesty():
+    from tools.test_integration_honesty import (
+        test_automation_notify_executes,
+        test_automation_unsupported_does_not_fake_success,
+        test_mcp_statuses_are_honest,
+        test_skill_smoke_test_is_honest,
+    )
+    test_automation_notify_executes()
+    test_automation_unsupported_does_not_fake_success()
+    test_mcp_statuses_are_honest()
+    test_skill_smoke_test_is_honest()
+
+
 if __name__ == "__main__":
     tests = [
         test_branding_audit,
@@ -173,6 +186,7 @@ if __name__ == "__main__":
         test_local_provider_chain,
         test_orin_approval_and_runtime_link,
         test_gui_15_pages,
+        test_integration_honesty,
     ]
     for fn in tests:
         fn()
