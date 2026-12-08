@@ -24,7 +24,7 @@
 | Voice / STT | `providers/stt_whisper.py`, `dashboard/web/src/components/ConversationPanel.tsx` |
 | Docs / audit | `docs/AYAT_*.md`, `docs/audit-baseline/` |
 | Dependencies | `requirements.txt`, `dashboard/web/package.json` (lock when present) |
-| Integrations (Activepieces) | `core/integrations/`, `deploy/activepieces/`, `plugins/activepieces_gateway.py`, `docs/AYAT_ACTIVEPIECES_INTEGRATIONS.md` |
+| Integrations (Activepieces + providers) | `core/integrations/`, `core/integrations/providers/`, `deploy/{activepieces,open-connector,nango,composio}/`, `docs/AYAT_INTEGRATIONS_PROVIDERS.md` |
 
 ## Push workflow
 

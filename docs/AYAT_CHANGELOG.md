@@ -9,10 +9,13 @@
 - Plugin `plugins/activepieces_gateway.py`
 - Docs: `docs/AYAT_ACTIVEPIECES_INTEGRATIONS.md`
 - Tests: `tools/test_activepieces_gateway.py` (suite-wired)
+- Modular providers: OpenConnector, Nango, Composio (`core/integrations/providers/`) + comparison doc
+- Deploy notes: `deploy/open-connector/`, `deploy/nango/`, `deploy/composio/`
 
 ### Honesty
 - Never claims MCP `CONNECTED` from health alone (`REACHABLE` / `UNREACHABLE` / `DISABLED`)
 - App OAuth tokens stay in Activepieces; AYAT stores only gateway URL + optional API/webhook secrets via `secretstore`
+- Composio labeled `sdk_only` / managed runtime — not presented as a full OSS self-host stack
 
 ## Unreleased — Phase Zero + Phase C (2026-12-09, Asia/Calcutta)
 

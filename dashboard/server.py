@@ -1685,50 +1685,91 @@ class DashboardServer:
             from core.ayat_store import toggle_mcp_server
             return toggle_mcp_server(server_id, bool(body.get("enabled", True)))
 
-        # ── Activepieces Integrations Gateway ─────────────────────────────────
+        # ── Integrations Gateway (Activepieces primary + modular providers) ───
         @app.get("/api/integrations")
         async def api_integrations_dashboard(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.integrations import gateway as integ
-            return integ.dashboard_snapshot()
+            from core.integrations.providers.registry import dashboard_bundle
+            return dashboard_bundle()
 
-        @app.get("/api/integrations/status")
-        async def api_integrations_status(req: Request):
+        @app.get("/api/integrations/providers")
+        async def api_integrations_providers(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.integrations import gateway as integ
-            return integ.get_gateway_status()
+            from core.integrations.providers.registry import list_provider_meta, probe_all
+            return {"registry": list_provider_meta(), **probe_all()}
+
+        @app.get("/api/integrations/status")
+        async def api_integrations_status(req: Request, provider: str = "activepieces"):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations.providers.registry import probe_one
+            try:
+                return probe_one(provider or "activepieces")
+            except KeyError as e:
+                return JSONResponse({"ok": False, "error": str(e)}, status_code=404)
 
         @app.post("/api/integrations/config")
         async def api_integrations_config(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             body = await req.json()
-            from core.integrations import gateway as integ
+            provider = str(body.get("provider") or "activepieces").strip().lower()
+            if provider == "activepieces":
+                from core.integrations import gateway as integ
+                kwargs = {}
+                if "enabled" in body:
+                    kwargs["enabled"] = bool(body.get("enabled"))
+                if "base_url" in body:
+                    kwargs["base_url"] = str(body.get("base_url") or "")
+                if "mcp_path" in body:
+                    kwargs["mcp_path"] = str(body.get("mcp_path") or "")
+                if "project_id" in body:
+                    kwargs["project_id"] = str(body.get("project_id") or "")
+                if "api_key" in body and str(body.get("api_key") or "").strip():
+                    kwargs["api_key"] = str(body.get("api_key"))
+                if "webhook_secret" in body and str(body.get("webhook_secret") or "").strip():
+                    kwargs["webhook_secret"] = str(body.get("webhook_secret"))
+                if "allowed_pieces" in body and isinstance(body.get("allowed_pieces"), list):
+                    kwargs["allowed_pieces"] = body.get("allowed_pieces")
+                return integ.save_gateway_config(**kwargs)
+            from core.integrations.providers.registry import save_provider_config
             kwargs = {}
-            if "enabled" in body:
-                kwargs["enabled"] = bool(body.get("enabled"))
-            if "base_url" in body:
-                kwargs["base_url"] = str(body.get("base_url") or "")
-            if "mcp_path" in body:
-                kwargs["mcp_path"] = str(body.get("mcp_path") or "")
-            if "project_id" in body:
-                kwargs["project_id"] = str(body.get("project_id") or "")
-            if "api_key" in body and str(body.get("api_key") or "").strip():
-                kwargs["api_key"] = str(body.get("api_key"))
-            if "webhook_secret" in body and str(body.get("webhook_secret") or "").strip():
-                kwargs["webhook_secret"] = str(body.get("webhook_secret"))
-            if "allowed_pieces" in body and isinstance(body.get("allowed_pieces"), list):
-                kwargs["allowed_pieces"] = body.get("allowed_pieces")
-            return integ.save_gateway_config(**kwargs)
+            for key in ("enabled", "base_url", "mcp_path", "mcp_url", "runtime_token", "secret_key", "api_key", "project_id"):
+                if key not in body:
+                    continue
+                if key == "enabled":
+                    kwargs["enabled"] = bool(body.get("enabled"))
+                elif key in ("api_key", "secret_key", "runtime_token"):
+                    if str(body.get(key) or "").strip():
+                        kwargs[key] = str(body.get(key))
+                else:
+                    kwargs[key] = str(body.get(key) or "")
+            try:
+                return save_provider_config(provider, **kwargs)
+            except KeyError as e:
+                return JSONResponse({"ok": False, "error": str(e)}, status_code=404)
+            except TypeError as e:
+                return JSONResponse({"ok": False, "error": f"bad_config_fields: {e}"}, status_code=400)
 
         @app.post("/api/integrations/probe")
         async def api_integrations_probe(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.integrations import gateway as integ
-            return integ.probe_and_sync()
+            body = {}
+            try:
+                body = await req.json()
+            except Exception:
+                body = {}
+            provider = str((body or {}).get("provider") or "").strip().lower()
+            from core.integrations.providers.registry import probe_all, probe_one
+            if provider:
+                try:
+                    return probe_one(provider)
+                except KeyError as e:
+                    return JSONResponse({"ok": False, "error": str(e)}, status_code=404)
+            return probe_all()
 
         @app.post("/api/integrations/invoke")
         async def api_integrations_invoke(req: Request):

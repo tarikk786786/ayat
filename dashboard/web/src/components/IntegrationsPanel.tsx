@@ -6,15 +6,29 @@ interface CommonProps {
   onError: (msg: string) => void
 }
 
+type ProviderId = 'activepieces' | 'open_connector' | 'nango' | 'composio'
+
+const PROVIDER_TABS: { id: ProviderId; label: string }[] = [
+  { id: 'activepieces', label: 'Activepieces' },
+  { id: 'open_connector', label: 'OpenConnector' },
+  { id: 'nango', label: 'Nango' },
+  { id: 'composio', label: 'Composio' },
+]
+
 export const IntegrationsPanel: React.FC<CommonProps> = ({ authHeaders, onError }) => {
   const [data, setData] = useState<any>(null)
-  const [baseUrl, setBaseUrl] = useState('http://localhost:8080')
-  const [mcpPath, setMcpPath] = useState('/mcp/platform')
+  const [tab, setTab] = useState<ProviderId>('activepieces')
+  const [baseUrl, setBaseUrl] = useState('')
+  const [mcpPath, setMcpPath] = useState('')
+  const [mcpUrl, setMcpUrl] = useState('')
   const [projectId, setProjectId] = useState('')
-  const [apiKey, setApiKey] = useState('')
+  const [secret, setSecret] = useState('')
   const [webhookSecret, setWebhookSecret] = useState('')
   const [enabled, setEnabled] = useState(false)
   const [busy, setBusy] = useState(false)
+
+  const providerRow = (data?.providers || []).find((p: any) => p.provider === tab) || {}
+  const gateway = data?.gateway || {}
 
   const load = async () => {
     try {
@@ -22,11 +36,6 @@ export const IntegrationsPanel: React.FC<CommonProps> = ({ authHeaders, onError 
       if (!r.ok) throw new Error(`Integrations HTTP ${r.status}`)
       const d = await r.json()
       setData(d)
-      const g = d.gateway || {}
-      if (g.base_url) setBaseUrl(g.base_url)
-      if (g.mcp_path) setMcpPath(g.mcp_path)
-      if (typeof g.enabled === 'boolean') setEnabled(g.enabled)
-      if (g.project_id) setProjectId(g.project_id)
     } catch (e: any) {
       onError(e.message)
     }
@@ -36,25 +45,44 @@ export const IntegrationsPanel: React.FC<CommonProps> = ({ authHeaders, onError 
     load()
   }, [])
 
+  useEffect(() => {
+    const row = (data?.providers || []).find((p: any) => p.provider === tab) || {}
+    setEnabled(Boolean(row.enabled ?? row.detail?.enabled))
+    setBaseUrl(String(row.base_url || row.detail?.base_url || ''))
+    setMcpPath(String(row.mcp_path || row.detail?.mcp_path || (tab === 'activepieces' ? '/mcp/platform' : '/mcp')))
+    setMcpUrl(String(row.mcp_url || ''))
+    setProjectId(String(row.project_id || row.detail?.project_id || ''))
+    setSecret('')
+    setWebhookSecret('')
+  }, [tab, data])
+
   const save = async () => {
     setBusy(true)
     onError('')
     try {
-      const body: Record<string, unknown> = {
-        enabled,
-        base_url: baseUrl,
-        mcp_path: mcpPath,
-        project_id: projectId,
+      const body: Record<string, unknown> = { provider: tab, enabled, base_url: baseUrl }
+      if (tab === 'activepieces') {
+        body.mcp_path = mcpPath
+        body.project_id = projectId
+        if (secret.trim()) body.api_key = secret.trim()
+        if (webhookSecret.trim()) body.webhook_secret = webhookSecret.trim()
+      } else if (tab === 'open_connector') {
+        body.mcp_path = mcpPath
+        if (secret.trim()) body.runtime_token = secret.trim()
+      } else if (tab === 'nango') {
+        body.mcp_url = mcpUrl
+        if (secret.trim()) body.secret_key = secret.trim()
+      } else if (tab === 'composio') {
+        body.mcp_url = mcpUrl
+        if (secret.trim()) body.api_key = secret.trim()
       }
-      if (apiKey.trim()) body.api_key = apiKey.trim()
-      if (webhookSecret.trim()) body.webhook_secret = webhookSecret.trim()
       const r = await fetch('/api/integrations/config', {
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify(body),
       })
       if (!r.ok) throw new Error(`Save HTTP ${r.status}`)
-      setApiKey('')
+      setSecret('')
       setWebhookSecret('')
       await load()
     } catch (e: any) {
@@ -64,10 +92,14 @@ export const IntegrationsPanel: React.FC<CommonProps> = ({ authHeaders, onError 
     }
   }
 
-  const probe = async () => {
+  const probe = async (all = false) => {
     setBusy(true)
     try {
-      const r = await fetch('/api/integrations/probe', { method: 'POST', headers: authHeaders() })
+      const r = await fetch('/api/integrations/probe', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(all ? {} : { provider: tab }),
+      })
       if (!r.ok) throw new Error(`Probe HTTP ${r.status}`)
       await load()
     } catch (e: any) {
@@ -91,30 +123,29 @@ export const IntegrationsPanel: React.FC<CommonProps> = ({ authHeaders, onError 
     }
   }
 
-  const gateway = data?.gateway || {}
   const pieces = data?.pieces || []
   const pending = data?.activity?.pending_approvals || []
   const runs = data?.activity?.flow_runs?.runs || []
   const audit = data?.activity?.ayat_audit || []
+  const status = String(providerRow.status || (tab === 'activepieces' ? gateway.status : 'UNKNOWN'))
   const statusColor =
-    gateway.status === 'REACHABLE'
-      ? '#38B889'
-      : gateway.status === 'DISABLED'
-        ? '#8E9994'
-        : gateway.status === 'UNREACHABLE'
-          ? '#D9534F'
-          : '#D9A441'
+    status === 'REACHABLE' ? '#38B889' : status === 'DISABLED' ? '#8E9994' : status === 'UNREACHABLE' ? '#D9534F' : '#D9A441'
+  const meta = providerRow.meta || (data?.provider_registry || []).find((m: any) => m.id === tab) || {}
+  const honesty = providerRow.note || providerRow.honesty || meta.honesty || gateway.honesty || ''
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>
           <Plug size={14} style={{ marginRight: 6 }} />
-          Integrations Gateway · Activepieces
+          Integrations Gateway
         </h2>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button onClick={probe} disabled={busy} style={btnStyle('#171A1E', '#C5A46D')}>
-            <RefreshCw size={12} /> Probe
+          <button onClick={() => probe(true)} disabled={busy} style={btnStyle('#171A1E', '#C5A46D')}>
+            <RefreshCw size={12} /> Probe all
+          </button>
+          <button onClick={() => probe(false)} disabled={busy} style={btnStyle('#171A1E', '#C5A46D')}>
+            Probe
           </button>
           <button onClick={save} disabled={busy} style={btnStyle('#C5A46D', '#171A1E')}>
             Save
@@ -122,103 +153,178 @@ export const IntegrationsPanel: React.FC<CommonProps> = ({ authHeaders, onError 
         </div>
       </div>
 
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {PROVIDER_TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            style={{
+              ...btnStyle(tab === t.id ? '#38B889' : '#171A1E', tab === t.id ? '#171A1E' : '#C5A46D'),
+              border: '1px solid rgba(197,164,109,0.35)',
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       <div style={{ padding: 10, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(197,164,109,0.25)', fontSize: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
           <span>
-            Status:{' '}
-            <b style={{ color: statusColor }}>{String(gateway.status || 'UNKNOWN')}</b>
-            {gateway.has_api_key ? ' · API key set' : ' · no API key'}
+            {meta.display_name || tab} · Status: <b style={{ color: statusColor }}>{status}</b>
+            {meta.open_source === true || meta.open_source === 'sdk_only' ? (
+              <span style={{ color: '#8E9994' }}> · OSS: {String(meta.open_source)}</span>
+            ) : null}
+            {meta.managed_runtime ? <span style={{ color: '#D9A441' }}> · managed runtime</span> : null}
           </span>
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
             <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-            Enable gateway
+            Enable
           </label>
         </div>
-        <p style={{ margin: '8px 0 0', color: '#8E9994', fontSize: 11 }}>
-          {gateway.honesty ||
-            'REACHABLE means Activepieces health + MCP OAuth metadata responded. CONNECTED is never claimed without a live MCP session.'}
-        </p>
+        <p style={{ margin: '8px 0 0', color: '#8E9994', fontSize: 11 }}>{honesty}</p>
+        {meta.github ? (
+          <a href={meta.github} target="_blank" rel="noreferrer" style={{ color: '#38B889', fontSize: 11 }}>
+            {meta.github}
+          </a>
+        ) : null}
       </div>
 
-      <div style={{ display: 'grid', gap: 6, gridTemplateColumns: '1fr 1fr', alignItems: 'center' }}>
-        <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="Activepieces base URL" style={inputStyle} />
-        <input value={mcpPath} onChange={(e) => setMcpPath(e.target.value)} placeholder="MCP path (/mcp/platform)" style={inputStyle} />
-        <input value={projectId} onChange={(e) => setProjectId(e.target.value)} placeholder="Project id (for live connections)" style={inputStyle} />
-        <input value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={gateway.has_api_key ? 'API key (leave blank to keep)' : 'Platform API key'} type="password" style={inputStyle} />
-        <input value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} placeholder={gateway.has_webhook_secret ? 'Webhook secret (leave blank to keep)' : 'Inbound webhook secret'} type="password" style={{ ...inputStyle, gridColumn: '1 / -1' }} />
+      <div style={{ display: 'grid', gap: 6, gridTemplateColumns: '1fr 1fr' }}>
+        <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="Base URL" style={inputStyle} />
+        {tab === 'activepieces' || tab === 'open_connector' ? (
+          <input value={mcpPath} onChange={(e) => setMcpPath(e.target.value)} placeholder="MCP path" style={inputStyle} />
+        ) : (
+          <input value={mcpUrl} onChange={(e) => setMcpUrl(e.target.value)} placeholder="MCP URL (optional / management)" style={inputStyle} />
+        )}
+        {tab === 'activepieces' ? (
+          <input value={projectId} onChange={(e) => setProjectId(e.target.value)} placeholder="Project id" style={inputStyle} />
+        ) : (
+          <div />
+        )}
+        <input
+          value={secret}
+          onChange={(e) => setSecret(e.target.value)}
+          type="password"
+          placeholder={
+            tab === 'open_connector'
+              ? 'Runtime token (optional)'
+              : tab === 'nango'
+                ? 'Nango secret key'
+                : tab === 'composio'
+                  ? 'Composio API key'
+                  : 'API key (optional)'
+          }
+          style={inputStyle}
+        />
+        {tab === 'activepieces' ? (
+          <input
+            value={webhookSecret}
+            onChange={(e) => setWebhookSecret(e.target.value)}
+            type="password"
+            placeholder="Inbound webhook secret"
+            style={{ ...inputStyle, gridColumn: '1 / -1' }}
+          />
+        ) : null}
       </div>
 
-      <div style={{ fontSize: 11, color: '#C7C0B0' }}>
-        Connect apps in Activepieces UI:{' '}
-        <a href={gateway.connect_ui_url || `${baseUrl}/connections`} target="_blank" rel="noreferrer" style={{ color: '#38B889' }}>
-          <Link2 size={11} /> Connections
-        </a>
-        {' · '}
-        MCP URL: <code style={{ color: '#C5A46D' }}>{gateway.mcp_url || `${baseUrl}${mcpPath}`}</code>
-      </div>
-
-      <h3 style={{ margin: '4px 0 0', color: '#C5A46D', fontSize: 13 }}>Authorised integrations</h3>
-      <div style={{ display: 'grid', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
-        {pieces.map((p: any) => (
-          <div key={p.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-            <div>
-              <b style={{ color: '#F7F2E7' }}>{p.display_name}</b>
-              <div style={{ color: '#8E9994' }}>{p.auth} · {p.credentials_hint}</div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ color: p.connection_status === 'ACTIVE' ? '#38B889' : '#D9A441' }}>{p.connection_status}</div>
-              {p.sensitive ? (
-                <div style={{ color: '#C5A46D', display: 'flex', alignItems: 'center', gap: 3, justifyContent: 'flex-end' }}>
-                  <Shield size={10} /> approval
+      {tab === 'activepieces' ? (
+        <>
+          <div style={{ fontSize: 11, color: '#C7C0B0' }}>
+            Connect apps in Activepieces:{' '}
+            <a href={gateway.connect_ui_url || `${baseUrl}/connections`} target="_blank" rel="noreferrer" style={{ color: '#38B889' }}>
+              <Link2 size={11} /> Connections
+            </a>
+          </div>
+          <h3 style={{ margin: '4px 0 0', color: '#C5A46D', fontSize: 13 }}>Authorised integrations</h3>
+          <div style={{ display: 'grid', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+            {pieces.map((p: any) => (
+              <div key={p.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                <div>
+                  <b style={{ color: '#F7F2E7' }}>{p.display_name}</b>
+                  <div style={{ color: '#8E9994' }}>{p.auth}</div>
                 </div>
-              ) : null}
+                <div style={{ textAlign: 'right', color: p.connection_status === 'ACTIVE' ? '#38B889' : '#D9A441' }}>
+                  {p.connection_status}
+                  {p.sensitive ? (
+                    <div style={{ color: '#C5A46D', display: 'flex', alignItems: 'center', gap: 3, justifyContent: 'flex-end' }}>
+                      <Shield size={10} /> approval
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+          <h3 style={{ margin: '4px 0 0', color: '#C5A46D', fontSize: 13 }}>Pending approvals</h3>
+          <div style={{ display: 'grid', gap: 6 }}>
+            {pending.map((a: any) => (
+              <div key={a.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <span>
+                  <b>{a.piece_id}</b> / {a.action}
+                </span>
+                <span style={{ display: 'flex', gap: 4 }}>
+                  <button onClick={() => resolve(a.id, true)} style={btnStyle('#38B889', '#171A1E')}>
+                    <Check size={11} /> Approve
+                  </button>
+                  <button onClick={() => resolve(a.id, false)} style={btnStyle('#D9534F', '#171A1E')}>
+                    <X size={11} /> Deny
+                  </button>
+                </span>
+              </div>
+            ))}
+            {!pending.length && <div style={{ fontSize: 11, color: '#8E9994' }}>No pending sensitive actions.</div>}
+          </div>
+          <h3 style={{ margin: '4px 0 0', color: '#C5A46D', fontSize: 13 }}>Activity</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 10, maxHeight: 120, overflowY: 'auto' }}>
+              <b style={{ color: '#C5A46D' }}>Flow runs</b>
+              {(runs || []).slice(0, 6).map((r: any) => (
+                <div key={r.id} style={{ marginTop: 4, color: '#C7C0B0' }}>
+                  {r.status} · {r.flow_id || r.id}
+                </div>
+              ))}
+            </div>
+            <div style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 10, maxHeight: 120, overflowY: 'auto' }}>
+              <b style={{ color: '#C5A46D' }}>AYAT audit</b>
+              {(audit || []).slice(0, 6).map((e: any) => (
+                <div key={e.id || `${e.ts}-${e.topic}`} style={{ marginTop: 4, color: '#C7C0B0' }}>
+                  {e.topic} · {e.ts}
+                </div>
+              ))}
             </div>
           </div>
-        ))}
-        {!pieces.length && <div style={{ fontSize: 11, color: '#8E9994' }}>Enable &amp; probe the gateway to load the curated catalogue.</div>}
-      </div>
-
-      <h3 style={{ margin: '4px 0 0', color: '#C5A46D', fontSize: 13 }}>Pending approvals</h3>
-      <div style={{ display: 'grid', gap: 6 }}>
-        {pending.map((a: any) => (
-          <div key={a.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <span>
-              <b>{a.piece_id}</b> / {a.action} · {a.id}
-            </span>
-            <span style={{ display: 'flex', gap: 4 }}>
-              <button onClick={() => resolve(a.id, true)} style={btnStyle('#38B889', '#171A1E')}>
-                <Check size={11} /> Approve
-              </button>
-              <button onClick={() => resolve(a.id, false)} style={btnStyle('#D9534F', '#171A1E')}>
-                <X size={11} /> Deny
-              </button>
-            </span>
-          </div>
-        ))}
-        {!pending.length && <div style={{ fontSize: 11, color: '#8E9994' }}>No pending sensitive actions.</div>}
-      </div>
-
-      <h3 style={{ margin: '4px 0 0', color: '#C5A46D', fontSize: 13 }}>Activity</h3>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        <div style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 10, maxHeight: 140, overflowY: 'auto' }}>
-          <b style={{ color: '#C5A46D' }}>Activepieces flow runs</b>
-          {(runs || []).slice(0, 8).map((r: any) => (
-            <div key={r.id} style={{ marginTop: 4, color: '#C7C0B0' }}>
-              {r.status} · {r.flow_id || r.id}
+        </>
+      ) : (
+        <div style={{ padding: 10, borderRadius: 6, background: '#171A1E', fontSize: 11, color: '#C7C0B0' }}>
+          <p style={{ marginTop: 0 }}>
+            Optional adapter. OAuth for apps stays inside {meta.display_name || tab}; AYAT only stores gateway URL + optional secrets via secretstore.
+          </p>
+          {tab === 'composio' && (
+            <p style={{ color: '#D9A441' }}>
+              Composio’s managed runtime is not fully open-source. Use only if you accept a hosted/enterprise backend; prefer Activepieces / OpenConnector / Nango for OSS self-host.
+            </p>
+          )}
+          {tab === 'open_connector' && providerRow.health?.mcp_tools && (
+            <div>MCP tools probe: {String(providerRow.health.mcp_tools.ok)} · OpenAPI: {String(providerRow.health.openapi?.ok)}</div>
+          )}
+          {tab === 'nango' && (
+            <div>
+              Listed integrations: {(providerRow.integrations?.integrations || []).length}
+              {!providerRow.mcp_url && <div style={{ color: '#D9A441' }}>Set Management MCP URL for REACHABLE MCP surface.</div>}
             </div>
-          ))}
-          {!runs.length && <div style={{ marginTop: 4, color: '#8E9994' }}>No runs (needs API key + project id + live instance).</div>}
-        </div>
-        <div style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 10, maxHeight: 140, overflowY: 'auto' }}>
-          <b style={{ color: '#C5A46D' }}>AYAT audit</b>
-          {(audit || []).slice(0, 8).map((e: any) => (
-            <div key={e.id || `${e.ts}-${e.topic}`} style={{ marginTop: 4, color: '#C7C0B0' }}>
-              {e.topic} · {e.ts}
+          )}
+          {tab === 'composio' && (
+            <div>
+              Toolkits preview: {(providerRow.toolkits_preview || []).map((t: any) => t.slug || t.name).filter(Boolean).slice(0, 8).join(', ') || '—'}
             </div>
-          ))}
-          {!audit.length && <div style={{ marginTop: 4, color: '#8E9994' }}>No integration audit events yet.</div>}
+          )}
+          {providerRow.connect_ui_url ? (
+            <a href={providerRow.connect_ui_url} target="_blank" rel="noreferrer" style={{ color: '#38B889' }}>
+              Open provider UI
+            </a>
+          ) : null}
         </div>
-      </div>
+      )}
     </div>
   )
 }

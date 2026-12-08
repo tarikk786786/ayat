@@ -233,6 +233,23 @@ def test_activepieces_gateway():
     test_public_settings_never_expose_api_key()
 
 
+def test_integration_providers():
+    from tools.test_integration_providers import (
+        test_composio_never_claims_fully_open_runtime,
+        test_nango_classifier_without_mcp_url,
+        test_open_connector_disabled_and_probe_paths,
+        test_open_connector_reachable_from_mcp_tools,
+        test_probe_all_includes_primary_note,
+        test_registry_lists_all_four,
+    )
+    test_registry_lists_all_four()
+    test_composio_never_claims_fully_open_runtime()
+    test_open_connector_disabled_and_probe_paths()
+    test_open_connector_reachable_from_mcp_tools()
+    test_nango_classifier_without_mcp_url()
+    test_probe_all_includes_primary_note()
+
+
 if __name__ == "__main__":
     tests = [
         test_branding_audit,
@@ -247,6 +264,7 @@ if __name__ == "__main__":
         test_human_voice_intelligence,
         test_ayat_evolve,
         test_activepieces_gateway,
+        test_integration_providers,
     ]
     for fn in tests:
         fn()

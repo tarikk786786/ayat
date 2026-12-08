@@ -7,6 +7,8 @@
 
 Make [Activepieces](https://github.com/activepieces/activepieces) AYAT’s **central integrations gateway** without rebuilding OAuth per app inside AYAT, and without claiming fake CONNECTED MCP sessions.
 
+Optional sibling adapters (OpenConnector, Nango, Composio) live under `core/integrations/providers/` — see `docs/AYAT_INTEGRATIONS_PROVIDERS.md`.
+
 ## Architecture (preserved)
 
 ```
