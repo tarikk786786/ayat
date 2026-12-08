@@ -90,9 +90,10 @@ Unmerged draft PRs already address part of this (PR #1 runtime/security bridge, 
 ### Security
 
 - Bearer auth on `/api/*`.
-- Destructive tool names gated in `BrainOrchestrator.validate_tool_permission`.
-- Smart-home / terminal / capability adapt accept **client-supplied** `approved` booleans on `main` (fail-open if client lies).
-- Secret redaction helpers exist (`desktop_services.redact_secrets`, observability export).
+- Destructive tool names gated in `BrainOrchestrator.validate_tool_permission` **in unit tests only** — Live tool path uses `core/confirm.py` (desktop). Do not treat the orchestrator gate as runtime coverage.
+- Smart-home / terminal / capability adapt accepted **client-supplied** `approved` booleans on `main` (fail-open if client lies). **Closed on this branch** by forcing `approved=False` server-side.
+- Secret redaction helpers exist (`desktop_services.redact_secrets`, observability export); `secretstore.protect` can still fail-open to plaintext if crypto is unavailable.
+- Deep-dive notes: `docs/AYAT_AUDIT_FOLLOWUPS.md`.
 
 ---
 

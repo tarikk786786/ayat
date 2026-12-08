@@ -7,12 +7,14 @@
 
 | ID | Gap | Evidence | Target phase |
 |---|---|---|---|
-| G-P0-01 | Dashboard tasks never execute | `/api/tasks` → SQLite only; approve is SQL UPDATE | Phase C / One |
-| G-P0-02 | Client can supply `approved=true` | smart-home, terminal, capabilities, tasks on main | Phase C / Ten |
-| G-P0-03 | Automation “run” fakes success | `mark_automation_run` + notification | Phase C / Nine |
+| G-P0-01 | Dashboard tasks never execute | `/api/tasks` → SQLite only; approve is SQL UPDATE | **Closed on audit branch** (ORIN→TaskEngine) |
+| G-P0-02 | Client can supply `approved=true` | smart-home, terminal, capabilities, tasks on main | **Closed on audit branch** (server + CapabilityCenter) |
+| G-P0-03 | Automation “run” fakes success | `mark_automation_run` + notification | Phase G / Nine |
 | G-P0-04 | MCP shown READY/ACTIVE without connection | seeded `ayat_store` defaults | Phase D / Six |
 | G-P0-05 | Skill “test” ≠ execution | READY flag check | Phase D / Five |
-| G-P0-06 | Local Ollama excluded without API key | `build_provider_chain` requires key | Phase C / Two |
+| G-P0-06 | Local Ollama excluded without API key | `build_provider_chain` requires key | **Closed on audit branch** |
+| G-P0-07 | `validate_tool_permission` unused on Live tool path | brain_orchestrator vs confirm.py | Phase C+/Ten |
+| G-P0-08 | `secretstore.protect` may fail-open to plaintext | secretstore | Phase Ten |
 
 ## Priority gaps (P1 — architecture unity)
 
@@ -29,20 +31,25 @@
 
 | ID | Gap | Target phase |
 |---|---|---|
-| G-P2-01 | Branding README/setup still Mark LVIII/LIV | Phase H |
+| G-P2-01 | Branding README/setup still Mark LVIII/LIV | **Mostly closed** (JARVIS salt/tokens remain → H) |
 | G-P2-02 | No LiteLLM / capability-aware gateway | Phase Two (evaluate) |
 | G-P2-03 | No real MCP SDK manager | Phase Six |
 | G-P2-04 | Browser stack not single primary approach | Phase Eight |
 | G-P2-05 | Observability not OTel/Langfuse-grade | Phase Eleven |
 | G-P2-06 | Resource profiles not enforced at startup | Phase Thirteen |
 | G-P2-07 | Adaptation matrix overclaims “IMPLEMENTED” | Docs honesty pass |
+| G-P2-08 | Legacy JARVIS crypto/session naming | Phase H |
+| G-P2-09 | Wake word model `hey_jarvis` | Phase F/H |
+| G-P1-07 | Orphan `core/llm_client.py` | Cleanup / Phase Two |
+| G-P1-08 | Orchestrator model names ≠ gemini ladders / providers | Phase Two |
+| G-P1-09 | Desktop vs web MCP registries diverge | Phase D |
 
-## What already closes part of the gap (unmerged)
+See also `docs/AYAT_AUDIT_FOLLOWUPS.md`.
 
-- **PR #1** → G-P0-01/02/06, G-P1-01 partial, branding  
-- **PR #2** → G-P1-06  
+## Progress on this branch
 
-**Decision:** Adapt those patches onto the audit/implementation branch after docs land, rather than rewriting from scratch.
+- Phase C adapted PR #1 patterns: G-P0-01/02/06 closed; G-P1-01 partial.  
+- PR #2 (Whisper mic) still pending → G-P1-06.
 
 ## Non-goals for early phases
 

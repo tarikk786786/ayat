@@ -1854,7 +1854,7 @@ class DashboardServer:
   localStorage.setItem('jarvis_device_token','{dev_tok}');
   setTimeout(function(){{location.replace('/')}},400);
 </script>
-<p>Connecting to JARVIS…</p>
+<p>Connecting to AYAT…</p>
 </body></html>""")
 
         @app.post("/api/device-login")

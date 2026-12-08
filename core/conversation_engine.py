@@ -46,7 +46,9 @@ def _try_llm_reply(user_text: str, history: list[dict[str, Any]], language: str,
     """Attempt a real LLM call via configured providers. Returns (reply, model_used, provider_note)."""
     orch = get_orchestrator()
     route = orch.route_task(task_type)
-    selected_model = route["selected_model"]
+    # Prefer the orchestrator’s suggested model when a provider can honour it;
+    # otherwise each provider keeps its configured default.
+    selected_model = str(route.get("selected_model") or "").strip()
     sys_prompt = _load_system_prompt(language, emotion)
 
     # 1. Try configured OpenAI-compatible provider chain with automatic fallback
@@ -80,6 +82,19 @@ def _try_llm_reply(user_text: str, history: list[dict[str, Any]], language: str,
     if chain:
         import httpx
         from core.event_bus import publish as publish_event
+        # Record the orchestrator suggestion even when provider defaults differ.
+        # Full capability-aware model binding is Phase Two work.
+        publish_event(
+            "ayat.brain.route",
+            "conversation_engine",
+            {
+                "task_type": task_type,
+                "selected_model": selected_model,
+                "role": route.get("role"),
+                "fallback_chain": route.get("fallback_chain"),
+                "provider_chain": [p["id"] for p in chain],
+            },
+        )
         msgs = [{"role": "system", "content": sys_prompt}]
         for h in history[-8:]:
             msgs.append({"role": h.get("role", "user"), "content": h.get("content", "")})
@@ -98,7 +113,16 @@ def _try_llm_reply(user_text: str, history: list[dict[str, Any]], language: str,
                 if r.status_code == 200:
                     txt = r.json()["choices"][0]["message"]["content"].strip()
                     orch.record_execution(f"{prov_cfg['id']}:{model_name}", ms, True)
-                    publish_event("ayat.brain.inference", "conversation_engine", {"provider": prov_cfg["id"], "model": model_name, "ms": round(ms, 1)})
+                    publish_event(
+                        "ayat.brain.inference",
+                        "conversation_engine",
+                        {
+                            "provider": prov_cfg["id"],
+                            "model": model_name,
+                            "orchestrator_selected_model": selected_model,
+                            "ms": round(ms, 1),
+                        },
+                    )
                     return txt, model_name, prov_cfg["id"]
                 orch.record_execution(f"{prov_cfg['id']}:{model_name}", ms, False, f"HTTP {r.status_code}")
                 orch.mark_cooldown(prov_cfg["id"], seconds=60.0)

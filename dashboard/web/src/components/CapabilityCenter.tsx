@@ -47,11 +47,16 @@ export const CapabilityCenter: React.FC<CapabilityCenterProps> = ({ authHeaders 
         cap_type: it.cap_type,
         repo_full_name: it.repo_full_name,
         license: it.license,
-        approved: true,
+        // Server ignores client approval flags; never claim approval from the browser.
+        approved: false,
       }),
     })
     const d = await r.json()
-    setNote(d.ok ? `Adapted ${it.name} (v${d.version})` : d.message || 'Adapt failed')
+    setNote(
+      d.status === 'APPROVAL_REQUIRED'
+        ? `Approval required before adapting ${it.name}`
+        : (d.ok ? `Adapted ${it.name} (v${d.version})` : d.message || 'Adapt failed'),
+    )
     load()
   }
 

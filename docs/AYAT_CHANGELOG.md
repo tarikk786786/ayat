@@ -15,11 +15,18 @@
 - Branding: README + setup identity → AYAT (upstream attribution retained)
 - Tests: `test_local_provider_chain`, `test_orin_approval_and_runtime_link` — suite now **8/8 PASS** in this environment
 
+### Follow-up after deep audits
+- Capability Center no longer hardcodes `approved: true`
+- Auto-login copy → AYAT
+- Chat records orchestrator route suggestions on the event bus
+- `docs/AYAT_AUDIT_FOLLOWUPS.md` captures agent findings vs Phase C status
+
 ### Still open
 - Automations still mark success without executing `action_json`
 - MCP remains registry-only (no protocol client)
 - Web mic still browser `SpeechRecognition` en-IN on this branch (PR #2 not yet adapted)
 - Specialist-to-profile routing still maps to `general`
+- `validate_tool_permission` still unused on Live tool path
 - LiteLLM / LangGraph / vector memory not introduced (by design)
 
 ### Next
