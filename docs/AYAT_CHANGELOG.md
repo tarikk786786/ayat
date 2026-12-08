@@ -66,6 +66,13 @@
 - Optional Silero refine in PipelineEngine via `AYAT_SILERO_VAD=1`
 - API: `/api/voice/specialists` · Voice Studio specialist panel
 
+### AYAT Evolve Phase 1
+- Architecture: `docs/AYAT_EVOLVE.md`
+- `core/evolve/`: discovery (GitHub/HF/npm/PyPI/HN/arXiv + honest unavailable sources), scoring, capability map, Level-1 pipeline, SQLite store
+- APIs: `/api/evolve/status|candidates|runs|run|decide`
+- Web OS **Evolve** panel (run cycle, review, approve-for-sandbox / reject)
+- Autonomy Level 1 only — no production installs or silent code changes
+
 ### Still open
 - MCP remains registry-only (no full protocol SDK client)
 - Most specialists still fall back to TaskEngine `general` (honest note recorded)

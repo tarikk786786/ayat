@@ -987,6 +987,55 @@ class DashboardServer:
             from core.human_voice import specialist_summary
             return specialist_summary()
 
+        @app.get("/api/evolve/status")
+        async def api_evolve_status(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.evolve import system_status
+            return system_status()
+
+        @app.get("/api/evolve/candidates")
+        async def api_evolve_candidates(req: Request, status: str = "", limit: int = 40):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.evolve import list_candidates
+            rows = list_candidates(status=status, limit=limit)
+            return {"ok": True, "count": len(rows), "candidates": rows}
+
+        @app.get("/api/evolve/runs")
+        async def api_evolve_runs(req: Request, limit: int = 15):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.evolve import list_runs
+            rows = list_runs(limit=limit)
+            return {"ok": True, "runs": rows}
+
+        @app.post("/api/evolve/run")
+        async def api_evolve_run(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = {}
+            try:
+                body = await req.json()
+            except Exception:
+                body = {}
+            queries = body.get("queries") if isinstance(body.get("queries"), list) else None
+            include_remote = bool(body.get("include_remote", True))
+            # Level-1 only — never accept client approval to mutate production.
+            import asyncio
+            from core.evolve import run_level1_cycle
+            return await asyncio.to_thread(run_level1_cycle, queries, include_remote=include_remote)
+
+        @app.post("/api/evolve/candidates/{cid}/decide")
+        async def api_evolve_decide(cid: str, req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            approve = bool(body.get("approve"))
+            note = str(body.get("note") or "")
+            from core.evolve import decide_candidate
+            return decide_candidate(cid, approve=approve, note=note)
+
         @app.post("/api/voice/intelligence/analyze")
         async def api_voice_intelligence_analyze(req: Request):
             if not _auth(req):

@@ -199,6 +199,19 @@ def test_human_voice_intelligence():
     test_specialists_catalog()
 
 
+def test_ayat_evolve():
+    from tools.test_ayat_evolve import (
+        test_capability_map_refresh,
+        test_level1_cycle_local_only,
+        test_scoring_rejects_bad_licence_and_scores_fit,
+        test_source_coverage_honesty,
+    )
+    test_capability_map_refresh()
+    test_scoring_rejects_bad_licence_and_scores_fit()
+    test_level1_cycle_local_only()
+    test_source_coverage_honesty()
+
+
 if __name__ == "__main__":
     tests = [
         test_branding_audit,
@@ -211,6 +224,7 @@ if __name__ == "__main__":
         test_gui_15_pages,
         test_integration_honesty,
         test_human_voice_intelligence,
+        test_ayat_evolve,
     ]
     for fn in tests:
         fn()

@@ -7,6 +7,7 @@ import { SmartHomeCenter } from './components/SmartHomeCenter'
 import { ApiMarketplace } from './components/ApiMarketplace'
 import { CapabilityCenter } from './components/CapabilityCenter'
 import { ConversationPanel } from './components/ConversationPanel'
+import { EvolvePanel } from './components/EvolvePanel'
 import {
   AgentsTasksPanel,
   FileManagerPanel,
@@ -32,13 +33,14 @@ import {
   Music,
   Newspaper,
   Plug,
+  Rocket,
   Search,
   Settings,
   Smartphone,
   Terminal,
 } from 'lucide-react'
 
-type Section = 'core' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'discovery' | 'mcp' | 'files' | 'settings'
+type Section = 'core' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'settings'
 type AppWinId = 'terminal' | 'news' | 'logs' | 'devices' | 'backend_intel' | 'notifications' | 'music' | 'smarthome' | 'marketplace' | 'cap_center'
 
 const LAYOUT_KEY = 'ayat_os_windows_v1'
@@ -341,6 +343,7 @@ export function App() {
     { id: 'agents', label: 'Agents & Tasks', icon: <Bot size={14} /> },
     { id: 'skills', label: 'Skills & Actions', icon: <Layers size={14} /> },
     { id: 'discovery', label: 'Discover', icon: <Search size={14} /> },
+    { id: 'evolve', label: 'Evolve', icon: <Rocket size={14} /> },
     { id: 'mcp', label: 'MCP & Auto', icon: <Plug size={14} /> },
     { id: 'files', label: 'Files', icon: <FolderOpen size={14} /> },
     { id: 'settings', label: 'Settings', icon: <Settings size={14} /> },
@@ -517,6 +520,7 @@ export function App() {
 
           {section === 'memory' && <MemoryExplorerPanel authHeaders={authHeaders} onError={setErrorMsg} />}
           {section === 'agents' && <AgentsTasksPanel authHeaders={authHeaders} onError={setErrorMsg} />}
+          {section === 'evolve' && <EvolvePanel authHeaders={authHeaders} onError={setErrorMsg} />}
           {section === 'mcp' && <McpAutomationsPanel authHeaders={authHeaders} onError={setErrorMsg} />}
           {section === 'files' && <FileManagerPanel authHeaders={authHeaders} onError={setErrorMsg} />}
 
