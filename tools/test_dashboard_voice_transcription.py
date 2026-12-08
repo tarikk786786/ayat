@@ -48,6 +48,7 @@ def test_dashboard_transcription_caches_model_and_reads_webm():
     fake_module = types.ModuleType("faster_whisper")
     fake_module.WhisperModel = FakeWhisperModel
     previous_model = voice_pipeline._WHISPER_MODEL
+    previous_module = sys.modules.get("faster_whisper")
     voice_pipeline._WHISPER_MODEL = None
     try:
         sys.modules["faster_whisper"] = fake_module
@@ -70,7 +71,10 @@ def test_dashboard_transcription_caches_model_and_reads_webm():
         assert calls["kwargs"]["vad_filter"] is True
     finally:
         voice_pipeline._WHISPER_MODEL = previous_model
-        sys.modules.pop("faster_whisper", None)
+        if previous_module is None:
+            sys.modules.pop("faster_whisper", None)
+        else:
+            sys.modules["faster_whisper"] = previous_module
 
 
 if __name__ == "__main__":
