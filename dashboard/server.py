@@ -1383,8 +1383,15 @@ class DashboardServer:
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             body = await req.json()
+            import asyncio
             from core.voice_pipeline import transcribe_audio
-            return transcribe_audio(str(body.get("audio_b64", "")), language_hint=str(body.get("language", "auto")))
+            # Whisper inference is CPU-bound. Keep it off FastAPI's event loop so
+            # microphone transcription cannot freeze chat, WebSockets or status APIs.
+            return await asyncio.to_thread(
+                transcribe_audio,
+                str(body.get("audio_b64", "")),
+                language_hint=str(body.get("language", "auto")),
+            )
 
         @app.get("/api/voice/diagnostics")
         async def api_voice_diagnostics(req: Request):
