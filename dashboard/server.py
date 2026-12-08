@@ -1402,8 +1402,14 @@ class DashboardServer:
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             body = await req.json()
+            import asyncio
             from core.voice_pipeline import transcribe_audio
-            return transcribe_audio(str(body.get("audio_b64", "")), language_hint=str(body.get("language", "auto")))
+            # Whisper is CPU-bound — keep it off the FastAPI event loop.
+            return await asyncio.to_thread(
+                transcribe_audio,
+                str(body.get("audio_b64", "")),
+                language_hint=str(body.get("language", "auto")),
+            )
 
         @app.get("/api/voice/diagnostics")
         async def api_voice_diagnostics(req: Request):
@@ -1556,18 +1562,22 @@ class DashboardServer:
         async def api_skills_test(req: Request, slug: str):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.skill_registry import list_skills
-            match = next((s for s in list_skills() if s["name"] == slug), None)
-            if not match:
-                return JSONResponse({"ok": False, "error": "Skill not found"}, status_code=404)
-            return {"ok": match["status"] == "READY", "skill": match}
+            from core.skill_registry import smoke_test_skill
+            result = smoke_test_skill(slug)
+            if result.get("status") == "NOT_FOUND":
+                return JSONResponse(result, status_code=404)
+            return result
 
         @app.get("/api/mcp")
         async def api_mcp_list(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.ayat_store import list_mcp_servers
-            return {"servers": list_mcp_servers()}
+            from core.ayat_store import list_mcp_servers, normalize_mcp_statuses
+            normalize_mcp_statuses()
+            return {
+                "servers": list_mcp_servers(),
+                "note": "REGISTERED/INTERNAL statuses mean catalogue entries only. CONNECTED requires a real MCP protocol health check.",
+            }
 
         @app.post("/api/mcp")
         async def api_mcp_register(req: Request):
@@ -1615,10 +1625,12 @@ class DashboardServer:
         async def api_automations_run(req: Request, auto_id: str):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.ayat_store import mark_automation_run, push_notification
-            mark_automation_run(auto_id)
-            push_notification("Automation Executed", f"Automation {auto_id} completed.", "INFO", "LOOP")
-            return {"ok": True, "id": auto_id}
+            from core.ayat_store import run_automation
+            result = run_automation(auto_id)
+            if not result.get("ok"):
+                code = 404 if result.get("status") == "NOT_FOUND" else 400
+                return JSONResponse(result, status_code=code)
+            return result
 
         @app.get("/api/notifications")
         async def api_notifications_list(req: Request, limit: int = 30):

@@ -489,6 +489,8 @@ export const SecurityBackupPanel: React.FC<
   }
 > = ({ authHeaders, onError, token, setToken, reducedMotion, setReducedMotion, force2D, setForce2D, onResetLayout }) => {
   const [backups, setBackups] = useState<any[]>([])
+  const [settings, setSettings] = useState<any>(null)
+  const [localOnly, setLocalOnly] = useState(false)
 
   const loadBackups = async () => {
     try {
@@ -497,8 +499,19 @@ export const SecurityBackupPanel: React.FC<
     } catch {}
   }
 
+  const loadSettings = async () => {
+    try {
+      const r = await fetch('/api/settings', { headers: authHeaders() })
+      if (!r.ok) return
+      const data = await r.json()
+      setSettings(data)
+      setLocalOnly(Boolean(data.local_only))
+    } catch {}
+  }
+
   useEffect(() => {
     loadBackups()
+    loadSettings()
   }, [])
 
   const runBackup = async () => {
@@ -511,9 +524,33 @@ export const SecurityBackupPanel: React.FC<
     }
   }
 
+  const saveLocalOnly = async (value: boolean) => {
+    setLocalOnly(value)
+    try {
+      const r = await fetch('/api/settings', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ local_only: value }),
+      })
+      if (!r.ok) throw new Error(`Settings HTTP ${r.status}`)
+      await loadSettings()
+    } catch (e: any) {
+      onError(e.message)
+    }
+  }
+
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Security, Backups &amp; Accessibility</h2>
+      {settings && (
+        <div style={{ padding: 10, borderRadius: 8, background: '#171A1E', border: '1px solid rgba(197,164,109,0.2)', fontSize: 12 }}>
+          <div style={{ color: '#C7C0B0', marginBottom: 6 }}>Live settings from `/api/settings`</div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+            <input type="checkbox" checked={localOnly} onChange={(e) => saveLocalOnly(e.target.checked)} />
+            Local-only LLM mode
+          </label>
+        </div>
+      )}
       <div>
         <div style={{ fontSize: 12, marginBottom: 4, color: '#C7C0B0' }}>Session Bearer Token (from /login)</div>
         <input

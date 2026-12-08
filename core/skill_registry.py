@@ -59,3 +59,36 @@ def list_builtin_actions() -> list[str]:
     if not adir.exists():
         return []
     return [f.stem for f in sorted(adir.glob("*.py")) if not f.name.startswith("_")]
+
+
+def smoke_test_skill(slug: str) -> dict[str, Any]:
+    """Honest skill smoke test: verify manifest + importable dependencies.
+
+    Creating a skill manifest is not installing a runtime. This test never claims
+    tool execution succeeded — only that the skill is loadable.
+    """
+    skills = list_skills()
+    match = next((s for s in skills if s["name"] == slug or s["name"] == slug.replace("-", "_")), None)
+    if match is None:
+        # Also allow stem match against source filename.
+        match = next((s for s in skills if s.get("source", "").endswith(f"{slug}.json")), None)
+    if match is None:
+        return {"ok": False, "status": "NOT_FOUND", "error": "Skill not found", "slug": slug}
+
+    ready = str(match.get("status") or "") == "READY"
+    skill_md = BASE_DIR / "skills" / slug / "SKILL.md"
+    if not skill_md.exists():
+        # Try name from manifest
+        skill_md = BASE_DIR / "skills" / str(match.get("name")) / "SKILL.md"
+    has_doc = skill_md.exists()
+    return {
+        "ok": ready and has_doc,
+        "status": "READY" if ready and has_doc else ("MISSING_DOC" if ready else match.get("status")),
+        "skill": match,
+        "checked": {
+            "dependencies_importable": ready,
+            "skill_md_present": has_doc,
+            "executes_tools": False,
+            "note": "Manifest and dependency imports only — not a live tool invocation",
+        },
+    }

@@ -37,11 +37,21 @@
 - ECO/BALANCED/HIGH particle budgets; brand motion CSS tokens
 - Web build verified (`npm run build`)
 
+### E2E integration audit pass
+- Real automation executor (`notify` / `obsidian` / `orin_task`); unsupported fails honestly
+- MCP status honesty (REGISTERED/INTERNAL; no fake ACTIVE/CONNECTED)
+- Skill smoke test reports dependency/doc checks without claiming tool execution
+- Multilingual dashboard mic via MediaRecorder + cached Whisper (`faster-whisper` dep)
+- Settings UI wired to `/api/settings` (local-only)
+- Removed unused LivingCoreMesh; documented orphan `llm_client`
+- Report: `docs/AYAT_E2E_INTEGRATION_AUDIT.md`
+- Suite now **9/9** including honesty tests (when run via `test_ayat_suite.py`)
+
 ### Next
-- Phase D capability/MCP honesty
-- Phase F adapt PR #2 Whisper mic path
+- Real MCP SDK client
+- Broader automation action types
 - VXE V2: Motion + XYFlow + ECharts (selective)
-- Windows E2E verification
+- Windows Live + Playwright E2E verification
 
 ## Prior
 - `3c52bfa` — feat(ayat): complete AYAT OS backend, voice pipeline, 3D avatar & web workspace
