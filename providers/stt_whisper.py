@@ -54,11 +54,17 @@ from .base import DEFAULT_CAPS, Field
 # somebody speaks their own language into it.
 MODELS = ("tiny", "base", "small", "medium", "large-v3", "large-v3-turbo")
 
-# Measured guidance rather than marketing: on an ordinary desktop CPU, `base`
-# transcribes a few seconds of speech in well under a second and is the right
-# default for a voice assistant, where being fast matters more than catching a
-# rare proper noun. `small` is noticeably better and roughly twice the wait.
-DEFAULT_MODEL = "base"
+# Accuracy-first default for multilingual Indian speech. `base` remains
+# selectable for low-resource machines; `medium` and `large-v3-turbo` are
+# available when the user prefers accuracy over latency and has the resources.
+DEFAULT_MODEL = "small"
+DEFAULT_BEAM_SIZE = 5
+DEFAULT_INITIAL_PROMPT = (
+    "This is a natural conversation in Hindi, Hinglish, Urdu, or Indian English. "
+    "Names and terms may include Tarik, Tariq, AYAT, AI, software, coding, "
+    "microphone, voice assistant, and technical product names. Preserve the "
+    "spoken language and words; do not translate or paraphrase."
+)
 
 
 def _threads() -> int:
@@ -86,6 +92,11 @@ class WhisperSTT:
         self.base_url = (cfg.get("base_url") or "").strip()
         self.api_key = (cfg.get("api_key") or "").strip()
         self.download_root = (cfg.get("download_root") or "").strip() or None
+        try:
+            self.beam_size = max(1, min(5, int(cfg.get("beam_size", DEFAULT_BEAM_SIZE))))
+        except (TypeError, ValueError):
+            self.beam_size = DEFAULT_BEAM_SIZE
+        self.initial_prompt = str(cfg.get("initial_prompt") or DEFAULT_INITIAL_PROMPT).strip()
         self._model = None
         self._load_lock = asyncio.Lock()
         # Set by each recognition: the language Whisper heard, as a code like
@@ -138,14 +149,15 @@ class WhisperSTT:
         segments, info = self._model.transcribe(
             samples,
             language=self.language or None,     # None = detect it
-            beam_size=1,          # greedy: a voice command is short and beam
-                                  # search costs multiples of the time for an
-                                  # accuracy gain that does not show up here
-            vad_filter=True,      # drops the silence a push-to-talk release
-                                  # leaves at both ends, which Whisper otherwise
-                                  # fills with an invented sentence
-            condition_on_previous_text=False,   # stops one bad transcript from
-                                                # steering every one after it
+            beam_size=self.beam_size,  # accuracy-first decoding; lower to 1 for speed
+            temperature=0.0,           # deterministic decoding reduces unstable guesses
+            initial_prompt=self.initial_prompt or None,  # vocabulary context, not a transcript
+            vad_filter=True,           # discard non-speech regions before decoding
+            vad_parameters={
+                "min_silence_duration_ms": 500,
+                "speech_pad_ms": 250,
+            },
+            condition_on_previous_text=False,  # isolate turns so one bad turn cannot steer the next
         )
         # The work happens HERE — `segments` is a generator.
         text = " ".join(s.text.strip() for s in segments).strip()
@@ -330,7 +342,14 @@ PROVIDER = {
               hint="local = on this machine, nothing leaves it"),
         Field("model", "Model", kind="choice", choices=MODELS,
               default=DEFAULT_MODEL,
-              hint="base is the fast default; small is more accurate and slower"),
+              hint="small is the accuracy-first CPU default; medium / large-v3-turbo need more time and memory"),
+        Field("beam_size", "Recognition accuracy", kind="choice",
+              choices=("1", "3", "5"), default=str(DEFAULT_BEAM_SIZE),
+              required=False, advanced=True,
+              hint="5 is most accurate; 1 is fastest. Higher values increase CPU latency."),
+        Field("initial_prompt", "Speech vocabulary", default=DEFAULT_INITIAL_PROMPT,
+              required=False, advanced=True,
+              hint="Context vocabulary only. Whisper must still transcribe the words actually spoken."),
         Field("device", "Processor", kind="choice", choices=("cpu", "cuda"),
               default="cpu", required=False, advanced=True,
               hint="CPU is the default and needs no graphics card"),
