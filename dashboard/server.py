@@ -973,6 +973,46 @@ class DashboardServer:
             from core.voice_router import get_local_voice_stack_status
             return {"ok": True, **get_local_voice_stack_status()}
 
+        @app.get("/api/voice/intelligence")
+        async def api_voice_intelligence(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.human_voice import list_capability_map, system_status
+            return {**system_status(), "capabilities": list_capability_map()}
+
+        @app.post("/api/voice/intelligence/analyze")
+        async def api_voice_intelligence_analyze(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            text = str(body.get("text") or "")
+            from core.human_voice import analyze_emotion_layers, analyze_language
+            from core.human_voice.prosody import resolve_prosody
+            lang = analyze_language(text)
+            emo = analyze_emotion_layers(text, audio_rms=float(body.get("audio_rms") or 0.0))
+            pros = resolve_prosody(
+                expression_style=str(emo.get("expression_style") or ""),
+                voice_style=str(emo.get("voice_style") or ""),
+                emotion=str(emo.get("primary_emotion") or ""),
+                speed=float(body.get("speed") or 1.0),
+            )
+            return {"ok": True, "language": lang, "emotion": emo, "prosody": pros}
+
+        @app.post("/api/voice/intelligence/personality")
+        async def api_voice_personality(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.human_voice import list_personalities, set_active_personality
+            pid = str(body.get("personality") or "").strip()
+            if not pid:
+                return {"ok": True, "personalities": list_personalities()}
+            try:
+                profile = set_active_personality(pid)
+            except ValueError as exc:
+                return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+            return {"ok": True, "active": profile.id, "personalities": list_personalities()}
+
         @app.get("/api/music/status")
         async def api_music_status(req: Request):
             if not _auth(req):

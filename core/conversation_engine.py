@@ -195,7 +195,7 @@ def _local_companion_reply(user_text: str, language: str, emotion: str) -> str:
             pass
 
     # Emotional support
-    if emotion in ("sad", "stressed", "overwhelmed", "anxious", "tired"):
+    if emotion in ("sad", "sadness", "stressed", "stress", "overwhelmed", "overwhelm", "anxious", "anxiety", "tired", "exhaustion", "loneliness"):
         if language in ("Hindi", "Hinglish", "Indian Urdu"):
             return (
                 "Tarik, main samajh rahi hoon ki abhi thoda bhaari lag raha hoga. "
@@ -238,14 +238,35 @@ def chat_turn(
     if not clean_text:
         return {"ok": False, "error": "Empty message"}
 
-    language = detect_language(clean_text)
-    emo_info = get_emotion_engine().analyze(clean_text).to_dict()
-    emotion = emo_info.get("emotion", "calm")
+    from core.human_voice.emotion_layers import analyze_emotion_layers
+    from core.human_voice.language_intel import analyze_language
+    from core.human_voice.personality import personality_system_suffix
+
+    lang_info = analyze_language(clean_text)
+    language = str(lang_info.get("route_language") or detect_language(clean_text))
+    emo_layers = analyze_emotion_layers(clean_text)
+    emotion = str(emo_layers.get("primary_emotion") or "calm")
+    emo_info = {
+        **emo_layers.get("assessment", {}),
+        "emotion": emotion,
+        "primary_emotion": emotion,
+        "intention": emo_layers.get("intention"),
+        "expression_style": emo_layers.get("expression_style"),
+        "honesty": emo_layers.get("honesty"),
+    }
 
     history = get_messages(conversation_id, limit=12)
     add_message(conversation_id, "user", clean_text, emotion=emotion, language=language)
 
-    reply, model_used, provider_mode = _try_llm_reply(clean_text, history, language, emotion, task_type=task_type)
+    # Personality hint is appended for LLM system context only.
+    _personality_hint = personality_system_suffix()
+    reply, model_used, provider_mode = _try_llm_reply(
+        clean_text,
+        history,
+        language,
+        f"{emotion}; intention={emo_layers.get('intention')}; {_personality_hint}",
+        task_type=task_type,
+    )
     is_fallback = reply is None
     if reply is None:
         reply = _local_companion_reply(clean_text, language, emotion)
@@ -279,7 +300,9 @@ def chat_turn(
         "reply": reply,
         "message": assistant_msg,
         "language": language,
+        "language_intel": lang_info,
         "emotion": emo_info,
+        "emotion_layers": emo_layers,
         "voice": voice_info,
         "model_used": model_used,
         "provider_mode": provider_mode,

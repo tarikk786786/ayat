@@ -180,6 +180,23 @@ def test_integration_honesty():
     test_agent_profile_mapping_is_honest()
 
 
+def test_human_voice_intelligence():
+    from tools.test_human_voice_intelligence import (
+        test_adapters_forbid_competing_primaries,
+        test_chat_turn_exposes_primary_emotion_alias,
+        test_emotion_layers_are_uncertain_cues,
+        test_language_intel_hinglish_and_odia,
+        test_personality_and_prosody,
+        test_pipeline_status_phase1,
+    )
+    test_language_intel_hinglish_and_odia()
+    test_emotion_layers_are_uncertain_cues()
+    test_adapters_forbid_competing_primaries()
+    test_personality_and_prosody()
+    test_pipeline_status_phase1()
+    test_chat_turn_exposes_primary_emotion_alias()
+
+
 if __name__ == "__main__":
     tests = [
         test_branding_audit,
@@ -191,6 +208,7 @@ if __name__ == "__main__":
         test_orin_approval_and_runtime_link,
         test_gui_15_pages,
         test_integration_honesty,
+        test_human_voice_intelligence,
     ]
     for fn in tests:
         fn()

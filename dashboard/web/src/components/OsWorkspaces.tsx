@@ -18,6 +18,9 @@ export const VoiceStudioPanel: React.FC<
 > = ({ authHeaders, onError, preferredVoice, setPreferredVoice, voiceStyle, setVoiceStyle, voiceSpeed, setVoiceSpeed }) => {
   const [text, setText] = useState('Assalamu Alaikum Tarik! Main AYAT hoon, aapki awaaz aur dill ki saathi.')
   const [diag, setDiag] = useState<any>(null)
+  const [intel, setIntel] = useState<any>(null)
+  const [analysis, setAnalysis] = useState<any>(null)
+  const [personality, setPersonality] = useState('caring')
   const [synthResult, setSynthResult] = useState<any>(null)
   const [micLevel, setMicLevel] = useState(0)
   const [testingMic, setTestingMic] = useState(false)
@@ -26,12 +29,48 @@ export const VoiceStudioPanel: React.FC<
     try {
       const r = await fetch('/api/voice/diagnostics', { headers: authHeaders() })
       if (r.ok) setDiag(await r.json())
+      const i = await fetch('/api/voice/intelligence', { headers: authHeaders() })
+      if (i.ok) {
+        const d = await i.json()
+        setIntel(d)
+        if (d.personality) setPersonality(d.personality)
+      }
     } catch {}
   }
 
   useEffect(() => {
     loadDiag()
   }, [])
+
+  const analyzeText = async () => {
+    try {
+      const r = await fetch('/api/voice/intelligence/analyze', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ text, speed: voiceSpeed }),
+      })
+      if (!r.ok) throw new Error(`Analyze HTTP ${r.status}`)
+      setAnalysis(await r.json())
+    } catch (e: any) {
+      onError(e.message)
+    }
+  }
+
+  const savePersonality = async (pid: string) => {
+    setPersonality(pid)
+    try {
+      const r = await fetch('/api/voice/intelligence/personality', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ personality: pid }),
+      })
+      if (!r.ok) throw new Error(`Personality HTTP ${r.status}`)
+      const d = await r.json()
+      setIntel((prev: any) => ({ ...(prev || {}), personality: d.active, capabilities: { ...(prev?.capabilities || {}), personalities: d.personalities } }))
+    } catch (e: any) {
+      onError(e.message)
+    }
+  }
 
   const testSpeaker = async () => {
     onError('')
@@ -87,10 +126,15 @@ export const VoiceStudioPanel: React.FC<
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Voice Studio (VEXYL Divya &amp; Zainab)</h2>
+        <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Human Voice Intelligence Studio</h2>
         <button onClick={loadDiag} style={{ padding: '4px 9px', borderRadius: 6, background: '#171A1E', color: '#C5A46D', border: '1px solid rgba(197,164,109,0.3)', cursor: 'pointer', fontSize: 11 }}>
           <RefreshCw size={12} /> Refresh Status
         </button>
+      </div>
+
+      <div style={{ fontSize: 11, color: '#8E9994' }}>
+        Phase {intel?.phase ?? 1} façade over existing Live + Whisper/VEXYL stack. Emotion labels are cues, not facts.
+        SenseVoice / diarization / Bolo / Pipecat remain deferred adapters.
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
@@ -103,6 +147,17 @@ export const VoiceStudioPanel: React.FC<
             <option value="simran">Sarvam Simran</option>
             <option value="gul">Azure Gul (Urdu)</option>
             <option value="aoede">Gemini Live Aoede</option>
+          </select>
+        </label>
+        <label style={{ fontSize: 11, color: '#C7C0B0' }}>
+          Personality
+          <select value={personality} onChange={(e) => savePersonality(e.target.value)} style={{ width: '100%', marginTop: 4, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}>
+            <option value="sweet">Sweet</option>
+            <option value="caring">Caring</option>
+            <option value="affectionate">Affectionate</option>
+            <option value="playful">Playful</option>
+            <option value="intelligent">Intelligent</option>
+            <option value="mature">Mature</option>
           </select>
         </label>
         <label style={{ fontSize: 11, color: '#C7C0B0' }}>
@@ -121,6 +176,9 @@ export const VoiceStudioPanel: React.FC<
 
       <div style={{ display: 'flex', gap: 8 }}>
         <input value={text} onChange={(e) => setText(e.target.value)} style={{ flex: 1, padding: 8, borderRadius: 6, border: '1px solid rgba(197,164,109,0.3)', background: '#171A1E', color: '#F7F2E7', fontSize: 12 }} />
+        <button onClick={analyzeText} style={{ padding: '8px 12px', borderRadius: 6, border: '1px solid #C5A46D', background: '#171A1E', color: '#C5A46D', fontWeight: 700, cursor: 'pointer' }}>
+          Analyze
+        </button>
         <button onClick={testSpeaker} style={{ padding: '8px 12px', borderRadius: 6, border: 'none', background: '#C5A46D', color: '#171A1E', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
           <Volume2 size={14} /> Test Speaker
         </button>
@@ -128,6 +186,15 @@ export const VoiceStudioPanel: React.FC<
           {testingMic ? `Mic: ${micLevel}%` : 'Test Mic'}
         </button>
       </div>
+
+      {analysis?.ok && (
+        <div style={{ fontSize: 11, padding: 8, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(197,164,109,0.25)', display: 'grid', gap: 4 }}>
+          <div>Language: <b style={{ color: '#C5A46D' }}>{analysis.language?.language}</b> · script {analysis.language?.script} · code-switch {String(analysis.language?.code_switching)}</div>
+          <div>Emotion cue: <b style={{ color: '#38B889' }}>{analysis.emotion?.primary_emotion}</b> · intention {analysis.emotion?.intention} · uncertain {String(analysis.emotion?.uncertain)}</div>
+          <div>Prosody: {analysis.prosody?.prosody_key} · pace {analysis.prosody?.controls?.pace}</div>
+          <div style={{ color: '#8E9994' }}>{analysis.emotion?.honesty}</div>
+        </div>
+      )}
 
       {synthResult && (
         <div style={{ fontSize: 11, padding: 8, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(56,184,137,0.3)' }}>
@@ -146,8 +213,8 @@ export const VoiceStudioPanel: React.FC<
           <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>
             <b style={{ color: '#C5A46D' }}>STT &amp; VAD</b>
             <div>Faster-Whisper: {diag.stt_engines?.faster_whisper?.installed ? 'INSTALLED' : 'NOT INSTALLED'}</div>
-            <div>Silero VAD: {diag.stt_engines?.silero_vad?.installed ? 'INSTALLED' : 'NOT INSTALLED'}</div>
-            <div>Browser Web Speech: READY</div>
+            <div>Silero VAD: {diag.stt_engines?.silero_vad?.installed ? 'PACKAGE PRESENT' : 'NOT INSTALLED'} (not driven primary)</div>
+            <div>Web mic: MediaRecorder → server Whisper</div>
           </div>
           <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>
             <b style={{ color: '#C5A46D' }}>Audio Hardware</b>

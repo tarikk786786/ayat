@@ -37,7 +37,7 @@
 - Settings UI wired to `/api/settings` (local-only)
 - Removed unused LivingCoreMesh; documented orphan `llm_client`
 - Report: `docs/AYAT_E2E_INTEGRATION_AUDIT.md`
-- Suite **9/9** including honesty tests via `test_ayat_suite.py`
+- Suite includes honesty + Human Voice Intelligence gates via `test_ayat_suite.py`
 
 ### Git change management
 - Protocol: `docs/AYAT_GIT_CHANGE_MANAGEMENT.md`
@@ -51,20 +51,30 @@
 - Automation `orin_task` dispatches when allowed, else `TASK_AWAITING_APPROVAL`
 - `secretstore.protect` fail-closed; `action_loader` calls `validate_tool_permission`
 
+### Human Voice & Emotional Intelligence (Phase 1)
+- Architecture: `docs/AYAT_HUMAN_VOICE_INTELLIGENCE.md`
+- Façade `core/human_voice/` (adapters, language intel, emotion layers, personality, prosody, memory, observability, benchmark scaffold)
+- Conversation turns expose `primary_emotion` + language/personality context
+- APIs: `/api/voice/intelligence`, `/analyze`, `/personality`
+- Voice Studio UI: personality, analyze panel, honest STT/VAD labels
+- No blind install of Bolo/Pipecat/LiveKit/SenseVoice as primaries
+
 ### Still open
 - MCP remains registry-only (no full protocol SDK client)
 - Most specialists still fall back to TaskEngine `general` (honest note recorded)
+- Vocal emotion / diarization / sound-event models deferred
+- Bolo / Pipecat / LiveKit as optional adapters only (not installed)
 - LiteLLM / LangGraph / vector memory not introduced (by design)
-- Windows Live + Playwright E2E verification pending
+- Windows Live + Playwright E2E + consented Voice Benchmark fixtures pending
 - P1 orphan modules catalogued, not mass-deleted
 - Draft PRs `#1` / `#2` remain open on older tips; this branch absorbed their intents via adaptation, not tip ancestry
 
 ### Next
-- Real MCP SDK client
-- Broader automation action types
+- Drive optional Silero VAD; sticky language across turns
+- Optional Bolo/Pipecat/LiveKit adapters behind interfaces
+- Consent-based speaker profiles + Voice Benchmark fixtures
 - VXE V2: Motion + XYFlow + ECharts (selective)
 - Windows Live + Playwright E2E verification
-- Open / refresh PR from `cursor/master-audit-architecture-705a` into `main` after human review
 
 ## Sync record
 | When (Asia/Calcutta) | Branch | Tip | Gates | Remote |
