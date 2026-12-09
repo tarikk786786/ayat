@@ -8,16 +8,16 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 
-def test_language_intel_hinglish_and_odia():
+def test_language_intel_hinglish_and_urdu():
     from core.human_voice.language_intel import analyze_language
 
     hi = analyze_language("Haan yaar, bahut tired hoon aaj")
-    assert hi["language"] in ("Hinglish", "Odia-Hinglish")
+    assert hi["language"] == "Hinglish"
     assert hi["method"] == "heuristic"
 
-    od = analyze_language("Arey yaar, aji bahut tired achhi, kal kariba.")
-    assert "odia" in od["language"].lower() or "odia" in " ".join(od.get("cues") or []).lower()
-    assert od["code_switching"] is True
+    ur = analyze_language("السلام علیکم، آپ کیسے ہیں؟ شکریہ")
+    assert ur["script"] == "Arabic-Urdu"
+    assert ur["language"] == "Indian Urdu"
 
 
 def test_emotion_layers_are_uncertain_cues():
@@ -63,6 +63,7 @@ def test_pipeline_status_phase1():
     assert status["system"].startswith("AYAT Human Voice")
     caps = list_capability_map()
     assert "listening" in caps and "deferred" in caps
+    assert caps["supported_spoken_languages"] == ["Hinglish", "Urdu"]
     assert "diarization" in caps["deferred"]
 
 
@@ -100,7 +101,7 @@ def test_chat_turn_exposes_primary_emotion_alias():
 
 if __name__ == "__main__":
     for fn in (
-        test_language_intel_hinglish_and_odia,
+        test_language_intel_hinglish_and_urdu,
         test_emotion_layers_are_uncertain_cues,
         test_adapters_forbid_competing_primaries,
         test_personality_and_prosody,

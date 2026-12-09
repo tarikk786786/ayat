@@ -72,16 +72,18 @@ export function ParticleOrb({
   useFrame((clockState, delta) => {
     const t = clockState.clock.elapsedTime
     const dt = Math.min(0.05, delta)
+    // In reduced-motion mode keep a stable still frame: avoid per-frame CPU
+    // writes to every particle and unnecessary object transforms.
+    if (reducedMotion) return
     const pts = pointsRef.current
     if (pts) {
       pts.rotation.y += dt * speed * 0.35
       pts.rotation.x = Math.sin(t * 0.25) * 0.12
       const attr = pts.geometry.getAttribute('position') as THREE.BufferAttribute
-      const breath = reducedMotion
-        ? 1
-        : 1 +
-          Math.sin(t * (state === 'speaking' ? 5.5 : 1.8)) * (state === 'speaking' ? 0.045 : 0.02) +
-          audioLevel * 0.08
+      const breath =
+        1 +
+        Math.sin(t * (state === 'speaking' ? 5.5 : 1.8)) * (state === 'speaking' ? 0.045 : 0.02) +
+        audioLevel * 0.08
       for (let i = 0; i < count; i++) {
         const i3 = i * 3
         attr.array[i3] = base[i3] * breath

@@ -4,6 +4,10 @@
 **Branch:** `cursor/master-audit-architecture-705a`  
 **Principle:** One shared pipeline façade over the existing PyQt Live + FastAPI/React transports. No competing primary voice OS (no parallel Pipecat + LiveKit Agents + TEN).
 
+## Supported spoken-language contract
+
+AYAT's user-facing spoken conversation modes are **Hinglish and Urdu only**. Hindi-only, Odia-only and English-only are not product-supported voice modes. Internal models may detect additional scripts or languages for diagnostics, but that does not make them supported assistant languages. The runtime router now rejects unsupported-language TTS explicitly, and the Windows SAPI fallback may use only a female voice whose installed culture exactly matches the supported Hinglish-target (`hi-IN`) or Urdu (`ur-IN`) locale; it must never select an arbitrary system voice. Hinglish must be tested as real code-mixed speech (Roman and mixed-script samples); Urdu must be tested in Urdu script and Roman Urdu. Do not claim a model supports either language until its licence, quality and runtime cost are verified on consented samples.
+
 ## Architecture (actual)
 
 ```
@@ -17,7 +21,7 @@ AUDIO PERCEPTION (façade: core/human_voice/)
 
 SPEECH INTELLIGENCE
   ASR: voice_pipeline + providers/stt_whisper (faster-whisper)
-  Language: human_voice.language_intel → voice_router.detect_language (+ Odia/Hinglish cues)
+  Language: human_voice.language_intel → voice_router.detect_language (Hinglish/Urdu target; heuristic confidence only)
   Emotion: human_voice.emotion_layers → emotion_engine (text cues; vocal models optional)
 
 CONVERSATION BRAIN
@@ -39,13 +43,13 @@ OBSERVABILITY
 | VAD | Partial | Whisper `vad_filter`, energy VAD, browser RMS; Silero package not driven |
 | Denoise / AEC DSP | Stub | Browser constraints + profile metadata; DeepFilterNet not installed as primary |
 | ASR (multi-lang Whisper) | Working when installed | `faster-whisper` |
-| Hindi / Hinglish / Urdu / English LID | Partial heuristic | `language_intel` + `voice_router` |
-| Odia detection | Heuristic cues only | Romanized Odia cues; no dedicated Odia ASR model claimed |
+| Hinglish / Urdu LID | Partial heuristic | `language_intel` + `voice_router`; other script detection is diagnostic only |
+| Additional-language detection | Internal diagnostic only | Not an AYAT spoken-language mode or a supported routing promise |
 | Diarization / speaker ID | Not implemented | Adapter: `deferred` (pyannote / WeSpeaker / SpeechBrain) |
 | Emotion (text cues) | Working | `emotion_engine` + layered façade |
 | Vocal emotion models | Deferred | Emotion2Vec+ / SenseVoice **not** claimed for Hindi/Urdu/Odia |
 | Environmental sound events | Deferred | OpenAudio / SenseVoice adapters registered only |
-| TTS female Indian stack | Working w/ deps | VEXYL → Sarvam → Azure → SAPI (`voice_pipeline`) |
+| Urdu/Hinglish target TTS | PARTIAL / provider-dependent | Explicit runtime language gate; VEXYL Urdu/Hinglish target → optional provider fallbacks; unsupported language requests are refused rather than sent to an unrelated voice |
 | IndicF5 / Piper / Kokoro | Catalogued | IndicF5 in router catalog; Piper provider exists; not sole primary |
 | Barge-in | Partial | Web stop-on-mic; desktop interrupt UI; mid-speech voice barge-in disabled |
 | Personality profiles | Working (config) | `human_voice.personality` |
@@ -56,7 +60,7 @@ OBSERVABILITY
 
 | Project | Role | Decision |
 |---|---|---|
-| Bolo Speech | All-in-one Indian speech platform | **Evaluate** as optional backend adapter; validate Odia/Urdu/female voices before sole provider |
+| Bolo Speech | All-in-one Indian speech platform | **Evaluate** as optional backend adapter; validate Hinglish/Urdu quality and voice suitability before using as provider |
 | Pipecat | Voice-agent orchestrator | **Preferred future** orchestrator adapter — not co-primary with Live |
 | LiveKit | WebRTC transport | **Preferred future** transport — not a second mic owner |
 | WhisperLiveKit | Streaming ASR | Future streaming adapter |

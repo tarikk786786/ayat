@@ -20,8 +20,8 @@ AYAT FRONTEND (dashboard/web)
 ├─ 3D Engine (KEEP)
 │    Three.js · R3F · Drei · ParticleOrb · Avatar · LivingCore
 │
-├─ Motion Engine (V1 ADOPT)
-│    Motion for panels/messages · useFrame for 3D only
+├─ Motion Engine (CSS-first; optional Motion later)
+│    CSS for state chrome · useFrame for 3D only
 │
 ├─ Shader Engine (V2)
 │    Postprocessing bloom · optional GLSL noise

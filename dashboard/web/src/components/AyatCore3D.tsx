@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
@@ -284,6 +284,19 @@ function hasWebGL(): boolean {
   }
 }
 
+function useDocumentVisible(): boolean {
+  const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState === 'visible')
+
+  useEffect(() => {
+    const update = () => setVisible(document.visibilityState === 'visible')
+    document.addEventListener('visibilitychange', update)
+    update()
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+
+  return visible
+}
+
 export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
   state,
   mode = 'avatar',
@@ -297,12 +310,16 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
   onCoreClick,
 }) => {
   const webglOk = useMemo(() => !force2D && hasWebGL(), [force2D])
-  const dprMax = reducedMotion ? 1 : particleCount > 300 ? 1.5 : 1.25
+  const pageVisible = useDocumentVisible()
+  const dprMax = reducedMotion ? 1 : particleCount > 300 ? 1.5 : particleCount <= 64 ? 1 : 1.25
 
   if (!webglOk) {
     return (
       <button
         type="button"
+        className="ayat-vxe-fallback"
+        data-ayat-state={state}
+        data-ayat-reduced-motion={reducedMotion ? 'true' : 'false'}
         onClick={onCoreClick}
         aria-label={`AYAT Core (${state})`}
         style={{
@@ -328,9 +345,39 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
     )
   }
 
+  const meterLevel = Math.max(0, Math.min(1, audioLevel))
+  const meterFactors = [0.42, 0.68, 0.9, 1, 0.76, 0.58, 0.36]
+
   return (
-    <div style={{ width: '100%', height: '100%', minHeight: 300 }} data-ayat-vxe="companion">
-      <Canvas camera={{ position: [0, 0.25, 3.85], fov: 42 }} dpr={[1, dprMax]}>
+    <div
+      className="ayat-vxe-stage"
+      data-ayat-vxe="companion"
+      data-ayat-state={state}
+      data-ayat-mode={mode}
+      data-ayat-reduced-motion={reducedMotion ? 'true' : 'false'}
+    >
+      <div className="ayat-vxe-meter" aria-hidden="true">
+        {meterFactors.map((factor, index) => (
+          <i
+            key={index}
+            style={{
+              transform: `scaleY(${0.12 + meterLevel * factor})`,
+              transitionDelay: `${index * 12}ms`,
+            }}
+          />
+        ))}
+      </div>
+      <Canvas
+        className="ayat-vxe-canvas"
+        camera={{ position: [0, 0.25, 3.85], fov: 42 }}
+        dpr={[1, dprMax]}
+        frameloop={!pageVisible ? 'never' : reducedMotion ? 'demand' : 'always'}
+        gl={{
+          antialias: particleCount > 64 && !reducedMotion,
+          powerPreference: particleCount <= 64 ? 'low-power' : 'default',
+          alpha: false,
+        }}
+      >
         <color attach="background" args={['#081412']} />
         <ambientLight intensity={0.6} />
         <pointLight position={[3, 4, 4]} intensity={1.3} color="#F7F2E7" />
@@ -354,7 +401,7 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
             onCoreClick={onCoreClick}
           />
         )}
-        <OrbitControls enableZoom={false} enablePan={false} autoRotate={false} />
+        {!reducedMotion && particleCount > 64 && <OrbitControls enableZoom={false} enablePan={false} autoRotate={false} />}
       </Canvas>
     </div>
   )

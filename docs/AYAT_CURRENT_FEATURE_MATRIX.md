@@ -1,6 +1,8 @@
 # AYAT — Current Feature Matrix (Evidence-Based)
 
-**Baseline:** `main` @ `3c52bfa`  
+**Baseline:** `main` @ `3c52bfa` (historical audit snapshot; not a live status report for later branches).
+
+**Current upgrade branch note:** use `docs/AYAT_OPEN_SOURCE_UPGRADE_RESEARCH.md`, `docs/AGENT_HANDOFF_PROTOCOL.md` (where available) and the latest CI/PR evidence for current changes. Re-audit source before changing any status; do not assume this historical matrix describes the current branch.  
 **Status codes:** `WORKING_VERIFIED` · `WORKING_WITH_LIMITATIONS` · `PARTIALLY_IMPLEMENTED` · `UI_ONLY` · `MOCKED` · `DISCONNECTED` · `BROKEN` · `NOT_IMPLEMENTED`
 
 Legend for evidence: **T** = automated test observed in this audit · **S** = source-traced · **D** = docs claim only

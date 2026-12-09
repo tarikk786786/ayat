@@ -46,6 +46,36 @@ def test_automation_unsupported_does_not_fake_success():
         assert result["status"] == "UNSUPPORTED_ACTION"
 
 
+def test_automation_malformed_action_fails_cleanly():
+    """Corrupt/legacy persisted payloads must not crash the API caller."""
+    import sqlite3
+    from core.ayat_store import create_automation, run_automation
+
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Path(tmp) / "ayat.db"
+        auto = create_automation(
+            "Malformed Action",
+            "manual",
+            "on_demand",
+            {"type": "notify", "message": "valid before corruption"},
+            db_path=db,
+        )
+        conn = sqlite3.connect(str(db))
+        try:
+            conn.execute(
+                "UPDATE automations SET action_json = ? WHERE id = ?",
+                ('["not", "an", "object"]', auto["id"]),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        result = run_automation(auto["id"], db_path=db)
+        assert result["ok"] is False
+        assert result["status"] == "INVALID_ACTION"
+        assert "JSON object" in result["error"]
+
+
 def test_mcp_statuses_are_honest():
     from core.ayat_store import get_conn, list_mcp_servers, normalize_mcp_statuses, toggle_mcp_server
 
@@ -134,6 +164,8 @@ if __name__ == "__main__":
     print("PASS: automation notify executes")
     test_automation_unsupported_does_not_fake_success()
     print("PASS: unsupported automation fails honestly")
+    test_automation_malformed_action_fails_cleanly()
+    print("PASS: malformed automation action fails cleanly")
     test_mcp_statuses_are_honest()
     print("PASS: MCP statuses honest")
     test_skill_smoke_test_is_honest()
