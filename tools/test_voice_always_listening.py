@@ -72,7 +72,8 @@ def test_tts_dict_unpack_and_attempts_chain():
         assert base64.b64decode(res["audio_b64"]) == fake_wav
         assert any("vexyl" in a["engine"].lower() for a in res.get("attempts", [])), res
 
-    # 2) Hinglish Sarvam failure + Azure fallback -> Azure returns mp3 dict (>44 bytes)
+    # 2) Urdu Sarvam-skip + Azure Urdu fallback -> Azure returns mp3 dict (>44 bytes)
+    #    AND Hinglish must NOT route to Hindi-only Azure Swara.
     fake_mp3 = b"ID3" + (b"\xaa" * 128)
     with (
         mock.patch.dict(
@@ -86,18 +87,24 @@ def test_tts_dict_unpack_and_attempts_chain():
         ),
         mock.patch("providers.tts_vexyl.health", return_value={"ok": False, "error": "down"}),
         mock.patch("providers.tts_sarvam.synthesize", return_value={"ok": False, "status": "QUOTA", "error": "quota_exceeded"}),
+        mock.patch("providers.tts_edge.is_available", return_value=False),
+        mock.patch("providers.tts_openai.is_available", return_value=False),
+        mock.patch("core.voice_pipeline._sapi_synthesize_wav", return_value=(None, "", "No locale voice")),
         mock.patch(
             "providers.tts_azure.synthesize",
-            return_value={"ok": True, "audio_bytes": fake_mp3, "format": "mp3", "voice": "hi-IN-SwaraNeural"},
-        ),
+            return_value={"ok": True, "audio_bytes": fake_mp3, "format": "mp3", "voice": "ur-IN-GulNeural"},
+        ) as m_azure,
     ):
-        res2 = vp.synthesize_speech("Tarik, ye Azure Swara female voice test hai.")
-        assert res2["ok"] is True, res2
-        assert res2["engine"] == "Microsoft Azure Neural TTS", res2
-        assert res2["format"] == "mp3"
-        assert res2["speaker"] == "hi-IN-SwaraNeural"
-        assert base64.b64decode(res2["audio_b64"]) == fake_mp3
-        assert any("sarvam" in a["engine"].lower() for a in res2.get("attempts", [])), res2
+        res_ur = vp.synthesize_speech("Assalam Alaikum Tarik, shukriya aapka.")
+        assert res_ur["ok"] is True, res_ur
+        assert res_ur["engine"] == "Microsoft Azure Neural TTS", res_ur
+        assert res_ur["speaker"] == "ur-IN-GulNeural"
+        assert base64.b64decode(res_ur["audio_b64"]) == fake_mp3
+
+        m_azure.reset_mock()
+        res_hi = vp.synthesize_speech("Tarik, aaj ka weather kaisa hai?")
+        assert res_hi["ok"] is False
+        assert not m_azure.called, "Hinglish must never route into Hindi-only Azure Swara"
 
     # 3) Localhost VEXYL health check disables proxy inheritance (`trust_env=False`)
     captured_kwargs: dict = {}
@@ -178,22 +185,28 @@ def test_windows_real_audio_hardware():
     import sounddevice as sd
     from core import audio_intelligence, voice_pipeline
 
-    # 1) Real SAPI female speech synthesis
+    # 1) Real SAPI female speech synthesis (strict locale check: hi-IN)
     wav_bytes, speaker, err = voice_pipeline._sapi_synthesize_wav(
         "Assalamu Alaikum Tarik, audio check.",
         rate=0,
+        culture="hi-IN",
     )
-    assert wav_bytes and len(wav_bytes) > 1000, f"SAPI failed: {err}"
-    assert err == ""
-
-    with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
-        sr = wf.getframerate()
-        ch = wf.getnchannels()
-        raw_frames = wf.readframes(wf.getnframes())
-    assert sr >= 8000 and len(raw_frames) > 0
-    pcm = np.frombuffer(raw_frames, dtype=np.int16).astype(np.float32) / 32768.0
-    if ch > 1:
-        pcm = pcm.reshape(-1, ch)
+    if wav_bytes and len(wav_bytes) > 1000:
+        with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+            sr = wf.getframerate()
+            ch = wf.getnchannels()
+            raw_frames = wf.readframes(wf.getnframes())
+        assert sr >= 8000 and len(raw_frames) > 0
+        pcm = np.frombuffer(raw_frames, dtype=np.int16).astype(np.float32) / 32768.0
+        if ch > 1:
+            pcm = pcm.reshape(-1, ch)
+    else:
+        # Strict locale contract: if hi-IN SAPI pack is not installed on this OS,
+        # SAPI must refuse en-US fallback honestly; use synthetic PCM for speaker stream probe.
+        assert "hi-IN" in err or "female voice" in err.lower(), err
+        sr = 16000
+        pcm = np.frombuffer(_make_wav_bytes(440.0, 0.25, rate=sr)[44:], dtype=np.int16).astype(np.float32) / 32768.0
+        speaker = "honest-no-hi-IN-sapi"
 
     # 2) Physical mic probe (read real 0.25s slice cleanly via select_best_devices)
     sel = audio_intelligence.select_best_devices()
@@ -215,7 +228,7 @@ def test_windows_real_audio_hardware():
 
     print(
         f"  [HW] Mic={sel['input']['name']}@{in_rate}Hz rms={cal['rms']} | "
-        f"Out={out_dev['name']}@{sr}Hz | SAPI={speaker} ({len(wav_bytes)} bytes)"
+        f"Out={out_dev['name']}@{sr}Hz | SAPI={speaker} ({len(wav_bytes or b'')} bytes)"
     )
 
 
@@ -251,8 +264,10 @@ def test_playwright_always_listening_multiturn_e2e():
         assert server.started, "DashboardServer failed to start"
 
         base_url = f"http://127.0.0.1:{port}"
-        sapi_wav, sapi_speaker, sapi_err = voice_pipeline._sapi_synthesize_wav("Theek hai Tarik, main sun rahi hoon.", 1.0)
-        assert sapi_wav and not sapi_err, sapi_err
+        sapi_wav, sapi_speaker, sapi_err = voice_pipeline._sapi_synthesize_wav("Theek hai Tarik, main sun rahi hoon.", 1.0, culture="hi-IN")
+        if not sapi_wav:
+            sapi_wav = _make_wav_bytes(440.0, 0.25, rate=16000)
+            sapi_speaker = "synthetic-e2e-wav"
         sapi_b64 = base64.b64encode(sapi_wav).decode("ascii")
 
         turn_scripts = [

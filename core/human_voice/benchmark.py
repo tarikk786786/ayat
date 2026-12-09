@@ -9,7 +9,7 @@ BENCHMARKS: tuple[dict[str, str], ...] = (
     {"id": "emotion", "measures": "Per-class precision/recall plus uncertainty honesty"},
     {"id": "speaker", "measures": "Diarization error and verification (consent fixtures only)"},
     {"id": "tts", "measures": "Naturalness, pronunciation, intelligibility"},
-    {"id": "voice_identity", "measures": "Similarity across Hindi/Hinglish/Urdu/Odia/English"},
+    {"id": "voice_identity", "measures": "Voice consistency and pronunciation across Hinglish and Urdu"},
     {"id": "conversation", "measures": "Meaning, context, intent accuracy"},
     {"id": "latency", "measures": "Time to first transcript and first spoken audio"},
     {"id": "interruption", "measures": "Stop and resume reliability"},

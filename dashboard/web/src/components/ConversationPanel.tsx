@@ -138,11 +138,15 @@ export const ConversationPanel: React.FC<Props> = ({
   const playbackAbortRef = useRef<AbortController | null>(null)
   const playbackDoneResolveRef = useRef<(() => void) | null>(null)
 
-  // Turn coordination & echo prevention refs
+  // Turn coordination, cancellation & echo prevention refs
   const isSpeakingRef = useRef<boolean>(false)
   const isProcessingTurnRef = useRef<boolean>(false)
   const cooldownUntilRef = useRef<number>(0)
   const lastSubmittedRef = useRef<{ text: string; ts: number }>({ text: '', ts: 0 })
+  const chatAbortRef = useRef<AbortController | null>(null)
+  const transcriptionAbortRef = useRef<AbortController | null>(null)
+  const turnGenerationRef = useRef<number>(0)
+  const activeTurnIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     autoSpeakRef.current = autoSpeak
@@ -240,6 +244,18 @@ export const ConversationPanel: React.FC<Props> = ({
       void refreshBackendDiagnostics()
     }
     return () => {
+      turnGenerationRef.current += 1
+      if (activeTurnIdRef.current) {
+        void fetch('/api/chat/cancel', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ turn_id: activeTurnIdRef.current }),
+          keepalive: true,
+        }).catch(() => {})
+        activeTurnIdRef.current = null
+      }
+      chatAbortRef.current?.abort()
+      transcriptionAbortRef.current?.abort()
       stopAllVoice()
     }
   }, [hasToken])
@@ -280,24 +296,48 @@ export const ConversationPanel: React.FC<Props> = ({
     }
   }
 
+  const cancelPendingBackendAndFetches = () => {
+    turnGenerationRef.current += 1
+    if (activeTurnIdRef.current) {
+      void fetch('/api/chat/cancel', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ turn_id: activeTurnIdRef.current }),
+        keepalive: true,
+      }).catch(() => {})
+      activeTurnIdRef.current = null
+    }
+    chatAbortRef.current?.abort()
+    chatAbortRef.current = null
+    transcriptionAbortRef.current?.abort()
+    transcriptionAbortRef.current = null
+  }
+
   const interruptAyat = () => {
+    const interruptedGen = turnGenerationRef.current + 1
+    cancelPendingBackendAndFetches()
     stopAudioPlayback(true)
+    setSending(false)
+    isProcessingTurnRef.current = false
     if (micModeRef.current === 'always') {
       updateStage('interrupted')
       setLiveTranscript('Interrupted — listening for Tarik...')
-      setTimeout(() => {
-        if (micModeRef.current === 'always' && !isProcessingTurnRef.current) {
+      window.setTimeout(() => {
+        if (turnGenerationRef.current === interruptedGen && micModeRef.current === 'always' && !isProcessingTurnRef.current) {
           updateStage('listening')
         }
       }, 300)
     } else {
       updateStage('interrupted')
-      setTimeout(() => updateStage('idle'), 700)
+      window.setTimeout(() => {
+        if (turnGenerationRef.current === interruptedGen) updateStage('idle')
+      }, 700)
     }
   }
 
-  const playSynthesizedAudio = async (text: string, emotion: string): Promise<void> => {
+  const playSynthesizedAudio = async (text: string, emotion: string, turnGeneration: number = turnGenerationRef.current): Promise<void> => {
     stopAudioPlayback(false)
+    if (turnGenerationRef.current !== turnGeneration) return
     const ctx = unlockPlaybackAudio()
     const ctrl = new AbortController()
     playbackAbortRef.current = ctrl
@@ -319,6 +359,7 @@ export const ConversationPanel: React.FC<Props> = ({
           speed: voiceSpeed,
         }),
       })
+      if (ctrl.signal.aborted || turnGenerationRef.current !== turnGeneration) return
       if (!r.ok) {
         hadError = true
         const msg = `TTS synthesis HTTP ${r.status}`
@@ -451,10 +492,21 @@ export const ConversationPanel: React.FC<Props> = ({
   const sendMessage = async (overrideText?: string) => {
     const text = (overrideText ?? input).trim()
     if (!text || sending) return
+    const turnGeneration = ++turnGenerationRef.current
+    const turnId =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID().replace(/-/g, '')
+        : `ayat_${Date.now()}_${turnGeneration}`
+    activeTurnIdRef.current = turnId
     if (!overrideText) setInput('')
     unlockPlaybackAudio()
     setSending(true)
     onError('')
+    transcriptionAbortRef.current?.abort()
+    transcriptionAbortRef.current = null
+    chatAbortRef.current?.abort()
+    const chatCtrl = new AbortController()
+    chatAbortRef.current = chatCtrl
     stopAudioPlayback(false)
     updateStage('understanding')
     patchDiag({ llmStatus: 'UNDERSTANDING', lastError: '' })
@@ -468,16 +520,20 @@ export const ConversationPanel: React.FC<Props> = ({
       const r = await fetch('/api/chat', {
         method: 'POST',
         headers: authHeaders(),
-        body: JSON.stringify({ message: text, conversation_id: convId }),
+        signal: chatCtrl.signal,
+        body: JSON.stringify({ message: text, conversation_id: convId, turn_id: turnId }),
       })
+      if (chatCtrl.signal.aborted || turnGenerationRef.current !== turnGeneration) return
       if (!r.ok) throw new Error(`Chat HTTP ${r.status} — sign in or enter PIN to unlock`)
       const d = await r.json()
+      if (chatCtrl.signal.aborted || turnGenerationRef.current !== turnGeneration || d.cancelled) return
       setLastMeta(d)
       patchDiag({
         llmStatus: `OK (${d.model_used || 'brain'} · ${d.latency_ms ?? '?'}ms)`,
         lastLatencyMs: typeof d.latency_ms === 'number' ? d.latency_ms : null,
       })
       await loadMessages(convId)
+      if (turnGenerationRef.current !== turnGeneration) return
       if (d.reply) {
         setMessages((prev) => {
           const alreadyHas = prev.some((m) => m.role === 'assistant' && String(m.content || '').trim() === String(d.reply).trim())
@@ -497,25 +553,31 @@ export const ConversationPanel: React.FC<Props> = ({
         })
       }
       await loadConversations()
+      if (turnGenerationRef.current !== turnGeneration) return
 
       const emo = d.emotion?.emotion || 'calm'
       if (autoSpeakRef.current && d.reply) {
-        await playSynthesizedAudio(d.reply, emo)
+        await playSynthesizedAudio(d.reply, emo, turnGeneration)
       } else {
         onStateChange(emo === 'happy' ? 'happy' : emo === 'sad' ? 'concerned' : 'idle')
       }
     } catch (e: any) {
+      if (e?.name === 'AbortError' || turnGenerationRef.current !== turnGeneration) return
       const msg = e?.message || 'Chat failed'
       patchDiag({ llmStatus: `ERROR: ${msg}`, lastError: msg })
       onError(msg)
       updateStage('error')
     } finally {
-      setSending(false)
-      if (micModeRef.current === 'always' && !isSpeakingRef.current) {
-        setLiveTranscript('Listening... speak anytime')
-        updateStage('listening')
-      } else if (micModeRef.current === 'off' && !isSpeakingRef.current && turnStageRef.current !== 'error') {
-        updateStage('idle')
+      if (chatAbortRef.current === chatCtrl) chatAbortRef.current = null
+      if (activeTurnIdRef.current === turnId) activeTurnIdRef.current = null
+      if (turnGenerationRef.current === turnGeneration) {
+        setSending(false)
+        if (micModeRef.current === 'always' && !isSpeakingRef.current) {
+          setLiveTranscript('Listening... speak anytime')
+          updateStage('listening')
+        } else if (micModeRef.current === 'off' && !isSpeakingRef.current && turnStageRef.current !== 'error') {
+          updateStage('idle')
+        }
       }
     }
   }
@@ -537,20 +599,28 @@ export const ConversationPanel: React.FC<Props> = ({
       return
     }
     if (isProcessingTurnRef.current) return
+    const turnGeneration = turnGenerationRef.current
     isProcessingTurnRef.current = true
+    transcriptionAbortRef.current?.abort()
+    const sttCtrl = new AbortController()
+    transcriptionAbortRef.current = sttCtrl
     updateStage('recognising')
     patchDiag({ asrStatus: 'TRANSCRIBING', lastError: '' })
     setLiveTranscript('Recognising speech...')
 
     try {
       const audioB64 = await blobToDataUrl(blob)
+      if (sttCtrl.signal.aborted || turnGenerationRef.current !== turnGeneration) return
       const response = await fetch('/api/voice/transcribe', {
         method: 'POST',
         headers: authHeaders(),
+        signal: sttCtrl.signal,
         body: JSON.stringify({ audio_b64: audioB64, language: speechLangRef.current }),
       })
+      if (sttCtrl.signal.aborted || turnGenerationRef.current !== turnGeneration) return
       if (!response.ok) throw new Error(`Speech recognition HTTP ${response.status}`)
       const result = await response.json()
+      if (sttCtrl.signal.aborted || turnGenerationRef.current !== turnGeneration) return
       const transcript = String(result.text || '').trim()
 
       if (!result.ok || !transcript) {
@@ -584,16 +654,18 @@ export const ConversationPanel: React.FC<Props> = ({
       setLiveTranscript(result.uncertain ? `Heard (low confidence): "${transcript}"` : '')
       await sendMessage(transcript)
     } catch (error: any) {
+      if (error?.name === 'AbortError' || turnGenerationRef.current !== turnGeneration) return
       const msg = error?.message || 'Speech recognition failed.'
       patchDiag({ asrStatus: 'ERROR', lastError: msg })
       setLiveTranscript('')
       onError(msg)
     } finally {
+      if (transcriptionAbortRef.current === sttCtrl) transcriptionAbortRef.current = null
       isProcessingTurnRef.current = false
-      if (micModeRef.current === 'always' && !isSpeakingRef.current) {
+      if (micModeRef.current === 'always' && !isSpeakingRef.current && turnGenerationRef.current === turnGeneration) {
         setLiveTranscript('Listening... speak anytime')
         updateStage('listening')
-      } else if (micModeRef.current === 'off') {
+      } else if (micModeRef.current === 'off' && turnGenerationRef.current === turnGeneration) {
         setLiveTranscript('')
         updateStage('idle')
       }
@@ -629,6 +701,7 @@ export const ConversationPanel: React.FC<Props> = ({
   const stopAllVoice = () => {
     micModeRef.current = 'off'
     setMicMode('off')
+    cancelPendingBackendAndFetches()
     releaseMicrophoneResources()
     stopAudioPlayback(false)
     setLiveTranscript('')
@@ -738,7 +811,7 @@ export const ConversationPanel: React.FC<Props> = ({
       micModeRef.current = 'always'
       setMicMode('always')
       updateStage('listening')
-      setLiveTranscript('Always Listening active — speak naturally in Hindi, Hinglish, Urdu or English')
+      setLiveTranscript('Always Listening active — speak naturally in Hinglish or Urdu')
       patchDiag({ vadState: 'SILENCE', lastError: '' })
 
       const analyser = micAnalyserRef.current!
@@ -944,10 +1017,9 @@ export const ConversationPanel: React.FC<Props> = ({
             onChange={(e) => setSpeechLang(e.target.value as any)}
             style={{ padding: '5px 8px', borderRadius: 6, background: '#171A1E', color: '#38B889', border: '1px solid rgba(56,184,137,0.35)', fontSize: 11 }}
           >
-            <option value="auto">Mic: Auto (HI / UR / Hinglish / EN)</option>
-            <option value="hi-IN">Mic: Hindi/Hinglish (hi-IN)</option>
+            <option value="auto">Mic: Auto (Hinglish / Urdu)</option>
+            <option value="hi-IN">Mic: Hinglish (hi-IN)</option>
             <option value="ur-IN">Mic: Urdu (ur-IN)</option>
-            <option value="en-IN">Mic: English (en-IN)</option>
           </select>
           <select
             aria-label="Conversation Session"
@@ -1268,7 +1340,7 @@ export const ConversationPanel: React.FC<Props> = ({
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && void sendMessage()}
           aria-label="Message AYAT"
-          placeholder="Message AYAT in Hindi, Urdu, Hinglish, or English..."
+          placeholder="Message AYAT in Hinglish or Urdu (spoken) or text..."
           style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(197,164,109,0.3)', background: '#171A1E', color: '#F7F2E7', fontSize: 13 }}
         />
         <button
