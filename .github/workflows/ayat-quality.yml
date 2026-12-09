@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - "fix/**"
+      - "integration/**"
 
 permissions:
   contents: read
@@ -46,8 +47,17 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile application and test modules
-        run: python -m compileall -q core dashboard tools
+        run: python -m compileall -q core actions plugins providers memory gui dashboard tools
       - name: Verify supported spoken-language routing contract
         run: python tools/test_voice_language_contract.py
       - name: Verify conversation cancellation boundary
         run: python tools/test_conversation_cancellation.py
+      - name: Verify foundation events, permissions, memory & presence
+        run: |
+          python tools/test_foundation_events_permissions.py
+          python tools/test_memory_facade.py
+          python tools/test_agent_presence.py
+          python tools/test_desktop_paths.py
+          python tools/test_packaging_spec.py
+          python tools/test_self_engineering_and_research.py
+          python tools/test_runtime_unification.py

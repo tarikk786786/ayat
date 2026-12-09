@@ -128,3 +128,15 @@ Append below. Never report a check as passing unless its output was observed.
   - `compileall` (0 errors), `npm --prefix dashboard/web run build` (2191 modules, 0 TS errors), `verify_push_ready.py` (`READY: verified for push`), `test_ayat_suite.py` (18/18), `test_desktop_startup.py` (offscreen PyQt6 startup, 33 stack pages), `test_self_engineering_and_research.py` (AST broken/optional import scan, 0 high security findings, perf snapshot, weekly report write), and all recovered/new Playwright & integration verification suites (`0 console/page errors`).
   - Honest gaps recorded: `test_window_control.py` failed 3/21 checks (background foreground lock + single-monitor virtual bounds); host lacks `hi-IN`/`ur-IN` SAPI voice packs / VEXYL / Edge TTS so Hinglish TTS returns `NO_TTS_ENGINE`; PyInstaller Windows EXE smoke build (`packaging/build_windows.ps1`) was checked statically via `test_packaging_spec.py` but not built/launched interactively.
 - Next action: Optionally push `integration/ayat-mark-lviii-jarvis` to an authorized personal remote and run `.github/workflows/windows-exe.yml` + interactive hardware mic/speaker QA.
+
+
+## 2026-12-09 — Prompt 3 Deep Runtime Unification, Self-Healing & Project Index
+
+- Agent/tool: Antigravity
+- Branch: `integration/ayat-mark-lviii-jarvis`
+- Changes:
+  - Fixed missing `GET /api/islamic` endpoint in `dashboard/server.py` (backed by `core/islamic_knowledge.py`) so all 91 frontend API paths match registered backend routes (`0` missing).
+  - Connected `core/event_bus.subscribe()` to `DashboardServer` `/ws` WebSocket push and added `GET /api/events/stream` SSE + unified `GET /api/logs` merging `event_bus` and `desktop_services` events; wired authenticated WebSocket listener into `dashboard/web/src/App.tsx` and rebuilt `dashboard/static/os/`.
+  - Added `core/project_index.py` (incremental `(mtime_ns, size)` persistent index under `memory/project_index.json`), added `diagnose_and_heal()`, `audit_unused_imports()`, `security_audit()`, `runtime_performance_snapshot()`, and `run_self_diagnostics()` to `core/self_engineering.py`, and exposed `/api/intelligence/security-audit`, `/api/intelligence/performance`, `/api/intelligence/diagnostics`, `/api/intelligence/project-index`, and `/api/intelligence/self-heal`.
+  - Added `tools/test_desktop_startup.py` and `tools/test_runtime_unification.py`, and expanded `.github/workflows/ayat-quality.yml`.
+- Verification: `compileall`, `npm --prefix dashboard/web run build`, `verify_push_ready.py`, `test_runtime_unification.py`, `test_desktop_startup.py`, `test_self_engineering_and_research.py`, `test_web_3d_os.py`, and `test_ayat_complete_os.py` all passed with exit code 0.

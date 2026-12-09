@@ -30,7 +30,9 @@ Verified on branch `integration/ayat-mark-lviii-jarvis` on Windows 11 (`C:\Users
 | `tools/test_integration_providers.py` | Multi-provider registry (`activepieces`, `open_connector`, `nango`, `composio`) | **PASS** (6/6) |
 | `tools/test_connector_ecosystem.py` | Connector ecosystem APIs & Playwright E2E (0 console/page errors) | **PASS** |
 | `tools/test_smart_home_and_marketplace.py` | Smart home + API marketplace APIs & Playwright E2E (0 console/page errors) | **PASS** |
-| `tools/test_self_engineering_and_research.py` | AST broken-import scanner, 3-mode self-improvement gate, weekly research digest | **PASS** |
+| `tools/test_self_engineering_and_research.py` | AST broken/optional import scan, dead imports, 0 high security findings, perf telemetry, 3-mode self-improvement gate, weekly research digest | **PASS** |
+| `tools/test_desktop_startup.py` | PyQt6 `QT_QPA_PLATFORM=offscreen` `JarvisUI` + `MainWindow` startup across 33 stack pages & `set_web_os_url` | **PASS** |
+| `tools/test_runtime_unification.py` | Zero missing FE/BE API routes (all 91 routes matched), `/api/islamic`, unified `/api/logs`, real-time `/ws` event bus broadcast, incremental project index & `self-heal` | **PASS** |
 | `tools/test_ayat_evolve.py` | AYAT Evolve capability map, scoring/license rejection, local cycle | **PASS** (4/4) |
 | `tools/test_desktop_command_center.py` | Desktop services + Playwright floating Terminal & Logs windows (0 console/page errors) | **PASS** |
 | `tools/test_web_3d_os.py` | Playwright E2E on `/os/` + 1280x800 & 390x844 overflow checks (0 console/page errors) | **PASS** |

@@ -392,3 +392,94 @@ def run_self_diagnostics(root: Path | None = None) -> dict[str, Any]:
         "unused_imports_sample": unused_report,
         "performance": perf_report,
     }
+
+
+def diagnose_and_heal(*, auto_fix: bool = False, root: Path | None = None) -> dict[str, Any]:
+    """Automated diagnosis across providers, DB, directories, voice, code & performance.
+
+    When auto_fix=True, applies only low-risk repairs (directory creation, SQLite schema
+    migrations); risky/code/security changes remain suggestions requiring user approval.
+    """
+    checks: dict[str, Any] = {}
+    repairs_suggested: list[str] = []
+    repairs_applied: list[str] = []
+    requires_approval: list[str] = []
+
+    # 1. Data directories & SQLite migrations
+    try:
+        from core.paths import ensure_data_dirs
+        from core.migrations import run_migrations
+
+        if auto_fix:
+            dd = ensure_data_dirs()
+            mig = run_migrations()
+            repairs_applied.append(f"Verified writable data_dir ({dd}) and schema migrations (v{mig.get('version', '?')})")
+            checks["storage_and_db"] = {"ok": True, "repaired": True, "migration": mig}
+        else:
+            checks["storage_and_db"] = {"ok": True, "repaired": False}
+    except Exception as exc:
+        checks["storage_and_db"] = {"ok": False, "error": str(exc)}
+        repairs_suggested.append(f"Verify writable data_dir & SQLite permissions: {exc}")
+
+    # 2. Repository imports & security
+    diag = run_self_diagnostics(root)
+    checks["repository"] = diag["repository"]
+    checks["security"] = diag["security"]
+    checks["performance"] = diag["performance"]
+    if diag["repository"]["broken_imports"]:
+        requires_approval.append(
+            f"Fix {len(diag['repository']['broken_imports'])} unguarded broken import(s) via sandbox_branch."
+        )
+    if not diag["security"]["ok"]:
+        requires_approval.append("Review HIGH severity findings from security_audit().")
+
+    # 3. Provider configuration
+    try:
+        from core.brain_orchestrator import get_brain_status
+        st = get_brain_status()
+        has_provider = bool(st.get("has_key") or st.get("local_only"))
+        checks["providers"] = {
+            "ok": has_provider,
+            "active_provider": st.get("active_provider"),
+            "has_key": bool(st.get("has_key")),
+            "local_only": bool(st.get("local_only")),
+        }
+        if not has_provider:
+            repairs_suggested.append("Configure Gemini/cloud API key or enable local Ollama/LM Studio runtime.")
+    except Exception as exc:
+        checks["providers"] = {"ok": False, "error": str(exc)}
+
+    # 4. Voice contract & TTS availability
+    try:
+        from core.voice_pipeline import voice_diagnostics
+        vd = voice_diagnostics()
+        checks["voice"] = {
+            "supported_spoken_languages": vd.get("supported_spoken_languages"),
+            "speak_ladder": vd.get("speak_ladder"),
+            "stt_engines": vd.get("stt_engines"),
+        }
+    except Exception as exc:
+        checks["voice"] = {"ok": False, "error": str(exc)}
+
+    try:
+        from core import event_bus
+        event_bus.publish(
+            "self_healing.diagnose",
+            "self_engineering",
+            {"auto_fix": bool(auto_fix), "repairs_applied": len(repairs_applied), "repairs_suggested": len(repairs_suggested)},
+            action="diagnose_and_heal",
+            status="COMPLETED" if diag["ok"] else "WARN",
+            summary=f"Self-healing check complete: applied={len(repairs_applied)}, suggested={len(repairs_suggested)}",
+        )
+    except Exception:
+        pass
+
+    return {
+        "ok": bool(checks["storage_and_db"].get("ok")) and bool(diag["ok"]),
+        "diagnosed_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "auto_fix": bool(auto_fix),
+        "checks": checks,
+        "repairs_applied": repairs_applied,
+        "repairs_suggested": repairs_suggested,
+        "requires_approval": requires_approval,
+    }

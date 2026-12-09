@@ -331,3 +331,24 @@ def register_intelligence_routes(app: FastAPI, auth_fn: Any) -> None:
             return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
         from core.self_engineering import run_self_diagnostics
         return run_self_diagnostics()
+
+    @app.get("/api/intelligence/project-index")
+    async def api_intel_project_index(req: Request, q: str = "", force: bool = False):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.project_index import query_project_index, refresh_project_index
+        if force:
+            return refresh_project_index(force=True)
+        return query_project_index(q=q)
+
+    @app.post("/api/intelligence/self-heal")
+    async def api_intel_self_heal(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        body = {}
+        try:
+            body = await req.json()
+        except Exception:
+            body = {}
+        from core.self_engineering import diagnose_and_heal
+        return diagnose_and_heal(auto_fix=bool((body or {}).get("auto_fix", False)))

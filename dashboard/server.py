@@ -740,6 +740,8 @@ class DashboardServer:
         self._token_keys: dict[str, str]  = {}   # auth_token → session_key
         self._aes_cache:  dict[str, bytes]= {}   # session_key → AES bytes
         self._clients: set[WebSocket]     = set()
+        self._ws_loop: asyncio.AbstractEventLoop | None = None
+        self._eb_subscribed: bool         = False
         self._history: list[dict]         = []
         self._command_queue               = asyncio.Queue()
         self._wake_callback               = None
@@ -1554,6 +1556,77 @@ class DashboardServer:
             from core.event_bus import list_events
             return {"ok": True, "events": list_events(limit=limit, topic=topic)}
 
+        @app.get("/api/events/stream")
+        async def api_events_stream(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.event_bus import recent_ring_events, subscribe, unsubscribe
+
+            q: asyncio.Queue = asyncio.Queue(maxsize=100)
+            loop = asyncio.get_running_loop()
+
+            def _on_ev(ev: dict):
+                try:
+                    loop.call_soon_threadsafe(lambda: q.put_nowait(ev) if not q.full() else None)
+                except Exception:
+                    pass
+
+            subscribe(_on_ev)
+
+            async def _gen():
+                try:
+                    yield f"data: {json.dumps({'type': 'snapshot', 'events': recent_ring_events(15)})}\n\n"
+                    while True:
+                        if await req.is_disconnected():
+                            break
+                        try:
+                            ev = await asyncio.wait_for(q.get(), timeout=15.0)
+                            yield f"data: {json.dumps({'type': 'event', 'event': ev})}\n\n"
+                        except asyncio.TimeoutError:
+                            yield ": keepalive\n\n"
+                finally:
+                    unsubscribe(_on_ev)
+
+            return StreamingResponse(_gen(), media_type="text/event-stream")
+
+        @app.get("/api/islamic")
+        async def api_islamic(req: Request, q: str = "", category: str = ""):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.islamic_knowledge import (
+                ASMA_AL_HUSNA_SAMPLE,
+                ISLAMIC_VALUES,
+                VERIFIED_ENTRIES,
+                approx_hijri_date,
+                approx_prayer_times,
+                qibla_bearing,
+            )
+
+            ql = (q or "").strip().lower()
+            cat = (category or "").strip().lower()
+            filtered = []
+            for item in VERIFIED_ENTRIES:
+                if cat and cat != "all" and item.get("category", "").lower() != cat:
+                    continue
+                if ql:
+                    blob = " ".join(str(v) for v in item.values()).lower()
+                    if ql not in blob:
+                        continue
+                filtered.append(item)
+
+            # Default India reference coordinates (Bhubaneswar / IST) when no GPS granted
+            bearing = round(qibla_bearing(20.2961, 85.8245), 1)
+            salah = approx_prayer_times(20.2961, 85.8245, tz_offset_hours=5.5)
+            return {
+                "ok": True,
+                "hijri": approx_hijri_date(),
+                "qibla": {"bearing_deg": bearing, "city": "India (IST ref)"},
+                "salah": salah,
+                "values": [{"name": k, "meaning": v} for k, v in ISLAMIC_VALUES],
+                "asma_sample": [{"no": n, "name": a, "arabic": ar, "meaning": m} for n, a, ar, m in ASMA_AL_HUSNA_SAMPLE],
+                "entries": filtered,
+            }
+
         @app.get("/api/perception/status")
         async def api_perception_status(req: Request):
             if not _auth(req):
@@ -1925,8 +1998,32 @@ class DashboardServer:
         async def api_logs(req: Request, limit: int = 40, severity: str = "", component: str = ""):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.desktop_services import list_events
-            return {"events": list_events(limit=limit, severity=severity, component=component)}
+            from core.desktop_services import list_events as _desktop_logs
+            from core.event_bus import list_events as _bus_events
+
+            unified: list[dict] = []
+            for ev in _bus_events(limit=limit):
+                comp = str(ev.get("component") or ev.get("source") or "runtime")
+                if component and component.lower() not in comp.lower():
+                    continue
+                sev = "ERROR" if ev.get("error") else "INFO"
+                if severity and severity.upper() != sev:
+                    continue
+                unified.append({
+                    "id": ev.get("event_id") or ev.get("id") or "",
+                    "ts": str(ev.get("ts") or ""),
+                    "source": ev.get("source") or "event_bus",
+                    "component": comp,
+                    "action": ev.get("action") or ev.get("topic") or "",
+                    "severity": sev,
+                    "status": ev.get("status") or "RECORDED",
+                    "duration_ms": float(ev.get("duration_ms") or 0.0),
+                    "detail": str(ev.get("summary") or ev.get("error") or ev.get("topic") or ""),
+                })
+            for row in _desktop_logs(limit=limit, severity=severity, component=component):
+                unified.append(row)
+            unified.sort(key=lambda x: str(x.get("ts") or ""), reverse=True)
+            return {"events": unified[:limit]}
 
         @app.get("/api/devices")
         async def api_devices(req: Request):
@@ -3061,6 +3158,39 @@ class DashboardServer:
                 return
             await websocket.accept()
             self._clients.add(websocket)
+            try:
+                self._ws_loop = asyncio.get_running_loop()
+            except RuntimeError:
+                pass
+            if not self._eb_subscribed:
+                self._eb_subscribed = True
+                try:
+                    from core.event_bus import subscribe as _eb_sub
+
+                    def _on_bus_event(ev: dict):
+                        loop = self._ws_loop
+                        if loop is None or not self._clients:
+                            return
+                        msg = {"type": "event", "event": ev}
+
+                        async def _push_all():
+                            dead = []
+                            for ws in list(self._clients):
+                                try:
+                                    await ws.send_json(msg)
+                                except Exception:
+                                    dead.append(ws)
+                            for d in dead:
+                                self._clients.discard(d)
+
+                        try:
+                            asyncio.run_coroutine_threadsafe(_push_all(), loop)
+                        except Exception:
+                            pass
+
+                    _eb_sub(_on_bus_event)
+                except Exception:
+                    pass
             face_locked = False
             try:
                 from core import inputlock

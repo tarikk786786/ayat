@@ -314,6 +314,56 @@ export function App() {
     if (section === 'skills') loadSkills()
   }, [token])
 
+  // Real-time event stream over WebSocket synced with runtime event_bus
+  useEffect(() => {
+    if (!token || typeof WebSocket === 'undefined') return
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const wsUrl = `${proto}//${window.location.host}/ws?token=${encodeURIComponent(token)}`
+    let ws: WebSocket | null = null
+    let closed = false
+    try {
+      ws = new WebSocket(wsUrl)
+      ws.onmessage = (e) => {
+        if (closed) return
+        try {
+          const msg = JSON.parse(e.data)
+          if (msg?.type === 'event' && msg.event) {
+            const ev = msg.event
+            const norm = {
+              id: ev.event_id || ev.id || `${ev.ts}-${ev.topic || 'ev'}`,
+              ts: ev.ts || '',
+              source: ev.source || 'event_bus',
+              component: ev.component || ev.source || 'runtime',
+              severity: ev.error ? 'ERROR' : 'INFO',
+              status: ev.status || 'RECORDED',
+              detail: ev.summary || ev.error || ev.topic || '',
+            }
+            setLogsData((prev) => [norm, ...prev.filter((x) => x.id !== norm.id)].slice(0, 40))
+            const topic = String(ev.topic || '').toLowerCase()
+            const st = String(ev.status || '').toUpperCase()
+            if (topic.includes('voice.synthesiz') && st === 'COMPLETED') {
+              setAyatState('speaking')
+            } else if (topic.includes('voice.transcrib') && st === 'STARTED') {
+              setAyatState('listening')
+            } else if ((topic.includes('brain') || topic.includes('chat')) && st === 'STARTED') {
+              setAyatState('thinking')
+            } else if (topic.includes('computer_use') || topic.includes('mcp') || topic.includes('task')) {
+              if (st === 'STARTED' || st === 'RUNNING') setAyatState('executing')
+              else if (st === 'FAILED' || st === 'ERROR' || st === 'BLOCKED') setAyatState('error')
+            }
+          }
+        } catch {}
+      }
+      ws.onerror = () => {}
+    } catch {}
+    return () => {
+      closed = true
+      try {
+        ws?.close()
+      } catch {}
+    }
+  }, [token])
+
   const openWindow = (id: AppWinId, title: string) => {
     const z = topZ + 1
     setTopZ(z)
