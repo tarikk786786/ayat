@@ -49,7 +49,7 @@ OBSERVABILITY
 | Emotion (text cues) | Working | `emotion_engine` + layered façade |
 | Vocal emotion models | Deferred | Emotion2Vec+ / SenseVoice **not** claimed for Hindi/Urdu/Odia |
 | Environmental sound events | Deferred | OpenAudio / SenseVoice adapters registered only |
-| Urdu/Hinglish target TTS | Working w/ deps | VEXYL Urdu voice → optional provider fallbacks (`voice_pipeline`); Hinglish code-mix quality requires dedicated evaluation |
+| Urdu/Hinglish target TTS | PARTIAL / provider-dependent | VEXYL Urdu voice → optional provider fallbacks (`voice_pipeline`); Hinglish code-mix quality requires dedicated evaluation |
 | IndicF5 / Piper / Kokoro | Catalogued | IndicF5 in router catalog; Piper provider exists; not sole primary |
 | Barge-in | Partial | Web stop-on-mic; desktop interrupt UI; mid-speech voice barge-in disabled |
 | Personality profiles | Working (config) | `human_voice.personality` |
