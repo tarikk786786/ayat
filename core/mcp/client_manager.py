@@ -89,25 +89,63 @@ class McpClientManager:
             args = [*args, endpoint]
         return parts[0], args, None
 
-    async def _with_session(self, command: str, endpoint: str, work):
+    def _normalize_transport(self, transport: str) -> str:
+        t = (transport or "").strip().lower().replace("_", "-")
+        if t in {"http", "https", "streamable-http", "streamablehttp"}:
+            return "streamable-http"
+        if t in {"sse", "http+sse"}:
+            return "sse"
+        if t == "stdio":
+            return "stdio"
+        if t == "internal":
+            return "internal"
+        return t or "unknown"
+
+    async def _with_session(self, server: dict[str, Any], work):
         if not mcp_sdk_available():
             raise RuntimeError(
                 "MCP Python SDK is not installed. Install with: pip install 'mcp>=1.9,<2'"
             )
         from mcp import ClientSession
-        from mcp.client.stdio import StdioServerParameters, stdio_client
 
-        exe, args, _cwd = self._parse_command(command, endpoint)
-        params = StdioServerParameters(command=exe, args=args, env=None)
-        async with stdio_client(params) as (read, write):
-            async with ClientSession(read, write) as session:
-                init = await session.initialize()
-                return await work(session, init)
+        transport = self._normalize_transport(str(server.get("transport") or ""))
+        command = str(server.get("command") or "")
+        endpoint = str(server.get("endpoint") or "").strip()
+
+        if transport == "stdio":
+            from mcp.client.stdio import StdioServerParameters, stdio_client
+
+            exe, args, _cwd = self._parse_command(command, endpoint)
+            params = StdioServerParameters(command=exe, args=args, env=None)
+            async with stdio_client(params) as (read, write):
+                async with ClientSession(read, write) as session:
+                    init = await session.initialize()
+                    return await work(session, init)
+
+        if transport in {"streamable-http", "sse"}:
+            if not endpoint.startswith(("http://", "https://")):
+                raise ValueError("HTTP/SSE MCP servers require an http(s) endpoint URL")
+            if transport == "sse":
+                from mcp.client.sse import sse_client
+
+                async with sse_client(endpoint) as (read, write):
+                    async with ClientSession(read, write) as session:
+                        init = await session.initialize()
+                        return await work(session, init)
+
+            from mcp.client.streamable_http import streamablehttp_client
+
+            async with streamablehttp_client(endpoint) as (read, write, _get_sid):
+                async with ClientSession(read, write) as session:
+                    init = await session.initialize()
+                    return await work(session, init)
+
+        raise ValueError(f"Unsupported MCP transport: {transport}")
 
     async def connect(self, server: dict[str, Any]) -> dict[str, Any]:
-        """Handshake one registered stdio MCP server and mark CONNECTED on success."""
+        """Handshake one registered MCP server and mark CONNECTED on success."""
         sid = str(server.get("id") or "")
-        transport = str(server.get("transport") or "").lower()
+        transport = self._normalize_transport(str(server.get("transport") or ""))
         if not sid:
             return {"ok": False, "status": "ERROR", "error": "Missing server id"}
         if transport == "internal":
@@ -117,12 +155,12 @@ class McpClientManager:
                 "status": "INTERNAL",
                 "error": "Internal AYAT action bridges are not MCP protocol servers",
             }
-        if transport != "stdio":
+        if transport not in {"stdio", "streamable-http", "sse"}:
             return {
                 "ok": False,
                 "id": sid,
                 "status": "REGISTERED",
-                "error": f"Phase D client manager supports stdio only (got {transport or 'unknown'})",
+                "error": f"Unsupported MCP transport {transport or 'unknown'}",
             }
         if not bool(server.get("enabled", True)):
             return {"ok": False, "id": sid, "status": "DISABLED", "error": "Server is disabled"}
@@ -147,11 +185,7 @@ class McpClientManager:
                 return init, tools
 
             init, tools = await asyncio.wait_for(
-                self._with_session(
-                    str(server.get("command") or ""),
-                    str(server.get("endpoint") or ""),
-                    _work,
-                ),
+                self._with_session(server, _work),
                 timeout=45.0,
             )
             server_info = getattr(init, "serverInfo", None) or getattr(init, "server_info", None)
@@ -178,7 +212,8 @@ class McpClientManager:
                 "mcp_server_name": live.server_name,
                 "protocol_version": live.protocol_version,
                 "last_health_at": live.last_health_at,
-                "note": "CONNECTED means the last initialize + tools/list handshake succeeded. The stdio process is not kept resident between calls in Phase D.",
+                "note": "CONNECTED means the last initialize + tools/list handshake succeeded. Phase D sessions are short-lived per call (no resident process pool).",
+                "transport": transport,
             }
         except Exception as exc:
             err = f"{type(exc).__name__}: {str(exc)[:300]}"
@@ -222,8 +257,9 @@ class McpClientManager:
         name = (tool_name or "").strip()
         if not name:
             return {"ok": False, "error": "tool_name is required"}
-        if str(server.get("transport") or "").lower() != "stdio":
-            return {"ok": False, "error": "Only stdio MCP tools can be invoked in Phase D"}
+        transport = self._normalize_transport(str(server.get("transport") or ""))
+        if transport not in {"stdio", "streamable-http", "sse"}:
+            return {"ok": False, "error": f"Unsupported MCP transport for tools/call: {transport}"}
 
         risk_tokens = ("delete", "remove", "write", "put", "create", "move", "rm", "exec", "shell")
         lowered = name.lower()
@@ -243,11 +279,7 @@ class McpClientManager:
                 return await session.call_tool(name, arguments=args)
 
             raw = await asyncio.wait_for(
-                self._with_session(
-                    str(server.get("command") or ""),
-                    str(server.get("endpoint") or ""),
-                    _work,
-                ),
+                self._with_session(server, _work),
                 timeout=60.0,
             )
             # Normalize SDK CallToolResult without dumping secrets.

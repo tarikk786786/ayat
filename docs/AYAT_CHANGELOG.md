@@ -12,6 +12,7 @@
 - Fixture skill `skills/ayat_echo_smoke` (+ islamic/telemetry smoke probes)
 - `core/capability_lifecycle.py` evidence-backed state machine + `/api/capabilities/*`
 - Suite gates: skill smoke invoke + lifecycle tests
+- MCP HTTP transport: streamable-http + SSE clients; echo fixture `--transport streamable-http`
 
 ### Honesty rules
 - Catalogue rows stay REGISTERED/INTERNAL until a real handshake succeeds in this process

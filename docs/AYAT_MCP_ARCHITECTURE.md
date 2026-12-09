@@ -12,13 +12,14 @@
 
 Phase D adds `core/mcp/client_manager.py` using the official Python MCP SDK:
 
+- Transports: `stdio`, `streamable-http` (also accepts catalogue label `http`), and `sse`
 - `POST /api/mcp/{id}/connect` — initialize + tools/list; live status becomes `CONNECTED` only on success
 - `POST /api/mcp/{id}/disconnect` — clear process-local live state
 - `GET /api/mcp/{id}/tools` — re-handshake and return schemas
 - `POST /api/mcp/{id}/call` — invoke one tool; risk-looking names need `approved: true`
-- Echo fixture: `tools/mcp_echo_server.py`
+- Echo fixture: `tools/mcp_echo_server.py` (`--transport stdio|sse|streamable-http`)
 
-CONNECTED is process-local (overlay). SQLite keeps REGISTERED/INTERNAL/DISABLED/ERROR so a restart cannot claim a live link. Stdio processes are not kept resident between calls in Phase D.
+CONNECTED is process-local (overlay). SQLite keeps REGISTERED/INTERNAL/DISABLED/ERROR so a restart cannot claim a live link. Sessions are short-lived per call in Phase D (no resident process pool). Catalogue `http` rows such as GitHub discovery are not MCP servers until pointed at a real MCP endpoint.
 
 ## Target
 

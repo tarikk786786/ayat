@@ -230,11 +230,13 @@ def test_ayat_evolve():
 def test_mcp_client_manager():
     from tools.test_mcp_client_manager import (
         test_echo_server_connect_and_call,
+        test_http_echo_server_connect_and_call,
         test_internal_transport_rejected,
         test_sdk_available_or_documented,
     )
     test_sdk_available_or_documented()
     test_echo_server_connect_and_call()
+    test_http_echo_server_connect_and_call()
     test_internal_transport_rejected()
 
 

@@ -1,9 +1,14 @@
-"""Phase D regression: real stdio MCP handshake + honest CONNECTED status."""
+"""Phase D regression: real stdio/HTTP MCP handshake + honest CONNECTED status."""
 from __future__ import annotations
 
 import asyncio
+import socket
+import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,6 +72,82 @@ def test_echo_server_connect_and_call():
     asyncio.run(_run())
 
 
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def test_http_echo_server_connect_and_call():
+    from core.mcp import get_mcp_manager, mcp_sdk_available
+
+    if not mcp_sdk_available():
+        print("SKIP: mcp SDK not installed")
+        return
+
+    port = _free_port()
+    endpoint = f"http://127.0.0.1:{port}/mcp"
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            str(ROOT / "tools" / "mcp_echo_server.py"),
+            "--transport",
+            "streamable-http",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ],
+        cwd=str(ROOT),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        # Wait until the HTTP listener accepts connections.
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                err = (proc.stderr.read() or b"").decode("utf-8", errors="replace")[:500]
+                raise AssertionError(f"HTTP echo server exited early: {err}")
+            try:
+                urllib.request.urlopen(endpoint, timeout=0.5)
+            except urllib.error.HTTPError:
+                break  # server is up (MCP may reject plain GET)
+            except Exception:
+                time.sleep(0.15)
+                continue
+            break
+        else:
+            raise AssertionError("HTTP echo server did not become ready")
+
+        async def _run():
+            mgr = get_mcp_manager()
+            server = {
+                "id": "mcp_echo_http",
+                "transport": "http",
+                "enabled": True,
+                "command": "",
+                "endpoint": endpoint,
+            }
+            connected = await mgr.connect(server)
+            assert connected["ok"] is True, connected
+            assert connected["status"] == "CONNECTED"
+            assert "echo" in connected["tools"]
+            called = await mgr.call_tool(server, "echo", {"message": "HTTP ping"})
+            assert called["ok"] is True, called
+            texts = " ".join(block.get("text", "") for block in called.get("content") or [])
+            assert "HTTP ping" in texts
+            await mgr.disconnect(server["id"])
+
+        asyncio.run(_run())
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
 def test_internal_transport_rejected():
     from core.mcp import get_mcp_manager, mcp_sdk_available
 
@@ -96,5 +177,7 @@ if __name__ == "__main__":
     print("PASS: sdk availability check")
     test_echo_server_connect_and_call()
     print("PASS: echo connect/call")
+    test_http_echo_server_connect_and_call()
+    print("PASS: http echo connect/call")
     test_internal_transport_rejected()
     print("PASS: internal transport rejected")
