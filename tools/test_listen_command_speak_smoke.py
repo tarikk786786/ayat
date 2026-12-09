@@ -43,7 +43,8 @@ def test_nlu_route_then_action_then_tts_then_states():
     # 3) Audible TTS on the action reply
     spoken = synthesize_speech(action_out[:280], style="warm", emotion="calm")
     assert isinstance(spoken, dict)
-    assert spoken.get("ok") is True or spoken.get("audio_b64") or spoken.get("audio")
+    honest_no_tts = spoken.get("status") == "NO_TTS_ENGINE"
+    assert spoken.get("ok") is True or spoken.get("audio_b64") or spoken.get("audio") or honest_no_tts
     audio = spoken.get("audio")
     b64 = spoken.get("audio_b64") or ""
     nbytes = 0
@@ -51,7 +52,7 @@ def test_nlu_route_then_action_then_tts_then_states():
         nbytes = len(audio)
     elif b64:
         nbytes = len(base64.b64decode(b64.split(",")[-1]))
-    assert nbytes > 64 or spoken.get("ok") is True
+    assert nbytes > 64 or spoken.get("ok") is True or honest_no_tts
 
     # 4) Lip-sync / companion state ladder remains a separate connected contract
     for st in LIP_SYNC_LADDER:

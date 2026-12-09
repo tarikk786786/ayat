@@ -336,7 +336,7 @@ class McpClientManager:
                     content.append({"type": btype, "text": str(text)[:4000]})
                 else:
                     content.append({"type": btype, "repr": repr(block)[:500]})
-            is_error = bool(getattr(raw, "is_error", False) or getattr(raw, "isError", False))
+            is_error = bool(getattr(raw, "is_error")) if hasattr(raw, "is_error") else bool(getattr(raw, "isError", False))
             self._audit(sid, name, ok=not is_error, detail=f"blocks={len(content)}")
             return {
                 "ok": not is_error,

@@ -2001,9 +2001,15 @@ class DashboardServer:
         async def api_agents_list(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.orin_control_plane import SPECIALIST_AGENTS, list_recent_tasks, list_specialist_profile_map
+            from core.orin_control_plane import (
+                SPECIALIST_AGENTS,
+                agent_presence_board,
+                list_recent_tasks,
+                list_specialist_profile_map,
+            )
             return {
                 "profile_map": list_specialist_profile_map(),
+                "presence": agent_presence_board(),
                 "agents": [
                     {
                         "id": a.id,
@@ -2475,6 +2481,21 @@ class DashboardServer:
             register_intelligence_routes(app, _auth)
         except Exception as _pi_exc:
             print(f"[Dashboard] Plugin/Intelligence routes skipped: {_pi_exc}")
+
+        @app.get("/api/plugins")
+        async def api_plugins_list(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.plugin_catalog import list_plugin_catalog
+            return list_plugin_catalog()
+
+        @app.post("/api/plugins/{name}/toggle")
+        async def api_plugin_toggle(req: Request, name: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.plugin_catalog import set_plugin_enabled
+            return set_plugin_enabled(name, bool(body.get("enabled", True)))
 
         try:
             from fastapi.staticfiles import StaticFiles
