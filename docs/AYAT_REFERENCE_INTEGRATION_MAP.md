@@ -179,12 +179,12 @@ Evidence via GitHub API `GET /repos/{owner}/{repo}` this session. Licence = API 
 | Rank | Repo | URL | Status | Licence | What AYAT takes | Decision |
 |---|---|---|---|---|---|---|
 | 1 | AIRI | https://github.com/moeru-ai/airi | VERIFIED | MIT | Full companion loop (voice, VRM/Live2D, desktop/web) as **pattern** only | **STUDY** — do not replace AYAT backend |
-| 2 | Desktop Kanojo | https://github.com/lshhhhhhh/desktop-kanojo | check | — | Memory + desktop presence + streaming voice UX | **STUDY** |
+| 2 | Desktop Kanojo | https://github.com/lshhhhhhh/desktop-kanojo | VERIFIED | Apache-2.0 | Memory + desktop presence + streaming voice UX | **STUDY** |
 | 3 | Hannah | https://github.com/Vanth-Labs/hannah | VERIFIED | MIT | 3D humanoid + gestures + desktop overlay packaging | **ADAPT patterns** |
-| 4 | XiaokeAI | https://github.com/liupig/xiaokeai | check | — | Multi-format character (VRM/MMD/Live2D) | **STUDY** |
+| 4 | XiaokeAI | https://github.com/liupig/xiaokeai | VERIFIED | Apache-2.0 | Multi-format character (VRM/MMD/Live2D) | **STUDY** |
 | 5 | ARPAHLS/avatar | https://github.com/ARPAHLS/avatar | VERIFIED | MIT | VRM + audio-reactive motion | **ADAPT** (already in §2) |
-| 6 | Warashi | https://github.com/inni918/warashi | check | — | Proactive companion UX / barge-in | **STUDY** |
-| 7 | Skigim Mission Control | https://github.com/Skigim/mission-control | check | — | Local Windows command centre + MCP | **STUDY** vs EXE plan |
+| 6 | Warashi | https://github.com/inni918/warashi | VERIFIED | NOASSERTION | Proactive companion UX / barge-in | **STUDY** (licence unclear for vendor) |
+| 7 | Skigim Mission Control | https://github.com/Skigim/mission-control | **404** | — | Listed URL not a public repo | **NOT FOUND** — use mission-control-v2 / CapriCompanion |
 | 8 | CrewSpace | https://github.com/priyansh19/CrewSpace | VERIFIED | MIT | Office coworker layout | **ADAPT** (in tree) |
 | 9–11 | React Bits / Magic UI / Motion Primitives | — | VERIFIED prior | MIT / Commons Clause on Bits | Motion polish | **ADAPT selected** — check Commons Clause on Bits |
 | 12 | three-vrm-lip-sync | https://github.com/vlapky/three-vrm-lip-sync | VERIFIED | MIT | Audio → VRM visemes | **STUDY** (npm package uses top-level await; breaks Vite chrome87 target). AYAT drives aa/ih/ou/ee/oh from `audioLevel` in `VrmCompanion.tsx` + `@pixiv/three-vrm` |
@@ -266,3 +266,102 @@ Pattern adaptations now in tree (not full upstream vendor):
 | Code adaptation from this map | Voice engines **done**; humanoid-first CC + optional Three-VRM/lip-sync **in tree**; remaining STUDY rows as marked |
 | EXE WebView2 embed (`qtwebview2`) | Still **pending Windows** per `AYAT_DESKTOP_EXE_PLAN.md` EXE-3 |
 | Upstream automated tests | Voice neural suite run; full upstream clone suite **not** run in docs pass |
+
+## 10. Full user-listed companion / 3D / Live2D / office / UI / animation census (2026-12-09)
+
+Evidence: GitHub REST `GET /repos/{owner}/{repo}` this session. **404** rows are honest — the exact URL from the research list is not a public repo under that owner/name. Decisions respect AYAT architecture (PyQt6 shell, emerald/champagne UI, humanoid-first companion, no fake CONNECTED).
+
+| Repo | URL | Licence (API) | Functionality | Decision | AYAT destination |
+|---|---|---|---|---|---|
+| AIRI | https://github.com/moeru-ai/airi | **MIT** | Full companion voice/avatar/desktop/web | STUDY — do not replace AYAT backend | ConversationPanel + voice pipeline patterns |
+| Desktop Kanojo | https://github.com/lshhhhhhh/desktop-kanojo | **Apache-2.0** | Windows Live2D + memory + voice | STUDY | Memory + desktop presence UX |
+| Hannah | https://github.com/Vanth-Labs/hannah | **MIT** | 3D humanoid + gestures + tools | ADAPT patterns | AyatCore3D / VrmCompanion / gui companion |
+| XiaokeAI | https://github.com/liupig/xiaokeai | **Apache-2.0** | VRM/MMD/GLB/Live2D desktop pet | STUDY | Multi-format avatar research |
+| ARPAHLS Avatar | https://github.com/ARPAHLS/avatar | **MIT** | VRM overlay + lip-sync | ADAPT (see §2) | gui overlay / VRM lip-sync |
+| Warashi | https://github.com/inni918/warashi | **NOASSERTION** | Open-LLM-VTuber Live2D companion | STUDY; licence unclear for vendor | Proactive / barge-in UX |
+| Open-LLM-VTuber | https://github.com/Open-LLM-VTuber/Open-LLM-VTuber | **NOASSERTION** | Voice + Live2D VTuber stack | STUDY; licence unclear | Voice barge-in patterns |
+| Hermes Avatar | https://github.com/Nurulaev/hermes-avatar | **MIT** | VRM desktop avatar for Hermes | STUDY | VrmCompanion packaging ideas |
+| Firefly Studio | https://github.com/erishen/firefly-studio | **MIT** | 3D human desktop assistant Electron | STUDY; reject Electron shell | 3D companion UX |
+| Miko | https://github.com/onereality-ai/Miko | **GPL-3.0** | 3D companion + emotions + lip-sync | REJECT vendor (GPL); STUDY UX | Emotion/lip-sync UX notes only |
+| NovaAI | https://github.com/Click2x/NovaAI | **GPL-3.0** | Floating orb + VRM | REJECT vendor (GPL); STUDY | Orb vs SupportOrb honesty |
+| Lyra Companion | https://github.com/DFelps/lyra-companion | **null** | Local voice/memory companion | STUDY until licence | Memory loop |
+| AniCompanion | https://github.com/catsmice/AniCompanion | **NOASSERTION** | Desktop VRM agent face | STUDY | VRM expressions |
+| Tsuma | https://github.com/Rukafuu/tsuma | **NOASSERTION** | Live2D/VRM AI character | STUDY | Character control loop |
+| Persona Motion Studio | https://github.com/Seravielle-de-Lochan/persona-motion-studio | **NOASSERTION** | VRM pose/animation editor + MCP | STUDY; licence unclear | Custom gestures / VRMA |
+| XLunar AI Avatar | https://github.com/iamenahs/xlunar-ai-avatar | **NOASSERTION** | 3D avatar speech renderer | STUDY | Face/gesture renderer |
+| CapriCompanion | https://github.com/ACE07X/CapriCompanion | **MIT** | Windows local companion | STUDY | EXE + approval UX |
+| companion-desktop | https://github.com/companion-lab/companion-desktop | **MIT** | VRM overlay + plugins/MCP | STUDY | Overlay vs PyQt6 Web OS |
+| three-vrm-lip-sync | https://github.com/vlapky/three-vrm-lip-sync | **MIT** | Audio→5 visemes | STUDY (TLA breaks Vite chrome87); AYAT uses audioLevel path | VrmCompanion.tsx |
+| FRIDAY (Simanto101) | https://github.com/Simanto101/FRIDAY-Voice-Assistant | **404** | Listed URL returns API 404 | NOT FOUND as given URL | Recorded; nearby names exist under other owners — do not invent match |
+| Skigim Mission Control | https://github.com/Skigim/mission-control | **404** | Listed URL returns API 404 / search empty | NOT FOUND | Use mission-control-v2 / CapriCompanion / ant3869 for local MC patterns |
+| Three.js | https://github.com/mrdoob/three.js | **MIT** | 3D engine | ADOPT via @types/three / three dep | AyatCore3D / VrmCompanion |
+| React Three Fiber | https://github.com/pmndrs/react-three-fiber | **MIT** | React Three renderer | ADOPT | @react-three/fiber in dashboard/web |
+| Drei | https://github.com/pmndrs/drei | **MIT** | R3F helpers | ADOPT | @react-three/drei |
+| Three-VRM | https://github.com/pixiv/three-vrm | **MIT** | VRM load/animate | ADOPT | @pixiv/three-vrm |
+| TalkingHead | https://github.com/met4citizen/TalkingHead | **MIT** | Talking 3D + lip-sync | STUDY / ADAPT patterns | Face/viseme timing |
+| Avatarz | https://github.com/payner35/avatarz | **MIT** | Browser lip-sync head | STUDY | Web Audio lip-sync |
+| HeadAudio | https://github.com/met4citizen/HeadAudio | **MIT** | Audio→visemes | STUDY | Viseme processor |
+| HeadTTS | https://github.com/met4citizen/HeadTTS | **MIT** | TTS + viseme timestamps | STUDY | TTS timing vs Edge/OpenAI ladder |
+| VRM Waifu Lip Sync | https://github.com/XessX/vrm-waifu-lipsync | **MIT** | Mic-driven VRM mouth | STUDY | Mic→mouth |
+| React Three Examples | https://github.com/pmndrs/react-three-examples | **MIT** | R3F examples | STUDY | Effects reference |
+| Pixi Live2D Display | https://github.com/guansss/pixi-live2d-display | **MIT** | Live2D in web | STUDY; AYAT humanoid-first not Live2D-default | Optional later surface |
+| Cubism Web Samples | https://github.com/Live2D/CubismWebSamples | **NOASSERTION** | Official Live2D samples | STUDY; Cubism licence separate | Do not vendor Cubism SDK casually |
+| L2D Widget | https://github.com/hacxy/l2d-widget | **MIT** | Page Live2D widget | STUDY | Optional widget |
+| Live2D Web | https://github.com/Heonys/live2d-web | **MIT** | Unofficial Cubism runtime | STUDY | Web Live2D |
+| PPet | https://github.com/zenghongtu/PPet | **MIT** | Desktop Live2D pet | STUDY | Desktop pet UX |
+| CrewSpace | https://github.com/priyansh19/CrewSpace | **MIT** | AI coworker office | ADAPT in tree | OrganisationOffice |
+| Atlas | https://github.com/DCode-v05/Atlas | **null** | Agent departments | STUDY until licence | Org hierarchy |
+| Mission Control V2 | https://github.com/diosastudio/mission-control-v2 | **MIT** | Agent missions dashboard | ADAPT patterns | CommandCenter |
+| Agent Status Dashboard | https://github.com/andybaran/agent-status-dashboard | **MIT** | Agent status tiles | ADAPT in tree | CC agent tiles |
+| Mission Control Dashboard | https://github.com/crates/mission-control-dashboard | **MIT** | Ops dashboard fork | ADAPT after consolidate | Same lineage as v2 |
+| Agent Office | https://github.com/Munizada/agent-office | **MIT** | 3D office for coding agents | STUDY | 3D office viz ideas |
+| Personal Mission Control | https://github.com/ant3869/mission-control | **null** | Tasks/approvals/sessions | STUDY until licence | Ops dashboard |
+| AgentMonitor | https://github.com/Ericonaldo/AgentMonitor | **null** | Live agent activity | STUDY until licence | Monitor panel |
+| Agency | https://github.com/christag/agency | **AGPL-3.0** | Agent org interface | STUDY; REJECT casual copy (AGPL) | Pipeline stages |
+| CopilotKit | https://github.com/CopilotKit/CopilotKit | **MIT** | Agent UI / tools / approvals | STUDY / selective | Approvals UX |
+| React Flow | https://github.com/xyflow/xyflow | **MIT** | Workflow graphs | STUDY / selective | Agent graph |
+| Agno | https://github.com/agno-agi/agno | **Apache-2.0** | Multi-agent runtime | STUDY | core/tasks patterns |
+| Hermes Agent | https://github.com/NousResearch/hermes-agent | **MIT** | Autonomous agent | ADAPT selective | Hermes blueprint |
+| React Bits | https://github.com/DavidHDev/react-bits | **NOASSERTION** | Animated React components; Commons Clause caution | ADAPT selected only after licence check | Motion polish |
+| Magic UI | https://github.com/magicuidesign/magicui | **MIT** | Animated UI effects | ADAPT selected | ayat.css / MotionShell |
+| Motion Primitives | https://github.com/ibelick/motion-primitives | **MIT** | Animated primitives | ADAPT selected | Transitions |
+| Animate UI | https://github.com/imskyleen/animate-ui | **NOASSERTION** | Animated components | STUDY | UI motion |
+| Kokonut UI | https://github.com/kokonut-labs/kokonutui | **MIT** | AI chat components | STUDY | Chat chrome |
+| UI Layouts | https://github.com/ui-layouts/uilayouts | **MIT** | Interactive effects | STUDY | Effects |
+| shadcn/ui | https://github.com/shadcn-ui/ui | **MIT** | Composable UI | STUDY patterns; AYAT keeps bespoke theme | Primitives inspiration |
+| Lobe UI | https://github.com/lobehub/lobe-ui | **MIT** | AIGC UI kit | STUDY | AI app chrome |
+| Assistant UI | https://github.com/assistant-ui/assistant-ui | **MIT** | Chat/streaming/tool UI | STUDY | ConversationPanel patterns |
+| LobeHub | https://github.com/lobehub/lobehub | **NOASSERTION** | Full AI chat product | STUDY; do not merge product | Agent chat UX |
+| Open WebUI | https://github.com/open-webui/open-webui | **NOASSERTION** | Self-hosted chat UI | STUDY | Workspace UX |
+| AnythingLLM | https://github.com/Mintplex-Labs/anything-llm | **MIT** | AI workspaces/docs | STUDY | Memory/docs UX |
+| Jan | https://github.com/janhq/jan | **NOASSERTION** | Desktop AI app | STUDY | Desktop packaging UX |
+| Khoj | https://github.com/khoj-ai/khoj | **AGPL-3.0** | Personal AI knowledge | REJECT vendor (AGPL); STUDY UX | Memory search UX |
+| Dify | https://github.com/langgenius/dify | **NOASSERTION** | Visual AI workflows | STUDY | Workflow builder ideas |
+| Langflow | https://github.com/langflow-ai/langflow | **MIT** | Visual agent builder | STUDY | Agent graphs |
+| Motion | https://github.com/motiondivision/motion | **MIT** | React animation | ADOPT/ADAPT | dashboard motion |
+| GSAP | https://github.com/greensock/GSAP | **null** | Animation timelines | STUDY; check GreenSock licence for commercial | Advanced timelines |
+| React Spring | https://github.com/pmndrs/react-spring | **MIT** | Spring animations | STUDY | Natural motion |
+| Rive React | https://github.com/rive-app/rive-react | **MIT** | Interactive character UI | STUDY | 2D character polish |
+| Lottie Web | https://github.com/airbnb/lottie-web | **MIT** | Vector animations | STUDY | Micro-animations |
+| tsParticles | https://github.com/tsparticles/tsparticles | **MIT** | Particles | STUDY; SupportOrb already custom | Background only — not hero |
+| Postprocessing | https://github.com/pmndrs/postprocessing | **Zlib** | 3D bloom/glow | STUDY; avoid neon clutter | Optional VRM polish |
+| Theatre.js | https://github.com/theatre-js/theatre | **Apache-2.0** | Timeline editor | STUDY | Gesture timing |
+| Motion Canvas | https://github.com/motion-canvas/motion-canvas | **MIT** | Programmatic motion graphics | STUDY | Explainers |
+| Auto Animate | https://github.com/formkit/auto-animate | **MIT** | Auto UI transitions | STUDY / optional | List transitions |
+| React Grid Layout | https://github.com/react-grid-layout/react-grid-layout | **MIT** | Draggable widgets | STUDY / selective | Command Center widgets |
+| Dnd Kit | https://github.com/clauderic/dnd-kit | **MIT** | Drag-and-drop | STUDY | Office/kanban DnD |
+| Recharts | https://github.com/recharts/recharts | **MIT** | Charts | STUDY when needed | Monitor charts |
+| Nivo | https://github.com/plouc/nivo | **MIT** | Charts | STUDY | Analytics |
+| Apache ECharts | https://github.com/apache/echarts | **Apache-2.0** | Advanced charts | STUDY | Monitor |
+| Visx | https://github.com/airbnb/visx | **MIT** | Custom viz | STUDY | Custom charts |
+| xterm.js | https://github.com/xtermjs/xterm.js | **MIT** | Web terminal | STUDY; Terminal page already custom | Optional web terminal upgrade |
+| uibrik / UIArchives | https://uiarchives.com/collections/react-animation-libraries | **n/a (site)** | AI-agent animated React collection via MCP | STUDY; verify repo+licence before adopt | Component discovery only |
+
+### Census notes
+
+- **Already in §§1–9** rows are repeated here only so the user-facing ranked list is fully accounted in one table.
+- **GPL-3.0** (Miko, NovaAI) and **AGPL** (Agency, Khoj): study UX only — do not vendor into AYAT.
+- **Live2D default path rejected** for AYAT hero: humanoid SVG + optional Three-VRM remains primary; Live2D repos are optional later surface.
+- **Simanto101/FRIDAY-Voice-Assistant** and **Skigim/mission-control**: API **404** this session; do not invent replacements as if they were those URLs.
+- **React Bits**: API `NOASSERTION` + Commons Clause caution — adapt selected patterns only after redistribution check.
+- Test evidence for this census: API verification only; no full upstream clone suite.

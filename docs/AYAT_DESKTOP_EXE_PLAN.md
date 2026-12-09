@@ -21,7 +21,7 @@ Web-only UI for something the user can see in AYAT is incomplete.
 | EXE-2 | Local dashboard host + **Web OS Host** desktop page | **Done** — `WebOSPage` + `JarvisUI.set_web_os_url` from `main.py`; `/api/desktop/status` web mirror |
 | EXE-3 | In-Qt WebView2 embed (`qtwebview2`) on **Built-in Browser** + Web OS Host | Probe + TRY EMBED wired; **Windows runtime pending** |
 | EXE-4 | PyInstaller one-folder / one-file recipe + WebView2 runtime note | Spec + `build_windows.ps1` + `.github/workflows/windows-exe.yml` — **Windows runner build pending first green** |
-| EXE-5 | Windows smoke on user machine (GUI + browser + data write) | Pending — download CI artifact or local `build_windows.ps1` output |
+| EXE-5 | Windows smoke on user machine (GUI + browser + data write) | Checklist `packaging/smoke_windows.ps1` — **run pending on Windows** |
 
 ## Architecture choices (research-backed)
 

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && mkdir -p ../static/os/avatars && cp -n ../static/os/avatars/README.md ../static/os/avatars/README.md 2>/dev/null; printf '%s\\n' '# AYAT companion VRM (optional)' 'Place redistributable ayat.vrm here. Missing file → procedural humanoid.' > ../static/os/avatars/README.md",
+    "build": "tsc --noEmit && vite build && node scripts/ensure-avatars.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

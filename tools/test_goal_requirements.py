@@ -33,7 +33,10 @@ def req1_reference_map() -> None:
     assert "Verification log" in text or "verification log" in text.lower()
     assert "Conversation-history companion" in text or "Open-LLM-VTuber" in text
     assert "CapriCompanion" in text or "companion-desktop" in text
-    _ok("1 reference map covers mandatory repos + history appendix")
+    assert "Full user-listed companion" in text or "persona-motion-studio" in text
+    assert "three.js" in text.lower() and "TalkingHead" in text
+    assert "Skigim/mission-control" in text  # honest 404 census row
+    _ok("1 reference map covers mandatory repos + history + full census")
 
 
 def req2_command_center() -> None:

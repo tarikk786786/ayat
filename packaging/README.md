@@ -20,3 +20,15 @@
 ## CI
 
 GitHub Actions workflow `.github/workflows/windows-exe.yml` builds the onedir artifact on `windows-latest`. Download the artifact and run `AYAT.exe` on a machine with WebView2 Runtime to complete EXE-5 smoke.
+
+## Windows smoke (EXE-5)
+
+After a successful onedir build (local `build_windows.ps1` or GitHub Actions artifact `AYAT-windows-onedir`):
+
+```powershell
+.\packaging\smoke_windows.ps1
+# or
+.\packaging\smoke_windows.ps1 -ExePath .\dist\AYAT\AYAT.exe
+```
+
+Requires Windows 10/11 + WebView2 Evergreen Runtime. Exit codes: `0` soft-green (runtime + process stayed up), `1` hard fail, `2` wrong OS, `3` runtime missing.
