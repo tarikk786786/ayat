@@ -510,7 +510,7 @@ class AvatarStudioPage(_BasePage):
         look_p.body.addLayout(hrow)
         look_p.body.addWidget(
             _lbl(
-                "Licensed VRM mesh still blocked — procedural / HUD mesh only. SupportOrb stays support chrome.",
+                "Portrait-first humanoid on Command Center + this studio. Optional VRM: static/os/avatars/ayat.vrm. SupportOrb stays support chrome only.",
                 10,
                 C.TEXT_DIM,
             )
@@ -1630,27 +1630,45 @@ class CommandCenterPage(_BasePage):
         )
         self._win = win
         self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
-        companion = HoloPanel("COMPANION SUPPORT ORB", "VoiceOrbs-style · bounded")
+        companion = HoloPanel("AYAT HUMANOID COMPANION", "portrait-first · SupportOrb support-only")
         row = QHBoxLayout()
+        self._portrait = None
+        self._orb = None
+        try:
+            from gui.companion_portrait import CompanionPortraitWidget
+
+            self._portrait = CompanionPortraitWidget(260, 320)
+            row.addWidget(self._portrait)
+        except Exception as exc:
+            row.addWidget(_lbl(f"Portrait unavailable: {type(exc).__name__}", 11, C.AMB))
+        side = QVBoxLayout()
         try:
             from gui.support_orb import SupportOrbWidget
 
-            self._orb = SupportOrbWidget(96)
-            row.addWidget(self._orb)
+            self._orb = SupportOrbWidget(72)
+            side.addWidget(self._orb, 0, Qt.AlignmentFlag.AlignLeft)
         except Exception:
-            self._orb = None
-            row.addWidget(_lbl("Orb unavailable", 11, C.TEXT_DIM))
-        row.addWidget(
+            pass
+        side.addWidget(
             _lbl(
-                "Audio-reactive support chrome (emerald/champagne). Full HUD avatar stays on HOME. "
-                "Motion respects Appearance → motion profile.",
+                "Humanoid companion is the hero (hijab, blink, lip-sync, gestures). "
+                "SupportOrb is voice chrome only — never full-bleed particles. "
+                "Optional VRM: place ayat.vrm under dashboard/static/os/avatars/.",
                 11,
                 C.TEXT_MED,
-            ),
-            1,
+            )
         )
+        grow = QHBoxLayout()
+        grow.addWidget(_btn("SALAAM", lambda: self._set_companion_gesture("salaam")))
+        grow.addWidget(_btn("NAMASTE", lambda: self._set_companion_gesture("namaste")))
+        grow.addWidget(_btn("IDLE HANDS", lambda: self._set_companion_gesture("idle")))
+        grow.addWidget(_btn("HIJAB TOGGLE", self._toggle_hijab))
+        side.addLayout(grow)
+        side.addStretch(1)
+        row.addLayout(side, 1)
         companion.body.addLayout(row)
         self.body.addWidget(companion)
+        self._companion_hijab = True
         self._brain = HoloPanel("MODELS & PROVIDERS", "brain")
         self._brain_box = QVBoxLayout()
         self._brain.body.addLayout(self._brain_box)
@@ -1675,19 +1693,40 @@ class CommandCenterPage(_BasePage):
             if it.widget():
                 it.widget().deleteLater()
 
+    def _set_companion_gesture(self, gesture: str) -> None:
+        if self._portrait is not None:
+            try:
+                self._portrait.set_look(gesture=gesture)
+            except Exception:
+                pass
+
+    def _toggle_hijab(self) -> None:
+        self._companion_hijab = not getattr(self, "_companion_hijab", True)
+        if self._portrait is not None:
+            try:
+                self._portrait.set_look(hijab=self._companion_hijab)
+            except Exception:
+                pass
+
     def refresh(self) -> None:
         for box in (self._brain_box, self._agents_box, self._tasks_box, self._mcp_box):
             self._clear(box)
+        st = str(getattr(self._win, "_assistant_state", None) or getattr(self._win, "_state", "idle") or "idle")
+        level = 0.35 if st in ("listening", "speaking") else 0.08
+        if self._portrait is not None:
+            try:
+                self._portrait.set_state(st, level)
+            except Exception:
+                pass
         if self._orb is not None:
-            st = str(getattr(self._win, "_assistant_state", None) or getattr(self._win, "_state", "idle") or "idle")
             try:
                 self._orb.set_state(st, 0.15 if st in ("listening", "speaking") else 0.05)
             except Exception:
                 pass
         try:
             from core.brain_orchestrator import get_brain_status
-            st = get_brain_status() or {}
-            roles = st.get("roles") or []
+            st_brain = get_brain_status() or {}
+            roles = st_brain.get("roles") or []
             if not roles:
                 self._brain_box.addWidget(_lbl("No role payload from brain orchestrator.", 11, C.TEXT_DIM))
             for r in roles[:8]:

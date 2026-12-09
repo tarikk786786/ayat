@@ -9,7 +9,9 @@ Product plan: `docs/AYAT_JARVIS_PERSONAL_OS_PLAN.md`
 | Upstream / capability | AYAT destination | Evidence |
 |---|---|---|
 | Mission Control / agent-status patterns | Command Center + Office presence | `CommandCenter.tsx`, `OrganisationOffice.tsx`, `orin_control_plane.agent_presence_board` |
-| VoiceOrbs 7-state orb (patterns) | SupportOrb web + gui | `visual/SupportOrb.tsx`, `gui/support_orb.py` |
+| VoiceOrbs 7-state orb (patterns) | SupportOrb web + gui (support-only) | `visual/SupportOrb.tsx`, `gui/support_orb.py` |
+| Humanoid companion portrait | Web SVG + desktop QPainter | `ModestCompanionPortrait.tsx`, `gui/companion_portrait.py` |
+| Three-VRM optional mesh | Web OS when `ayat.vrm` present | `VrmCompanion.tsx` + `@pixiv/three-vrm` |
 | edge-tts neural speak | `providers/tts_edge.py` → voice_pipeline | `tools/test_human_neural_voice.py` |
 | OpenAI TTS/Whisper | `providers/tts_openai.py` | key-gated; honest unconfigured |
 | faster-whisper STT | voice_pipeline transcribe | requirements + API |
@@ -37,9 +39,9 @@ Product plan: `docs/AYAT_JARVIS_PERSONAL_OS_PLAN.md`
 | Item | Blocker |
 |---|---|
 | `xiaosuawa/QtWebView` embed | Helper + BrowserPage TRY EMBED wired; needs Windows/`qtwebview2` runtime verification |
-| Full VRM girlfriend mesh | Licensed asset + lip-sync wiring |
+| Full VRM girlfriend mesh | User must supply redistributable modest hijab VRM at `static/os/avatars/ayat.vrm` |
 | Silero as primary VAD | Flagged; not yet primary path |
-| Avatar Studio / Self-heal / Desktop Manager depth | PARTIAL in screen report |
+| Windows EXE one-file smoke | `packaging/ayat.spec` scaffolded; needs Win10/11 + WebView2 host |
 
 ## Tests run this arc
 

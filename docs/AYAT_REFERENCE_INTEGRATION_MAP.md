@@ -11,7 +11,7 @@
 | Command Center | `dashboard/web/src/components/CommandCenter.tsx` |
 | AI Organisation Office | `dashboard/web/src/components/OrganisationOffice.tsx` |
 | Agents & Tasks panel | `dashboard/web/src/components/OsWorkspaces.tsx` (`AgentsTasksPanel`) |
-| Companion / voice visual | `dashboard/web/src/visual/ParticleOrb.tsx`, `SupportOrb.tsx`, `visual/tokens.ts`, `visual/store.ts`; desktop `gui/support_orb.py` |
+| Companion / voice visual | `ModestCompanionPortrait.tsx` (hero) + optional `VrmCompanion.tsx`; SupportOrb/`ParticleOrb` support-only; desktop `gui/companion_portrait.py` + `gui/support_orb.py` |
 | App shell / nav | `dashboard/web/src/App.tsx` (`core` → Command Center, `office` → AI Office) |
 | Backend orchestration | `core/tasks/`, `core/event_bus.py`, `core/brain_orchestrator.py`, `core/capability_*.py`, `core/gemini.py` |
 | Desktop browser / EXE | `gui/` + `core/desktop_browser.py` + `core/paths.py` · plan `docs/AYAT_DESKTOP_EXE_PLAN.md` |

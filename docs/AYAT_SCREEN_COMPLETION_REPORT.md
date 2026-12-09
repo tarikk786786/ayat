@@ -9,9 +9,9 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 
 | # | Screen | Web | GUI | API / core | Status | Notes |
 |---|---|---|---|---|---|---|
-| 1 | Command Center | `CommandCenter.tsx` | `CommandCenterPage` | brain/agents/tasks/mcp/logs/memory/desktop | **DONE** | Multi-panel; companion cell only |
+| 1 | Command Center | `CommandCenter.tsx` | `CommandCenterPage` | brain/agents/tasks/mcp/logs/memory/desktop | **DONE** | Multi-panel; humanoid portrait hero + SupportOrb support-only |
 | 2 | AI Organisation Office | `OrganisationOffice.tsx` | `OrganisationOfficePage` | agents/tasks/logs + create/approve | **DONE** | Depts + kanban + delegate + collaboration event history |
-| 3 | Home / HUD avatar | `AyatCore3D` | HUD home | Live session | **PARTIAL** | Procedural web; mesh desktop; orb support-only; VRM licensed asset blocked |
+| 3 | Home / HUD avatar | `AyatCore3D` + `ModestCompanionPortrait` | `CompanionPortraitWidget` + HUD | Live session | **DONE** (mesh PARTIAL) | Portrait-first dual-surface; optional Three-VRM; licensed hijab VRM still user-supplied |
 | 4 | Avatar Studio | `AvatarStudioPanel` | `AvatarStudioPage` | outfit/gesture/state | **DONE** | Dual-surface; VRM still gated |
 | 5 | AI Brain | `BrainPanel` | `AIBrainPage` | `/api/brain/status` | **DONE** | |
 | 6 | Voice Studio | `VoiceStudioPanel` | `VoiceStudioPage` | synthesize/transcribe/diagnostics | **DONE** | Human neural ladder |
@@ -59,7 +59,7 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 
 ## Remaining highest leverage (honest blockers)
 
-1. Windows `qtwebview2` embed runtime verification (EXE-3) — needs Windows host + package  
-2. Licensed **persona-fitting** VRM companion mesh — hijab VRoid models forbid redistribution; CC0 packs are wrong persona; keep procedural + SupportOrb support-only until user supplies a redistributable mesh  
+1. Windows `qtwebview2` embed + `packaging/ayat.spec` EXE smoke (EXE-3/4/5) — needs Windows 10/11 host + WebView2 runtime  
+2. Licensed **persona-fitting** VRM companion mesh — place redistributable `ayat.vrm` under `dashboard/static/os/avatars/`; portrait-first humanoid already ships dual-surface without it  
 3. Hardware-mic Playwright capture smoke (browser permission + device) — mic-free listen→act→speak smoke is green (`tools/test_listen_command_speak_smoke.py`)  
 

@@ -84,7 +84,13 @@ def test_companion_persona_markers():
     assert "AUTH REQUIRED" in app
     assert "/api/dev/session" in app
     assert "SupportOrb" in app and "AyatCore3D" in app
-    print("PASS  girlfriend-companion persona + auth honesty + orb support")
+    portrait = (ROOT / "dashboard/web/src/visual/ModestCompanionPortrait.tsx").read_text(encoding="utf-8")
+    assert "modest-humanoid" in portrait
+    assert (ROOT / "gui/companion_portrait.py").is_file()
+    cc = (ROOT / "gui/pages.py").read_text(encoding="utf-8")
+    assert "AYAT HUMANOID COMPANION" in cc
+    assert "CompanionPortraitWidget" in cc
+    print("PASS  girlfriend-companion persona + auth honesty + orb support + humanoid dual-surface")
 
 
 if __name__ == "__main__":
