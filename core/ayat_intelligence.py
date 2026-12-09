@@ -310,3 +310,24 @@ def register_intelligence_routes(app: FastAPI, auth_fn: Any) -> None:
             return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
         from core.evolve.reporting import generate_weekly_research_report
         return generate_weekly_research_report(limit=limit)
+
+    @app.get("/api/intelligence/security-audit")
+    async def api_intel_security_audit(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.self_engineering import security_audit
+        return security_audit()
+
+    @app.get("/api/intelligence/performance")
+    async def api_intel_performance(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.self_engineering import runtime_performance_snapshot
+        return runtime_performance_snapshot()
+
+    @app.get("/api/intelligence/diagnostics")
+    async def api_intel_diagnostics(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.self_engineering import run_self_diagnostics
+        return run_self_diagnostics()

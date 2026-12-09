@@ -89,3 +89,22 @@ def generate_weekly_research_report(
         "entries": entries,
         "markdown": "\n".join(lines),
     }
+
+
+def write_weekly_research_report(
+    *,
+    output_dir: Path | None = None,
+    candidates: list[dict[str, Any]] | None = None,
+    limit: int = 20,
+    db_path: Path = DB_PATH,
+) -> dict[str, Any]:
+    """Persist weekly research Markdown digest under reports/ (never auto-installs code)."""
+    from core.paths import data_dir
+
+    report = generate_weekly_research_report(candidates=candidates, limit=limit, db_path=db_path)
+    out_dir = Path(output_dir) if output_dir is not None else (data_dir() / "reports")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y-%m-%d")
+    out_path = out_dir / f"{stamp}-weekly-research-digest.md"
+    out_path.write_text(report["markdown"] + "\n", encoding="utf-8")
+    return {**report, "path": str(out_path)}

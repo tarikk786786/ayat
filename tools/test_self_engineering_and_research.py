@@ -80,10 +80,37 @@ def test_continuous_research_weekly_report() -> None:
     assert report["entries"][1]["recommended_phase"] == "reject_license_or_risk"
     assert "| Candidate |" in report["markdown"]
     assert "https://github.com/SYSTRAN/faster-whisper" in report["markdown"]
+
+    from core.evolve.reporting import write_weekly_research_report
+    with tempfile.TemporaryDirectory() as tmp_rep:
+        written = write_weekly_research_report(output_dir=Path(tmp_rep), candidates=sample)
+        assert Path(written["path"]).is_file()
     print("PASS: continuous research weekly report")
+
+
+def test_security_deadcode_and_diagnostics() -> None:
+    from core.self_engineering import (
+        audit_unused_imports,
+        run_self_diagnostics,
+        runtime_performance_snapshot,
+        security_audit,
+    )
+
+    sec = security_audit(ROOT)
+    assert isinstance(sec["findings"], list)
+    assert sec["high_severity_count"] == 0, f"Unexpected high security findings: {sec['findings']}"
+    unused = audit_unused_imports(ROOT, limit=25)
+    assert isinstance(unused["unused_imports"], list)
+    perf = runtime_performance_snapshot()
+    assert perf["ok"] is True and perf.get("process_rss_mb", 0) > 0
+    diag = run_self_diagnostics(ROOT)
+    assert diag["ok"] is True
+    assert diag["repository"]["module_count"] >= 40
+    print(f"PASS: security audit (0 high), perf (RSS={perf.get('process_rss_mb')} MB), self-diagnostics")
 
 
 if __name__ == "__main__":
     test_self_engineering_scan_and_safety_modes()
     test_continuous_research_weekly_report()
+    test_security_deadcode_and_diagnostics()
     print("\nALL M10-M11 SELF-ENGINEERING & RESEARCH TESTS PASSED")

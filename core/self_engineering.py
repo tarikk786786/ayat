@@ -45,29 +45,37 @@ def _python_modules(root: Path) -> dict[str, Path]:
     return modules
 
 
-def _extract_internal_imports(py_file: Path, top_packages: set[str]) -> tuple[list[str], str]:
+def _extract_internal_imports(py_file: Path, top_packages: set[str]) -> tuple[list[tuple[str, bool]], str]:
     try:
         src = py_file.read_text(encoding="utf-8", errors="replace")
         tree = ast.parse(src, filename=str(py_file))
     except SyntaxError as exc:
         return [], f"SyntaxError: {exc.msg} (line {exc.lineno})"
 
-    deps: list[str] = []
-    for node in ast.walk(tree):
+    deps: list[tuple[str, bool]] = []
+
+    def _walk(node: ast.AST, in_try: bool) -> None:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 head = alias.name.split(".", 1)[0]
                 if head in top_packages:
-                    deps.append(alias.name)
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    deps.append((alias.name, in_try))
+            return
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             head = node.module.split(".", 1)[0]
             if head in top_packages:
                 if "." not in node.module:
                     for alias in node.names:
                         if alias.name != "*":
-                            deps.append(f"{node.module}.{alias.name}")
+                            deps.append((f"{node.module}.{alias.name}", in_try))
                 else:
-                    deps.append(node.module)
+                    deps.append((node.module, in_try))
+            return
+        next_try = in_try or isinstance(node, ast.Try)
+        for child in ast.iter_child_nodes(node):
+            _walk(child, next_try)
+
+    _walk(tree, False)
     return deps, ""
 
 
@@ -85,6 +93,7 @@ def scan_repository(root: Path | None = None) -> dict[str, Any]:
     dependency_graph: dict[str, list[str]] = {}
     inbound_count: dict[str, int] = defaultdict(int)
     broken_imports: list[dict[str, str]] = []
+    optional_missing: list[dict[str, str]] = []
     syntax_errors: list[dict[str, str]] = []
     stems: dict[str, list[str]] = defaultdict(list)
 
@@ -95,7 +104,12 @@ def scan_repository(root: Path | None = None) -> dict[str, Any]:
         if syn_err:
             syntax_errors.append({"module": mod_name, "file": rel_path, "error": syn_err})
         cleaned_deps: list[str] = []
-        for target in sorted(set(deps)):
+        # Deduplicate preserving strict (unguarded) status if any occurrence is unguarded
+        target_optional: dict[str, bool] = {}
+        for target, opt in deps:
+            target_optional[target] = target_optional.get(target, True) and opt
+        for target in sorted(target_optional):
+            is_optional = target_optional[target]
             # Resolve either full submodule/package path or a parent .py file (symbol import)
             parent = target.rsplit(".", 1)[0] if "." in target else ""
             resolved = (
@@ -110,11 +124,15 @@ def scan_repository(root: Path | None = None) -> dict[str, Any]:
                 if parent:
                     inbound_count[parent] += 1
             else:
-                broken_imports.append({
+                entry = {
                     "source_module": mod_name,
                     "file": rel_path,
                     "missing_import": target,
-                })
+                }
+                if is_optional:
+                    optional_missing.append(entry)
+                else:
+                    broken_imports.append(entry)
         dependency_graph[mod_name] = cleaned_deps
 
     duplicate_stems = {
@@ -141,6 +159,7 @@ def scan_repository(root: Path | None = None) -> dict[str, Any]:
         "edge_count": sum(len(v) for v in dependency_graph.values()),
         "syntax_errors": syntax_errors,
         "broken_imports": broken_imports,
+        "optional_missing_imports": optional_missing,
         "duplicate_stems": duplicate_stems,
         "disconnected_core_modules": disconnected,
         "dependency_graph": dependency_graph,
@@ -232,4 +251,144 @@ def plan_or_execute_improvement(
         "title": title,
         "target_files": targets,
         "writes_permitted": True,
+    }
+
+
+_HARDCODED_SECRET_PATTERNS = (
+    ("OpenAI/API token", re.compile(r"""['"](sk-[A-Za-z0-9_\-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{25,})['"]""")),
+)
+
+
+def audit_unused_imports(root: Path | None = None, *, limit: int = 50) -> dict[str, Any]:
+    """Detect module-level imports never referenced anywhere in the file AST."""
+    repo = Path(root) if root is not None else app_dir()
+    modules = _python_modules(repo)
+    findings: list[dict[str, Any]] = []
+
+    for _mod, py_file in sorted(modules.items()):
+        rel = py_file.relative_to(repo).as_posix()
+        try:
+            src = py_file.read_text(encoding="utf-8", errors="replace")
+            tree = ast.parse(src, filename=str(py_file))
+        except SyntaxError:
+            continue
+        imported: list[tuple[str, int]] = []
+        used_names: set[str] = set()
+        for node in tree.body:
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    bound = (alias.asname or alias.name.split(".", 1)[0]).strip()
+                    imported.append((bound, node.lineno))
+            elif isinstance(node, ast.ImportFrom) and node.module != "__future__":
+                for alias in node.names:
+                    if alias.name != "*":
+                        bound = (alias.asname or alias.name).strip()
+                        imported.append((bound, node.lineno))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Store):
+                used_names.add(node.id)
+            elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                used_names.add(node.value.id)
+        for name, lineno in imported:
+            if name not in used_names and not name.startswith("_"):
+                findings.append({"file": rel, "line": lineno, "symbol": name})
+                if len(findings) >= limit:
+                    break
+        if len(findings) >= limit:
+            break
+
+    return {"ok": True, "count": len(findings), "unused_imports": findings}
+
+
+def security_audit(root: Path | None = None, *, limit: int = 40) -> dict[str, Any]:
+    """Static security audit for hardcoded secret patterns and subprocess shell=True across source."""
+    repo = Path(root) if root is not None else app_dir()
+    findings: list[dict[str, Any]] = []
+    scan_files: list[Path] = []
+    for top in _SCAN_ROOTS:
+        base = repo / top
+        if base.exists():
+            scan_files.extend(p for p in base.rglob("*.py") if "__pycache__" not in p.parts)
+
+    for py_file in scan_files:
+        rel = py_file.relative_to(repo).as_posix()
+        try:
+            lines = py_file.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for lineno, line in enumerate(lines, 1):
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            for label, rx in _HARDCODED_SECRET_PATTERNS:
+                if rx.search(line):
+                    findings.append({"severity": "HIGH", "kind": label, "file": rel, "line": lineno})
+            if "shell=True" in line and not stripped.startswith(("r'", 'r"', "#")):
+                findings.append({"severity": "MEDIUM", "kind": "subprocess_shell_true", "file": rel, "line": lineno})
+            if len(findings) >= limit:
+                break
+        if len(findings) >= limit:
+            break
+
+    high_count = sum(1 for f in findings if f["severity"] == "HIGH")
+    return {
+        "ok": high_count == 0,
+        "high_severity_count": high_count,
+        "finding_count": len(findings),
+        "findings": findings,
+    }
+
+
+def runtime_performance_snapshot() -> dict[str, Any]:
+    """Real process & host resource telemetry via psutil (no fabricated numbers)."""
+    import os
+    snapshot: dict[str, Any] = {"ok": True, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    try:
+        import psutil
+        proc = psutil.Process(os.getpid())
+        mem = proc.memory_info()
+        vm = psutil.virtual_memory()
+        snapshot.update({
+            "process_rss_mb": round(mem.rss / (1024 * 1024), 2),
+            "process_threads": proc.num_threads(),
+            "cpu_percent": psutil.cpu_percent(interval=None),
+            "system_ram_used_pct": vm.percent,
+            "system_ram_available_gb": round(vm.available / (1024 ** 3), 2),
+        })
+    except Exception as exc:
+        snapshot["psutil_error"] = str(exc)
+
+    try:
+        from core.paths import data_dir
+        ddir = data_dir()
+        dbs = {}
+        for db_name in ("ayat_os.db", "ayat_logs.db"):
+            p = ddir / "memory" / db_name
+            if p.is_file():
+                dbs[db_name] = round(p.stat().st_size / 1024.0, 1)
+        snapshot["db_sizes_kb"] = dbs
+    except Exception:
+        pass
+    return snapshot
+
+
+def run_self_diagnostics(root: Path | None = None) -> dict[str, Any]:
+    """Unified repository + security + dead-import + runtime telemetry report."""
+    repo_report = scan_repository(root)
+    sec_report = security_audit(root)
+    unused_report = audit_unused_imports(root, limit=30)
+    perf_report = runtime_performance_snapshot()
+    return {
+        "ok": bool(repo_report.get("ok")) and bool(sec_report.get("ok")),
+        "repository": {
+            "module_count": repo_report["module_count"],
+            "edge_count": repo_report["edge_count"],
+            "syntax_errors": repo_report["syntax_errors"],
+            "broken_imports": repo_report["broken_imports"],
+            "duplicate_stems_count": len(repo_report["duplicate_stems"]),
+            "disconnected_core_modules_count": len(repo_report["disconnected_core_modules"]),
+        },
+        "security": sec_report,
+        "unused_imports_sample": unused_report,
+        "performance": perf_report,
     }
