@@ -1,43 +1,116 @@
-# Recovered repository links (AYAT conversation transcript)
+# Recovered repository links
 
-Source: cloud agent transcript `bc-ba493ba5-d3e0-4f29-a26d-3445520478b5`  
-Scanned: 2026-12-09 (Asia/Calcutta) · ~2.94 MB JSON · **98** unique `github.com/.../...` URLs
+Source transcript:
+`/tmp/cursor/cloud-agent-transcripts/2026-12-09T06-59-36Z-7ea6/bc-ba493ba5-d3e0-4f29-a26d-3445520478b5/transcript.json`
 
-## Mandatory list (user goal) — all present in history except avatar mesh hosts
+Extraction scope: `role` ∈ {`user`, `assistant`} message fields (`text`, `thinking`). Tool-result messages were not counted as URL sources.
 
-| # | URL | In transcript |
-|---|---|---|
-| 1 | https://github.com/priyansh19/CrewSpace | yes |
-| 2 | https://github.com/DCode-v05/Atlas | yes |
-| 3 | https://github.com/diosastudio/mission-control-v2 | yes |
-| 4 | https://github.com/crates/mission-control-dashboard | yes |
-| 5 | https://github.com/christag/agency | yes |
-| 6 | https://github.com/andybaran/agent-status-dashboard | yes |
-| 7 | https://github.com/ARPAHLS/avatar | yes |
-| 8 | Voice_Blobs / Blob 2 / VoiceOrbs | **not as exact `Voice_Blobs` URL** — closest recovered/verified: https://github.com/amunozdev/voiceorbs ; https://github.com/OrbitingBucket/voice-orb-visualizer |
-| 9 | Milady / Obefree / Lochara / Ekza | Lochara: https://github.com/ANonABento/lochara · Milady avatars: https://github.com/milady-ai/avatars · Milady app: https://github.com/milady-ai/milady · Obefree/Ekza: **not found as github.com URLs in this transcript** (continue search) |
-| 10 | https://github.com/agno-agi/agno | yes |
-| 11 | https://github.com/langchain-ai/langgraph | yes |
-| 12 | https://github.com/NousResearch/hermes-agent | yes |
-| 13 | https://github.com/crewAIInc/crewAI | yes |
-| 14–21 | tauri, wry, WebView2Samples, WebView2Browser, pywebview, cef, servo, playwright | yes |
+## Message scan count
 
-## Additional recovered (high relevance to dashboard / desktop / voice)
+| Metric | Count |
+|--------|------:|
+| Total messages in transcript | 1073 |
+| User messages | 14 |
+| Assistant messages | 629 |
+| Tool messages (skipped for URL extraction) | 430 |
+| User + assistant messages scanned for URLs | 643 |
 
-- https://github.com/xiaosuawa/QtWebView / QtWebView2
-- https://github.com/CefView/QCefView
-- https://github.com/livekit/agents
-- https://github.com/OHF-Voice/piper1-gpl
-- https://github.com/snakers4/silero-vad
-- https://github.com/dscripka/openWakeWord
-- https://github.com/microsoft/playwright-mcp
-- https://github.com/modelcontextprotocol/specification
-- https://github.com/BerriAI/litellm
-- https://github.com/All-Hands-AI/OpenHands
-- https://github.com/0pen-Sourcer/Hearth
+## Deduplicated repository URLs (25)
+
+No `gitlab.com` (or other GitLab host) repository URLs appeared in user/assistant messages.
+
+1. https://github.com/0pen-Sourcer/Hearth
+2. https://github.com/agno-agi/agno
+3. https://github.com/andybaran/agent-status-dashboard
+4. https://github.com/ARPAHLS/avatar
+5. https://github.com/beeware/briefcase
+6. https://github.com/christag/agency
+7. https://github.com/chromiumembedded/cef
+8. https://github.com/crates/mission-control-dashboard
+9. https://github.com/crewAIInc/crewAI
+10. https://github.com/DCode-v05/Atlas
+11. https://github.com/diosastudio/mission-control-v2
+12. https://github.com/langchain-ai/langgraph
+13. https://github.com/microsoft/playwright
+14. https://github.com/MicrosoftEdge/WebView2Browser
+15. https://github.com/MicrosoftEdge/WebView2Samples
+16. https://github.com/NousResearch/hermes-agent
+17. https://github.com/Nuitka/Nuitka
+18. https://github.com/priyansh19/CrewSpace
+19. https://github.com/pyinstaller/pyinstaller
+20. https://github.com/r0x0r/pywebview
+21. https://github.com/servo/servo
+22. https://github.com/tarikk786786/ayat
+23. https://github.com/tauri-apps/tauri
+24. https://github.com/tauri-apps/wry
+25. https://github.com/xiaosuawa/QtWebView
+
+### By origin in this transcript
+
+**User-supplied mandatory research list** (message `user#1058`):
+
+- https://github.com/priyansh19/CrewSpace
+- https://github.com/DCode-v05/Atlas
+- https://github.com/diosastudio/mission-control-v2
+- https://github.com/crates/mission-control-dashboard
+- https://github.com/christag/agency
+- https://github.com/andybaran/agent-status-dashboard
+- https://github.com/ARPAHLS/avatar
+- https://github.com/agno-agi/agno
+- https://github.com/langchain-ai/langgraph
+- https://github.com/NousResearch/hermes-agent
+- https://github.com/crewAIInc/crewAI
+- https://github.com/tauri-apps/tauri
+- https://github.com/tauri-apps/wry
+- https://github.com/MicrosoftEdge/WebView2Samples
+- https://github.com/MicrosoftEdge/WebView2Browser
+- https://github.com/r0x0r/pywebview
+- https://github.com/chromiumembedded/cef
+- https://github.com/servo/servo
+- https://github.com/microsoft/playwright
+
+**Assistant-mentioned (also in user/assistant text):**
+
+- https://github.com/tarikk786786/ayat
+- https://github.com/r0x0r/pywebview (also user)
 - https://github.com/pyinstaller/pyinstaller
 - https://github.com/Nuitka/Nuitka
+- https://github.com/0pen-Sourcer/Hearth
 - https://github.com/beeware/briefcase
-- User repos: `tarikk786786/ayat`, `agentic-os-personal`, `dazy-ai`, `dazy-core`, `brainai`, etc.
+- https://github.com/xiaosuawa/QtWebView
 
-Full deduped dump lives in git history of this file’s generation run; integration decisions go in `docs/AYAT_REFERENCE_INTEGRATION_MAP.md`.
+## Notes: Voice_Blobs / Milady VRM / Obefree / Lochara / Ekza
+
+Exact GitHub/GitLab URLs for these names were **not found** in user or assistant messages in this transcript.
+
+They appear only once, in `user#1058`, as research instructions (not links):
+
+> 8. Research the exact Voice_Blobs / Blob 2 and VoiceOrbs repositories from our previous conversations.
+> 9. Research the previously supplied Milady VRM, Obefree CC0 humanoid, Lochara robot-maid and Ekza Studio references.
+
+Closest related URL that *is* present in the same section: https://github.com/ARPAHLS/avatar
+
+## Named-mention checklist
+
+| Mention | Hits in user/assistant | Exact repo URL in this transcript |
+|---------|-----------------------:|-----------------------------------|
+| Voice_Blobs | 1 | **none** |
+| Blob 2 | 1 | **none** |
+| VoiceOrbs | 1 | **none** |
+| Milady | 1 | **none** |
+| Obefree | 1 | **none** |
+| Lochara | 1 | **none** |
+| Ekza | 1 | **none** |
+| CrewSpace | 2 | https://github.com/priyansh19/CrewSpace |
+| Atlas | 2 | https://github.com/DCode-v05/Atlas |
+| mission-control | 4 | https://github.com/diosastudio/mission-control-v2 ; https://github.com/crates/mission-control-dashboard |
+| agno | 4 | https://github.com/agno-agi/agno |
+| langgraph | ≥1 | https://github.com/langchain-ai/langgraph |
+| hermes | ≥1 | https://github.com/NousResearch/hermes-agent |
+| crewAI | ≥1 | https://github.com/crewAIInc/crewAI |
+| tauri | ≥1 | https://github.com/tauri-apps/tauri (+ wry) |
+| WebView2 | many | https://github.com/MicrosoftEdge/WebView2Samples ; https://github.com/MicrosoftEdge/WebView2Browser |
+| pywebview | many | https://github.com/r0x0r/pywebview |
+| CEF | several | https://github.com/chromiumembedded/cef |
+| servo | 2 | https://github.com/servo/servo |
+| playwright | many | https://github.com/microsoft/playwright |
