@@ -296,6 +296,73 @@ def sync_task_runtime_status(task_id: str, runtime_task: dict, db_path: Path = D
     finally:
         conn.close()
 
+def agent_presence_board(
+    stale_seconds: float = 600.0,
+    db_path: Path = DB_PATH,
+) -> list[dict[str, Any]]:
+    """Derive per-agent presence from recent tasks (agent-status-dashboard pattern).
+
+    Status vocabulary (honest, derived — never fake CONNECTED):
+    working | waiting | completed | idle | blocked | error | idle (stale)
+    """
+    tasks = list_recent_tasks(limit=80, db_path=db_path)
+    now = time.time()
+    by_agent: dict[str, list[dict[str, Any]]] = {ag.id: [] for ag in SPECIALIST_AGENTS}
+    for t in tasks:
+        aid = str(t.get("agent_id") or "").upper()
+        if aid in by_agent:
+            by_agent[aid].append(t)
+
+    board: list[dict[str, Any]] = []
+    for ag in SPECIALIST_AGENTS:
+        rows = by_agent.get(ag.id) or []
+        latest = rows[0] if rows else None
+        status = "idle"
+        task_name = None
+        task_id = None
+        updated_at = None
+        stale = False
+        if latest:
+            task_name = latest.get("title")
+            task_id = latest.get("id")
+            updated_at = float(latest.get("created_at") or 0)
+            raw = str(latest.get("status") or "").upper()
+            if "ERROR" in raw or "FAILED" in raw:
+                status = "error"
+            elif "WAITING" in raw or "APPROVAL" in raw:
+                status = "waiting"
+            elif "BLOCK" in raw or "DENIED" in raw:
+                status = "blocked"
+            elif raw in ("COMPLETED", "DONE", "SUCCESS"):
+                status = "completed"
+            elif raw in ("QUEUED", "RUNNING", "DISPATCHED", "IN_PROGRESS", "ACTIVE"):
+                status = "working"
+            else:
+                status = "idle"
+            if status == "working" and updated_at and (now - updated_at) > stale_seconds:
+                status = "idle"
+                stale = True
+        profile, note = task_engine_profile_for(ag.id)
+        board.append(
+            {
+                "id": ag.id,
+                "name": ag.name,
+                "role": ag.role,
+                "access": ag.access,
+                "max_autonomy_level": ag.max_autonomy_level,
+                "status": status,
+                "stale": stale,
+                "task_name": task_name,
+                "task_id": task_id,
+                "updated_at": updated_at,
+                "task_engine_profile": profile,
+                "profile_note": note,
+                "task_count": len(rows),
+            }
+        )
+    return board
+
+
 def list_recent_tasks(limit: int = 15, db_path: Path = DB_PATH) -> list[dict[str, Any]]:
     conn = _init_db(db_path)
     try:

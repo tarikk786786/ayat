@@ -198,13 +198,19 @@ export const CommandCenter: React.FC<Props> = ({
                   key={a.id}
                   type="button"
                   className="ayat-cc-agent"
-                  onClick={() => onOpenSection('agents')}
+                  onClick={() => onOpenSection('office')}
                 >
                   <div className="ayat-cc-row-title">{a.name || a.id}</div>
                   <div className="ayat-cc-row-meta">{a.role || a.profile || 'specialist'}</div>
-                  <div style={{ color: statusColor(a.status || a.state), fontSize: 11 }}>
-                    {a.status || a.state || 'REGISTERED'}
+                  <div style={{ color: statusColor(a.status || a.state), fontSize: 11, fontWeight: 700 }}>
+                    {String(a.status || a.state || 'idle').toUpperCase()}
+                    {a.stale ? ' (STALE)' : ''}
                   </div>
+                  {a.task_name && (
+                    <div className="ayat-cc-row-meta" style={{ marginTop: 4 }}>
+                      {String(a.task_name).slice(0, 64)}
+                    </div>
+                  )}
                 </button>
               ))}
             </div>

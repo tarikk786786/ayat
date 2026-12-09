@@ -175,7 +175,43 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, onError }) =>
               <div className="ayat-cc-row-meta">
                 ID {selectedAgent.id} · {selectedAgent.role || selectedAgent.profile || 'specialist'}
               </div>
-              {selectedAgent.description && <p style={{ fontSize: 13, color: '#C7C0B0' }}>{selectedAgent.description}</p>}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: '0.06em',
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    background: 'rgba(197,164,109,0.15)',
+                    color:
+                      selectedAgent.status === 'working'
+                        ? '#38B889'
+                        : selectedAgent.status === 'waiting'
+                          ? '#D9A441'
+                          : selectedAgent.status === 'error' || selectedAgent.status === 'blocked'
+                            ? '#D9534F'
+                            : '#C7C0B0',
+                  }}
+                >
+                  {String(selectedAgent.status || 'idle').toUpperCase()}
+                  {selectedAgent.stale ? ' · STALE' : ''}
+                </span>
+                {selectedAgent.task_engine_profile && (
+                  <span className="ayat-cc-row-meta">profile {selectedAgent.task_engine_profile}</span>
+                )}
+              </div>
+              {selectedAgent.task_name && (
+                <div className="ayat-cc-row">
+                  <div>
+                    <div className="ayat-cc-row-title">Current task</div>
+                    <div className="ayat-cc-row-meta">{selectedAgent.task_name}</div>
+                  </div>
+                </div>
+              )}
+              {selectedAgent.profile_note && (
+                <p style={{ fontSize: 12, color: '#8E9994', margin: 0 }}>{selectedAgent.profile_note}</p>
+              )}
               <pre className="ayat-cc-pre">{JSON.stringify(selectedAgent, null, 2).slice(0, 1200)}</pre>
               <div className="ayat-cc-cell-h">Assigned / recent tasks</div>
               {!agentTasks.length ? (

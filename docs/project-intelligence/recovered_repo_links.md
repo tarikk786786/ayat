@@ -81,26 +81,29 @@ No `gitlab.com` (or other GitLab host) repository URLs appeared in user/assistan
 
 ## Notes: Voice_Blobs / Milady VRM / Obefree / Lochara / Ekza
 
-Exact GitHub/GitLab URLs for these names were **not found** in user or assistant messages in this transcript.
+Exact URLs were **not in the transcript text**, but follow-up research resolved:
 
-They appear only once, in `user#1058`, as research instructions (not links):
+| Name | Resolved URL | Licence |
+|---|---|---|
+| Voice_Blobs (+ Blob 2 dir) | https://github.com/ShejalPandey/Voice_Blobs (`blob2/`) | **None declared** — patterns only |
+| VoiceOrbs | https://github.com/amunozdev/voiceorbs | **MIT** — adapted as `SupportOrb` |
+| Lochara | https://github.com/ANonABento/lochara | MIT |
+| Milady avatars / app | https://github.com/milady-ai/avatars · https://github.com/milady-ai/milady | check assets / MIT app |
+| Obefree CC0 / Ekza Studio | **still not found** as public GitHub repos | — |
 
-> 8. Research the exact Voice_Blobs / Blob 2 and VoiceOrbs repositories from our previous conversations.
-> 9. Research the previously supplied Milady VRM, Obefree CC0 humanoid, Lochara robot-maid and Ekza Studio references.
-
-Closest related URL that *is* present in the same section: https://github.com/ARPAHLS/avatar
+Closest related URL that *is* present in the transcript section: https://github.com/ARPAHLS/avatar
 
 ## Named-mention checklist
 
-| Mention | Hits in user/assistant | Exact repo URL in this transcript |
-|---------|-----------------------:|-----------------------------------|
-| Voice_Blobs | 1 | **none** |
-| Blob 2 | 1 | **none** |
-| VoiceOrbs | 1 | **none** |
-| Milady | 1 | **none** |
-| Obefree | 1 | **none** |
-| Lochara | 1 | **none** |
-| Ekza | 1 | **none** |
+| Mention | Hits in user/assistant | Exact repo URL in this transcript | Post-research |
+|---------|-----------------------:|-----------------------------------|---|
+| Voice_Blobs | 1 | **none** | https://github.com/ShejalPandey/Voice_Blobs |
+| Blob 2 | 1 | **none** | `Voice_Blobs/blob2/` (not a separate repo) |
+| VoiceOrbs | 1 | **none** | https://github.com/amunozdev/voiceorbs |
+| Milady | 1 | **none** | milady-ai/* (external research) |
+| Obefree | 1 | **none** | **NOT FOUND** |
+| Lochara | 1 | **none** | https://github.com/ANonABento/lochara |
+| Ekza | 1 | **none** | **NOT FOUND** |
 | CrewSpace | 2 | https://github.com/priyansh19/CrewSpace |
 | Atlas | 2 | https://github.com/DCode-v05/Atlas |
 | mission-control | 4 | https://github.com/diosastudio/mission-control-v2 ; https://github.com/crates/mission-control-dashboard |

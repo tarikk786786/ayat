@@ -1590,20 +1590,17 @@ class DashboardServer:
         async def api_agents_list(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.orin_control_plane import SPECIALIST_AGENTS, list_recent_tasks, list_specialist_profile_map
+            from core.orin_control_plane import (
+                agent_presence_board,
+                list_recent_tasks,
+                list_specialist_profile_map,
+            )
+            presence = agent_presence_board()
             return {
                 "profile_map": list_specialist_profile_map(),
-                "agents": [
-                    {
-                        "id": a.id,
-                        "name": a.name,
-                        "role": a.role,
-                        "access": a.access,
-                        "max_autonomy_level": a.max_autonomy_level,
-                    }
-                    for a in SPECIALIST_AGENTS
-                ],
+                "agents": presence,
                 "recent_tasks": list_recent_tasks(limit=25),
+                "presence_note": "Statuses derived from recent ORIN tasks (working/waiting/idle/stale) — never fake CONNECTED.",
             }
 
         @app.get("/api/tasks")

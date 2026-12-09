@@ -181,6 +181,16 @@ def test_desktop_paths_and_browser():
     test_desktop_browser_probe_is_honest()
 
 
+def test_agent_presence_board():
+    from tools.test_agent_presence import (
+        test_presence_board_idle_when_no_tasks,
+        test_presence_board_waiting_after_sensitive_task,
+    )
+
+    test_presence_board_idle_when_no_tasks()
+    test_presence_board_waiting_after_sensitive_task()
+
+
 def test_integration_honesty():
     from tools.test_integration_honesty import (
         test_agent_profile_mapping_is_honest,
@@ -290,6 +300,7 @@ if __name__ == "__main__":
         test_capability_lifecycle,
         test_memory_facade_and_routing,
         test_desktop_paths_and_browser,
+        test_agent_presence_board,
     ]
     for fn in tests:
         fn()

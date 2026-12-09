@@ -1512,9 +1512,17 @@ class CommandCenterPage(_BasePage):
         except Exception as exc:
             self._brain_box.addWidget(_lbl(f"Brain unavailable: {type(exc).__name__}", 11, C.AMB))
         try:
-            from core.orin_control_plane import SPECIALIST_AGENTS, list_recent_tasks
-            for ag in SPECIALIST_AGENTS:
-                self._agents_box.addWidget(DataRow(ag.id, f"{ag.name} · {ag.role}"))
+            from core.orin_control_plane import agent_presence_board, list_recent_tasks
+            for ag in agent_presence_board():
+                label = f"{ag.get('status', 'idle').upper()}"
+                if ag.get("stale"):
+                    label += " (STALE)"
+                if ag.get("task_name"):
+                    label += f" · {str(ag['task_name'])[:40]}"
+                colour = "AMB" if ag.get("status") in ("waiting", "blocked") else (
+                    "GREEN" if ag.get("status") == "working" else None
+                )
+                self._agents_box.addWidget(DataRow(str(ag.get("id")), label, colour))
             tasks = list_recent_tasks(limit=12)
             if not tasks:
                 self._tasks_box.addWidget(_lbl("No recent tasks.", 11, C.TEXT_DIM))
