@@ -1,7 +1,14 @@
 """Tests for cooperative cancellation at the AYAT conversation boundary."""
 from __future__ import annotations
 
+import sys
 import threading
+from pathlib import Path
+
+# Running this file directly sets sys.path[0] to tools/, not the repository root.
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
 from core.conversation_engine import chat_turn
 
