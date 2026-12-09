@@ -209,7 +209,7 @@ export const VoiceStudioPanel: React.FC<
             <option value="vexyl_zainab">VEXYL Zainab (Urdu)</option>
             <option value="simran">Sarvam Simran</option>
             <option value="gul">Azure Gul (Urdu)</option>
-            <option value="aoede">Gemini Live Aoede</option>
+            <option value="aoede">Edge neural (Aoede label → Swara/Neerja; Live Aoede is desktop Home only)</option>
           </select>
         </label>
         <label style={{ fontSize: 11, color: '#C7C0B0' }}>

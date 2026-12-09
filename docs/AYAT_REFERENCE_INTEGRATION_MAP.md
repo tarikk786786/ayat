@@ -172,6 +172,7 @@ Brief STUDY vs ADOPT for transcript-recovered high-value dependencies. API check
 | Avatar + agent-framework + desktop webview mandatory leftovers | **Filled** in §§2–5 this pass |
 | Obefree / Ekza / Voice_Blobs searches | Recorded in §6 |
 | Recovered extras (litellm, OpenHands, livekit/agents, piper1-gpl, silero-vad, openWakeWord, playwright-mcp, pyinstaller) | §7 STUDY/ADOPT notes |
-| Code adaptation from this map | **Not started** for new rows (still PENDING / STUDY / REJECT as marked) |
+| Human listen/speak (§3b edge-tts, OpenAI TTS/Whisper, Web Speech) | **INTEGRATED** dual-surface — `providers/tts_edge.py`, `tts_openai.py`, `voice_pipeline` ladder, ConversationPanel live mic; suite `tools/test_human_neural_voice.py` |
+| Code adaptation from this map | Voice engines **done**; remaining rows still PENDING / STUDY / REJECT as marked |
 | EXE WebView2 embed (`qtwebview2`) | Still **pending Windows** per `AYAT_DESKTOP_EXE_PLAN.md` EXE-3 |
-| Upstream automated tests | **Not run** in this documentation pass |
+| Upstream automated tests | Voice neural suite run; full upstream clone suite **not** run in docs pass |
