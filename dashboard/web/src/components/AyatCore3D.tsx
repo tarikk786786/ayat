@@ -368,6 +368,7 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
         ))}
       </div>
       <Canvas
+        className="ayat-vxe-canvas"
         camera={{ position: [0, 0.25, 3.85], fov: 42 }}
         dpr={[1, dprMax]}
         frameloop={!pageVisible ? 'never' : reducedMotion ? 'demand' : 'always'}
