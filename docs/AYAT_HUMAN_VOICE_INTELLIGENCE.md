@@ -60,7 +60,7 @@ OBSERVABILITY
 
 | Project | Role | Decision |
 |---|---|---|
-| Bolo Speech | All-in-one Indian speech platform | **Evaluate** as optional backend adapter; validate Odia/Urdu/female voices before sole provider |
+| Bolo Speech | All-in-one Indian speech platform | **Evaluate** as optional backend adapter; validate Hinglish/Urdu quality and voice suitability before using as provider |
 | Pipecat | Voice-agent orchestrator | **Preferred future** orchestrator adapter — not co-primary with Live |
 | LiveKit | WebRTC transport | **Preferred future** transport — not a second mic owner |
 | WhisperLiveKit | Streaming ASR | Future streaming adapter |
