@@ -49,3 +49,5 @@ jobs:
         run: python -m compileall -q core dashboard tools
       - name: Verify supported spoken-language routing contract
         run: python tools/test_voice_language_contract.py
+      - name: Verify conversation cancellation boundary
+        run: python tools/test_conversation_cancellation.py
