@@ -82,3 +82,13 @@ Append below. Never report a check as passing unless its output was observed.
 - Follow-up inspection found the synthesis ladder could still select Azure hi-IN-SwaraNeural for a Hinglish utterance whenever Azure credentials were configured, even though the router correctly marked Azure as Urdu-only for this product contract.
 - Restricted this Azure fallback branch to Indian Urdu only. Hinglish now uses its supported VEXYL/Sarvam path, a locale-matched hi-IN Windows voice if installed, or a truthful no-engine result; it is no longer sent to the Hindi-only Azure voice.
 - CI for the final branch head must complete before claiming verification.
+
+## 2026-12-09 — Guard stale voice turns and transcription races
+
+- Audited the existing browser flow: MediaRecorder captures one utterance, server-side ASR returns a transcript, /api/chat produces a reply, and /api/voice/synthesize returns audio for browser playback. This is not continuous streaming/full-duplex voice.
+- Added a monotonic turn-generation guard in ConversationPanel. A Stop action or new mic session invalidates all pending continuations; stale chat/transcription/TTS results cannot start playback or overwrite the newer UI state.
+- Added an AbortController for the transcription request, aborted it on Stop, component unmount, and when a new typed turn supersedes it.
+- Added stale getUserMedia result cleanup, active-recording stop on interrupt, and generation-guarded delayed state resets/audio-ended callbacks.
+- Changes are on fix/ayat-mainline-stabilization-20261209; PR #6 remains open/draft and main remains unchanged.
+- Verification: the new head triggers GitHub Actions run #100; it was queued when checked. No Windows mic/speaker E2E or real provider hard-cancellation test was run. Do not claim those are verified.
+- Remaining work: inspect final CI result, add browser-level race tests if the existing frontend test harness supports them, then design cooperative server/provider cancellation and true streaming separately.
