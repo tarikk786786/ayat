@@ -14,6 +14,7 @@ import {
   AvatarStudioPanel,
   BrainPanel,
   BrowserPanel,
+  DesktopManagerPanel,
   DiscoverPanel,
   PerceptionPanel,
   PluginsPanel,
@@ -52,7 +53,7 @@ import {
   Terminal,
 } from 'lucide-react'
 
-type Section = 'core' | 'office' | 'brain' | 'voice' | 'avatar' | 'memory' | 'agents' | 'skills' | 'plugins' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'browser' | 'perception' | 'settings'
+type Section = 'core' | 'office' | 'brain' | 'voice' | 'avatar' | 'memory' | 'agents' | 'skills' | 'plugins' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'browser' | 'desktop' | 'perception' | 'settings'
 type AppWinId = 'terminal' | 'news' | 'logs' | 'devices' | 'backend_intel' | 'notifications' | 'music' | 'smarthome' | 'marketplace' | 'cap_center'
 
 const LAYOUT_KEY = 'ayat_os_windows_v1'
@@ -347,6 +348,7 @@ export function App() {
       label: 'System',
       items: [
         { id: 'browser', label: 'Browser', icon: <Globe size={14} /> },
+        { id: 'desktop', label: 'Desktop', icon: <Layers size={14} /> },
         { id: 'perception', label: 'Perception', icon: <Compass size={14} /> },
         { id: 'files', label: 'Files', icon: <FolderOpen size={14} /> },
         { id: 'settings', label: 'Settings', icon: <Settings size={14} /> },
@@ -581,6 +583,9 @@ export function App() {
           )}
           {section === 'browser' && (
             <BrowserPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
+          )}
+          {section === 'desktop' && (
+            <DesktopManagerPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
           )}
           {section === 'perception' && (
             <PerceptionPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />

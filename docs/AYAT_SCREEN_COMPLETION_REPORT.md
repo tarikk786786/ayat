@@ -10,7 +10,7 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | # | Screen | Web | GUI | API / core | Status | Notes |
 |---|---|---|---|---|---|---|
 | 1 | Command Center | `CommandCenter.tsx` | `CommandCenterPage` | brain/agents/tasks/mcp/logs/memory/desktop | **DONE** | Multi-panel; companion cell only |
-| 2 | AI Organisation Office | `OrganisationOffice.tsx` | `OrganisationOfficePage` | agents/tasks/create/approve | **DONE** | Depts + kanban + delegate; auth-gated |
+| 2 | AI Organisation Office | `OrganisationOffice.tsx` | `OrganisationOfficePage` | agents/tasks/logs + create/approve | **DONE** | Depts + kanban + delegate + collaboration event history |
 | 3 | Home / HUD avatar | `AyatCore3D` | HUD home | Live session | **PARTIAL** | Procedural web; mesh desktop; orb support-only; VRM licensed asset blocked |
 | 4 | Avatar Studio | `AvatarStudioPanel` | `AvatarStudioPage` | outfit/gesture/state | **DONE** | Dual-surface; VRM still gated |
 | 5 | AI Brain | `BrainPanel` | `AIBrainPage` | `/api/brain/status` | **DONE** | |
@@ -27,7 +27,7 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | 16 | Terminal | floating win | `TerminalPage` | `/api/terminal/run` + approved | **DONE** | Dual-surface; OS-aware shell; approval path |
 | 17 | Browser | `BrowserPanel` | `BrowserPage` | desktop status + `try_create_qt_webview` | **PARTIAL** | Embed path wired; needs Win/macOS + `qtwebview2`; Linux honest UNSUPPORTED_OS |
 | 18 | Files | `FileManagerPanel` | `FilesPage` | files API / workspace browse | **DONE** | Dual-surface read/preview |
-| 19 | Desktop Manager | — | `DesktopManagerPage` | desktop services | **PARTIAL** | |
+| 19 | Desktop Manager | `DesktopManagerPanel` | `DesktopManagerPage` | desktop status + obs system | **DONE** | Web host honesty; native app list Windows-only on GUI |
 | 20 | Logs | floating | `LogsPage` | `/api/logs` + list_events | **DONE** | Dual-surface |
 | 21 | Live Monitor | floating (host gauges + obs) | `SystemMonitorPage` | observability + metrics | **DONE** | Web host tiles + GUI process/display/audio |
 | 22 | News | floating | `NewsPage` | fetch_news | **DONE** | Dual-surface |
@@ -59,7 +59,7 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 
 ## Remaining highest leverage (honest blockers)
 
-1. Windows `qtwebview2` embed (EXE-3) — needs Windows host  
+1. Windows `qtwebview2` embed runtime verification (EXE-3) — needs Windows host + package  
 2. Licensed VRM companion mesh (keep orb support-only) — asset licence gate  
-3. Desktop Manager native app list (Windows-only depth)  
-4. Playwright listen→speak smoke on a machine with mic  
+3. Mic-present Playwright listen→speak smoke (hardware)  
+

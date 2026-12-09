@@ -643,6 +643,98 @@ export const PluginsPanel: React.FC<CommonProps> = ({ authHeaders, onError, hasT
   )
 }
 
+/** Dual-surface Desktop Manager — host paths + window honesty (native list is Windows GUI). */
+export const DesktopManagerPanel: React.FC<CommonProps & { hasToken?: boolean }> = ({
+  authHeaders,
+  onError,
+  hasToken,
+}) => {
+  const [load, setLoad] = useState<Load>('idle')
+  const [note, setNote] = useState('')
+  const [status, setStatus] = useState<any>(null)
+  const [sys, setSys] = useState<any>(null)
+
+  const refresh = useCallback(async () => {
+    if (!hasToken) {
+      setLoad('auth')
+      setNote('Authenticate to load desktop host status.')
+      return
+    }
+    setLoad('loading')
+    try {
+      const h = authHeaders()
+      const [d, s] = await Promise.all([
+        fetch('/api/desktop/status', { headers: h }),
+        fetch('/api/observability/system', { headers: h }),
+      ])
+      if (d.status === 401) {
+        setLoad('auth')
+        setNote('Unauthorized.')
+        return
+      }
+      if (d.ok) setStatus(await d.json())
+      if (s.ok) setSys(await s.json())
+      setLoad('ready')
+      setNote('')
+    } catch (e: any) {
+      setLoad('error')
+      setNote(e.message)
+      onError(e.message)
+    }
+  }, [authHeaders, hasToken, onError])
+
+  useEffect(() => {
+    refresh()
+  }, [refresh])
+
+  const browser = status?.browser
+  const auto = status?.playwright_automation
+
+  return (
+    <div className="ayat-op">
+      <div className="ayat-cc-toolbar">
+        <div>
+          <h2 className="ayat-cc-title">
+            <Layers size={16} style={{ marginRight: 8, verticalAlign: -2 }} />
+            Desktop Manager
+          </h2>
+          <p className="ayat-cc-sub">
+            Dual-surface with GUI Desktop Manager — host paths, WebView2 honesty, host resources. Native app window list stays on Windows EXE.
+          </p>
+        </div>
+        <button type="button" className="ayat-btn" onClick={refresh}>
+          <RefreshCw size={14} /> Refresh
+        </button>
+      </div>
+      <Banner load={load} note={note} />
+      {load === 'ready' && status && (
+        <div style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
+            {[
+              ['Frozen EXE', String(status.frozen)],
+              ['Data dir', status.data_dir || '—'],
+              ['App dir', status.app_dir || '—'],
+              ['Browser', `${browser?.status || '—'} · ${browser?.engine || 'none'}`],
+              ['Playwright', auto?.status || '—'],
+              ['CPU', sys?.cpu_pct != null ? `${sys.cpu_pct}%` : '—'],
+              ['RAM', sys?.ram_pct != null ? `${sys.ram_pct}%` : '—'],
+            ].map(([k, v]) => (
+              <div key={String(k)} style={{ padding: 10, background: '#171A1E', borderRadius: 8, border: '1px solid rgba(197,164,109,0.2)' }}>
+                <div style={{ fontSize: 10, color: '#8E9994' }}>{k}</div>
+                <div style={{ fontSize: 13, color: '#F7F2E7', marginTop: 4, wordBreak: 'break-all' }}>{v}</div>
+              </div>
+            ))}
+          </div>
+          <p style={{ fontSize: 12, color: '#8E9994', margin: 0 }}>{browser?.note}</p>
+          <p style={{ fontSize: 12, color: '#8E9994', margin: 0 }}>
+            Internal floating windows are managed in Web OS Apps bar. Native FOCUS/MIN/MAX/SNAP list is on the desktop EXE Desktop Manager page (Windows).
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** Dual-surface Avatar Studio — procedural companion; SupportOrb stays support-only. */
 export const AvatarStudioPanel: React.FC<{
   state: AyatState

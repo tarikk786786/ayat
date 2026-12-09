@@ -45,8 +45,10 @@ Product plan: `docs/AYAT_JARVIS_PERSONAL_OS_PLAN.md`
 
 - `tools/test_human_neural_voice.py` — Edge SwaraNeural MP3  
 - `tools/test_voice_pipeline.py` — language routing  
+- `tools/test_voice_e2e_separate_systems.py` — STT / route / TTS separate + connected  
 - `tools/test_screen_matrix.py` — nav/API/auth/terminal dual-surface smoke  
 - `tools/test_plugin_catalog.py` — plugin discovery  
+- `tools/test_desktop_browser_embed.py` — qtwebview2 honesty on non-Windows  
 
 ## Verdict
 

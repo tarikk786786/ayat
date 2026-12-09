@@ -130,6 +130,9 @@ Brief STUDY vs ADOPT for transcript-recovered high-value dependencies. API check
 | **openWakeWord** | https://github.com/dscripka/openWakeWord | **VERIFIED** | **Apache-2.0** | **ADOPT candidate** for wake word | Replace/augment `hey_jarvis` model debt (Gap G-P2-09) with AYAT wake phrase |
 | **playwright-mcp** | https://github.com/microsoft/playwright-mcp | **VERIFIED** | **Apache-2.0** | **STUDY / optional ADOPT** | Hermes blueprint: optional browser MCP adapter; keep Playwright automation-only for visible UI |
 | **pyinstaller** | https://github.com/pyinstaller/pyinstaller | **VERIFIED** | API **NOASSERTION**; `COPYING.txt` = **GPL-2.0-or-later** with **Bootloader Exception** | **ADOPT** for Windows EXE packaging (EXE-4) | Standard freeze tool; respect GPL + bootloader exception when distributing |
+| **0pen-Sourcer/Hearth** (Inglen) | https://github.com/0pen-Sourcer/Hearth | **VERIFIED** (public, API 200, `main`; homepage inglen.app) | **MIT** (API SPDX MIT) | One AI workspace: models/agents/tools/computer; voice + MCP topics | **STUDY** multi-surface workspace / voice-assistant patterns; **REJECT** wholesale product merge — AYAT stays emerald companion OS | recovered history link |
+| **beeware/briefcase** | https://github.com/beeware/briefcase | **VERIFIED** (public, API 200, `main`) | **BSD-3-Clause** | Python → native app packaging tool | **STUDY** alternate packagers; AYAT EXE plan prefers **PyInstaller** (+ WebView2) | recovered history link |
+| **Nuitka/Nuitka** | https://github.com/Nuitka/Nuitka | **VERIFIED** (public, API 200, `develop`) | **AGPL-3.0** | Python compiler to executables | **REJECT** as default packager (AGPL + stack mismatch); keep PyInstaller for EXE-4 | recovered history link |
 
 ---
 

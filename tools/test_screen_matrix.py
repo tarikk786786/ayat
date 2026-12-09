@@ -17,16 +17,19 @@ def test_web_sections_and_plugins_export():
         "PluginsPanel",
         "ConversationPanel",
         "AvatarStudioPanel",
+        "DesktopManagerPanel",
         "section === 'plugins'",
         "section === 'office'",
         "section === 'core'",
         "section === 'avatar'",
+        "section === 'desktop'",
     ):
         assert needle in app, f"missing {needle}"
     op = (ROOT / "dashboard/web/src/components/OperationalPanels.tsx").read_text(encoding="utf-8")
     assert "export const PluginsPanel" in op
     assert "export const AvatarStudioPanel" in op
-    print("PASS  web cockpit sections + PluginsPanel + AvatarStudio")
+    assert "export const DesktopManagerPanel" in op
+    print("PASS  web cockpit sections + PluginsPanel + AvatarStudio + Desktop")
 
 
 def test_gui_office_plugins_pages():

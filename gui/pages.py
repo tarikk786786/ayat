@@ -1741,6 +1741,10 @@ class OrganisationOfficePage(_BasePage):
         self._assign_out = _lbl("", 11, C.TEXT_MED)
         self._delegate.body.addWidget(self._assign_out)
         self.body.addWidget(self._delegate)
+        self._events = HoloPanel("COLLABORATION / EVENT HISTORY", "tasks + list_events")
+        self._events_box = QVBoxLayout()
+        self._events.body.addLayout(self._events_box)
+        self.body.addWidget(self._events)
         self.body.addStretch()
 
     def _clear(self, box: QVBoxLayout) -> None:
@@ -1772,7 +1776,7 @@ class OrganisationOfficePage(_BasePage):
             self._assign_out.setText(f"Assign failed: {type(exc).__name__}: {exc}")
 
     def refresh(self) -> None:
-        for box in (self._depts_box, self._board_box, self._kanban_box):
+        for box in (self._depts_box, self._board_box, self._kanban_box, self._events_box):
             self._clear(box)
         depts = [
             ("Executive", "ORIN, KIRA"),
@@ -1820,8 +1824,34 @@ class OrganisationOfficePage(_BasePage):
                     self._kanban_box.addWidget(
                         DataRow(str(t.get("agent_id") or "?"), f"{t.get('title')} · {t.get('status')}")
                     )
+                for t in tasks[:8]:
+                    self._events_box.addWidget(
+                        DataRow(f"TASK · {t.get('agent_id')}", f"{t.get('title')} · {t.get('status')}")
+                    )
         except Exception as exc:
             self._board_box.addWidget(_lbl(f"Office unavailable: {type(exc).__name__}: {exc}"[:160], 11, C.AMB))
+        try:
+            from core.desktop_services import list_events
+            evs = list_events(limit=20) or []
+            orgish = [
+                e for e in evs
+                if any(
+                    k in f"{e.get('component','')} {e.get('topic','')} {e.get('message','')} {e.get('action','')}".upper()
+                    for k in ("ORIN", "AGENT", "TASK", "OFFICE", "APPROVAL", "VESK", "KIRA", "NOVA", "LUMA", "DASH", "LOOP")
+                )
+            ] or evs[:10]
+            if not orgish and not self._events_box.count():
+                self._events_box.addWidget(_lbl("No organisation events yet.", 11, C.TEXT_DIM))
+            for e in orgish[:12]:
+                self._events_box.addWidget(
+                    DataRow(
+                        str(e.get("component") or e.get("topic") or "EVT"),
+                        str(e.get("message") or e.get("detail") or e.get("action") or e.get("status") or "")[:90],
+                    )
+                )
+        except Exception as exc:
+            if not self._events_box.count():
+                self._events_box.addWidget(_lbl(f"Events UNAVAILABLE: {exc}", 11, C.AMB))
 
 
 class PluginsPage(_BasePage):

@@ -30,6 +30,7 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, hasToken, onE
   const [action, setAction] = useState('plan')
   const [busy, setBusy] = useState(false)
   const [authNote, setAuthNote] = useState('')
+  const [events, setEvents] = useState<any[]>([])
   const [activityRef] = useAutoAnimate()
   const [chipRef] = useAutoAnimate()
 
@@ -38,13 +39,15 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, hasToken, onE
       setAuthNote('Sign in via /login, paste a bearer in Settings, or enable AYAT_DEV_AUTH=1 for localhost preview.')
       setAgents([])
       setTasks([])
+      setEvents([])
       return
     }
     setAuthNote('')
     try {
-      const [ra, rt] = await Promise.all([
+      const [ra, rt, rl] = await Promise.all([
         fetch('/api/agents', { headers: authHeaders() }),
         fetch('/api/tasks', { headers: authHeaders() }),
+        fetch('/api/logs?limit=40', { headers: authHeaders() }),
       ])
       if (ra.status === 401) {
         setAuthNote('Unauthorized — authenticate to load coworkers and assignments.')
@@ -55,6 +58,17 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, hasToken, onE
       setAgents(da.agents || [])
       const dt = rt.ok ? await rt.json() : {}
       setTasks(dt.tasks || da.recent_tasks || [])
+      if (rl.ok) {
+        const ld = await rl.json()
+        const raw = ld.logs || ld.events || []
+        const orgish = raw.filter((e: any) => {
+          const blob = `${e.component || ''} ${e.topic || ''} ${e.message || ''} ${e.action || ''}`.toUpperCase()
+          return /ORIN|AGENT|TASK|OFFICE|APPROVAL|DELEGAT|VESK|KIRA|NOVA|LUMA|DASH|LOOP/.test(blob)
+        })
+        setEvents(orgish.length ? orgish : raw.slice(0, 12))
+      } else {
+        setEvents([])
+      }
       if (!selected && (da.agents || [])[0]) setSelected(da.agents[0].id)
     } catch (e: any) {
       onError(e.message)
@@ -315,15 +329,21 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, hasToken, onE
             </button>
           </div>
           <div className="ayat-cc-cell-h" style={{ marginTop: 16 }}>
-            Org activity
+            Collaboration / event history
           </div>
           <div className="ayat-cc-stack" style={{ maxHeight: 220, overflow: 'auto' }} ref={activityRef}>
-            {tasks.slice(0, 15).map((t) => (
-              <div key={t.id} className="ayat-cc-row-meta">
-                <b>[{t.agent_id}]</b> {t.title} · {t.status}
+            {tasks.slice(0, 8).map((t) => (
+              <div key={`t-${t.id}`} className="ayat-cc-row-meta">
+                <b>TASK [{t.agent_id}]</b> {t.title} · {t.status}
               </div>
             ))}
-            {!tasks.length && <p className="ayat-cc-empty">No organisation events yet.</p>}
+            {events.slice(0, 12).map((e, i) => (
+              <div key={`e-${i}`} className="ayat-cc-row-meta">
+                <b>{e.component || e.topic || 'EVT'}</b>{' '}
+                {e.message || e.detail || e.action || e.status || 'event'}
+              </div>
+            ))}
+            {!tasks.length && !events.length && <p className="ayat-cc-empty">No organisation events yet.</p>}
           </div>
         </section>
       </div>
