@@ -45,8 +45,8 @@ def _get_whisper_model():
         return _WHISPER_MODEL
 
 
-def _sapi_synthesize_wav(text: str, rate: int = 0) -> bytes | None:
-    """Generate real spoken WAV audio via Windows SAPI Female voice only (never male)."""
+def _sapi_synthesize_wav(text: str, rate: int = 0, culture: str = "hi-IN") -> bytes | None:
+    """Use only an installed female voice matching the requested supported locale."""
     if platform.system() != "Windows":
         return None
     tmp_path = None
@@ -58,8 +58,7 @@ def _sapi_synthesize_wav(text: str, rate: int = 0) -> bytes | None:
             "Add-Type -AssemblyName System.Speech; "
             "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
             "$voices = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Gender -eq 'Female' }; "
-            "$v = $voices | Where-Object { $_.VoiceInfo.Culture.Name -match '^(hi-IN|en-IN|ur-IN)$' } | Select-Object -First 1; "
-            "if (-not $v) { $v = $voices | Select-Object -First 1 }; "
+            f"$v = $voices | Where-Object {{ $_.VoiceInfo.Culture.Name -eq '{culture}' }} | Select-Object -First 1; "
             "if (-not $v) { exit 2 }; "
             "$s.SelectVoice($v.VoiceInfo.Name); "
             f"$s.Rate = {max(-5, min(5, int(rate)))}; "
@@ -102,7 +101,15 @@ def synthesize_speech(
 
     route = route_voice(clean, preferred_id=preferred_voice or None)
     lang = route["detected_language"]
-    lang_code = "ur-IN" if lang == "Indian Urdu" else ("en-IN" if lang == "Indian English" else "hi-IN")
+    if not route.get("supported_spoken_language", False):
+        return {
+            "ok": False,
+            "status": "UNSUPPORTED_SPOKEN_LANGUAGE",
+            "language": lang,
+            "route": route,
+            "error": "AYAT voice interaction supports Hinglish and Urdu only. No unrelated voice fallback was used.",
+        }
+    lang_code = "ur-IN" if lang == "Indian Urdu" else "hi-IN"
     norm_text = normalize_for_vexyl(clean, lang_code)
     prosody = emotion_prosody(emotion)
 
@@ -172,7 +179,7 @@ def synthesize_speech(
 
     # 4. Real offline Windows SAPI WAV fallback
     sapi_rate = int((speed - 1.0) * 5)
-    wav_bytes = _sapi_synthesize_wav(norm_text, rate=sapi_rate)
+    wav_bytes = _sapi_synthesize_wav(norm_text, rate=sapi_rate, culture=lang_code)
     if wav_bytes:
         return {
             "ok": True,
@@ -324,7 +331,7 @@ def voice_diagnostics() -> dict[str, Any]:
             "online": vexyl.get("ok", False),
             "status": vexyl.get("status", "OFFLINE"),
             "url": vexyl.get("url"),
-            "speakers": {"hi-IN": "Divya", "en-IN": "Divya", "ur-IN": "Zainab"},
+            "speakers": {"hi-IN": "Divya (Hinglish target)", "ur-IN": "Zainab"},
             "license": "Apache-2.0 (ai4bharat/indic-parler-tts)",
         },
         "stt_engines": {
@@ -333,7 +340,7 @@ def voice_diagnostics() -> dict[str, Any]:
             "silero_vad": {"installed": _has_mod("silero_vad"), "license": "MIT"},
             "browser_media_recorder": {
                 "available": True,
-                "note": "Captures complete utterances; server-side multilingual faster-whisper performs recognition",
+                "note": "Captures utterances; server-side faster-whisper performs recognition. AYAT spoken modes are Hinglish and Urdu.",
             },
             "browser_web_speech": {
                 "available": False,
