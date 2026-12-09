@@ -11,6 +11,7 @@ import { ConversationPanel } from './components/ConversationPanel'
 import { EvolvePanel } from './components/EvolvePanel'
 import { OrganisationOffice } from './components/OrganisationOffice'
 import {
+  AvatarStudioPanel,
   BrainPanel,
   BrowserPanel,
   DiscoverPanel,
@@ -51,7 +52,7 @@ import {
   Terminal,
 } from 'lucide-react'
 
-type Section = 'core' | 'office' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'plugins' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'browser' | 'perception' | 'settings'
+type Section = 'core' | 'office' | 'brain' | 'voice' | 'avatar' | 'memory' | 'agents' | 'skills' | 'plugins' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'browser' | 'perception' | 'settings'
 type AppWinId = 'terminal' | 'news' | 'logs' | 'devices' | 'backend_intel' | 'notifications' | 'music' | 'smarthome' | 'marketplace' | 'cap_center'
 
 const LAYOUT_KEY = 'ayat_os_windows_v1'
@@ -327,6 +328,7 @@ export function App() {
       items: [
         { id: 'brain', label: 'AI Brain', icon: <Brain size={14} /> },
         { id: 'voice', label: 'Voice Studio', icon: <Mic size={14} /> },
+        { id: 'avatar', label: 'Avatar Studio', icon: <Layers size={14} /> },
         { id: 'memory', label: 'Memory', icon: <Database size={14} /> },
         { id: 'agents', label: 'Agents & Tasks', icon: <Bot size={14} /> },
       ],
@@ -542,6 +544,24 @@ export function App() {
               setVoiceStyle={setVoiceStyle}
               voiceSpeed={voiceSpeed}
               setVoiceSpeed={setVoiceSpeed}
+            />
+          )}
+
+          {section === 'avatar' && (
+            <AvatarStudioPanel
+              state={ayatState}
+              setState={setAyatState}
+              outfit={avatarOutfit}
+              setOutfit={setAvatarOutfit}
+              hijab={avatarHijab}
+              setHijab={setAvatarHijab}
+              gesture={avatarGesture}
+              setGesture={setAvatarGesture}
+              visualMode={visualMode}
+              setVisualMode={setVisualMode}
+              audioLevel={audioLevel}
+              reducedMotion={reducedMotion}
+              force2D={force2D}
             />
           )}
 

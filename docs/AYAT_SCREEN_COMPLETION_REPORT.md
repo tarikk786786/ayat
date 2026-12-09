@@ -11,8 +11,8 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 |---|---|---|---|---|---|---|
 | 1 | Command Center | `CommandCenter.tsx` | `CommandCenterPage` | brain/agents/tasks/mcp/logs/memory/desktop | **DONE** | Multi-panel; companion cell only |
 | 2 | AI Organisation Office | `OrganisationOffice.tsx` | `OrganisationOfficePage` | agents/tasks/create/approve | **DONE** | Depts + kanban + delegate; auth-gated |
-| 3 | Home / HUD avatar | `AyatCore3D` | HUD home | Live session | **PARTIAL** | Procedural web; mesh desktop; orb support-only |
-| 4 | Avatar Studio | window/settings | `AvatarStudioPage` | outfit/gesture | **PARTIAL** | |
+| 3 | Home / HUD avatar | `AyatCore3D` | HUD home | Live session | **PARTIAL** | Procedural web; mesh desktop; orb support-only; VRM licensed asset blocked |
+| 4 | Avatar Studio | `AvatarStudioPanel` | `AvatarStudioPage` | outfit/gesture/state | **DONE** | Dual-surface; VRM still gated |
 | 5 | AI Brain | `BrainPanel` | `AIBrainPage` | `/api/brain/status` | **DONE** | |
 | 6 | Voice Studio | `VoiceStudioPanel` | `VoiceStudioPage` | synthesize/transcribe/diagnostics | **DONE** | Human neural ladder |
 | 7 | Memory | `MemoryExplorerPanel` | `MemoryPage` | memory façade | **DONE** | |
@@ -37,7 +37,7 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | 26 | API Market | `ApiMarketplace` | `ApiMarketPage` | api_marketplace | **DONE** | Dual-surface |
 | 27 | Alerts | notifications win | `AlertsPage` | ayat_store notifications | **DONE** | Dual-surface |
 | 28 | Settings / Security | `SecurityBackupPanel` | Settings/Security | backup/auth | **DONE** | Bearer paste + backup |
-| 29 | Self-heal | — | `SelfHealingPage` | heal | **PARTIAL** | |
+| 29 | Self-heal | — | `SelfHealingPage` | heal + voice/browser/plugin probes | **DONE** | Desktop diagnostics; honest UNAVAILABLE |
 | 30 | Islamic knowledge | chat/tools | `IslamicKnowledgePage` | islamic_knowledge | **DONE** | |
 
 ## Auth honesty
@@ -61,5 +61,5 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 
 1. Windows `qtwebview2` embed (EXE-3) — needs Windows host  
 2. Licensed VRM companion mesh (keep orb support-only) — asset licence gate  
-3. Avatar Studio depth + Self-heal/Desktop Manager polish  
+3. Desktop Manager native app list (Windows-only depth)  
 4. Playwright listen→speak smoke on a machine with mic  

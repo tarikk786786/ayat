@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useAutoAnimate } from '@formkit/auto-animate/react'
-import { Brain, Eye, FlaskConical, Globe, Layers, Puzzle, RefreshCw, Search } from 'lucide-react'
+import { Brain, Eye, FlaskConical, Globe, Layers, Puzzle, RefreshCw, Search, Sparkles } from 'lucide-react'
 import { SupportOrb } from '../visual/SupportOrb'
+import type { AyatGesture, AyatOutfit, AyatState, AyatVisualMode } from './AyatCore3D'
+import { AyatCore3D } from './AyatCore3D'
 
 interface CommonProps {
   authHeaders: () => HeadersInit
@@ -636,6 +638,107 @@ export const PluginsPanel: React.FC<CommonProps> = ({ authHeaders, onError, hasT
             )}
           </div>
         ))}
+      </div>
+    </div>
+  )
+}
+
+/** Dual-surface Avatar Studio — procedural companion; SupportOrb stays support-only. */
+export const AvatarStudioPanel: React.FC<{
+  state: AyatState
+  setState: (s: AyatState) => void
+  outfit: AyatOutfit
+  setOutfit: (o: AyatOutfit) => void
+  hijab: boolean
+  setHijab: (v: boolean) => void
+  gesture: AyatGesture
+  setGesture: (g: AyatGesture) => void
+  visualMode: AyatVisualMode
+  setVisualMode: (m: AyatVisualMode) => void
+  audioLevel: number
+  reducedMotion: boolean
+  force2D: boolean
+}> = ({
+  state,
+  setState,
+  outfit,
+  setOutfit,
+  hijab,
+  setHijab,
+  gesture,
+  setGesture,
+  visualMode,
+  setVisualMode,
+  audioLevel,
+  reducedMotion,
+  force2D,
+}) => {
+  const states: AyatState[] = ['idle', 'listening', 'thinking', 'speaking', 'executing', 'completed', 'happy', 'concerned']
+  const outfits: AyatOutfit[] = ['emerald_gold', 'cream_pearl', 'royal_olive']
+  const gestures: AyatGesture[] = ['idle', 'salaam', 'namaste']
+
+  return (
+    <div className="ayat-op">
+      <div className="ayat-cc-toolbar">
+        <div>
+          <h2 className="ayat-cc-title">
+            <Sparkles size={16} style={{ marginRight: 8, verticalAlign: -2 }} />
+            Avatar Studio
+          </h2>
+          <p className="ayat-cc-sub">
+            Expressions, blink, gestures, lip-sync — procedural companion. Licensed VRM mesh still gated. SupportOrb is header/support chrome only.
+          </p>
+        </div>
+        <SupportOrb state={state} level={audioLevel} size={48} label="Support only" />
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 320px) 1fr', gap: 16 }}>
+        <div style={{ height: 320, borderRadius: 12, overflow: 'hidden', border: '1px solid rgba(197,164,109,0.25)', background: '#0B1210' }}>
+          <AyatCore3D
+            state={state}
+            mode={visualMode}
+            outfit={outfit}
+            hijab={hijab}
+            gesture={gesture}
+            audioLevel={audioLevel}
+            reducedMotion={reducedMotion}
+            force2D={force2D}
+            onCoreClick={() => setState(state === 'idle' ? 'listening' : 'idle')}
+          />
+        </div>
+        <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+          <div>
+            <div style={{ fontSize: 11, color: '#8E9994', marginBottom: 6 }}>State</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {states.map((s) => (
+                <button key={s} type="button" className={`ayat-btn ${state === s ? 'ayat-btn-active' : ''}`} onClick={() => setState(s)}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: '#8E9994', marginBottom: 6 }}>Outfit / hijab / gesture</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {outfits.map((o) => (
+                <button key={o} type="button" className={`ayat-btn ${outfit === o ? 'ayat-btn-active' : ''}`} onClick={() => setOutfit(o)}>
+                  {o.replace('_', ' ')}
+                </button>
+              ))}
+              <button type="button" className="ayat-btn" onClick={() => setHijab(!hijab)}>{hijab ? 'Hijab on' : 'Hijab off'}</button>
+              {gestures.map((g) => (
+                <button key={g} type="button" className={`ayat-btn ${gesture === g ? 'ayat-btn-active' : ''}`} onClick={() => setGesture(g)}>
+                  {g}
+                </button>
+              ))}
+              <button type="button" className="ayat-btn" onClick={() => setVisualMode(visualMode === 'avatar' ? 'core' : 'avatar')}>
+                {visualMode === 'avatar' ? 'Show particle core' : 'Show avatar'}
+              </button>
+            </div>
+          </div>
+          <p style={{ fontSize: 12, color: '#8E9994', margin: 0 }}>
+            Lip-sync follows Voice Studio / Conversation audio level. Desktop EXE uses HUD mesh on HOME; this panel is the Web OS studio.
+          </p>
+        </div>
       </div>
     </div>
   )

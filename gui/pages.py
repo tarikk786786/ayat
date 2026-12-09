@@ -492,6 +492,31 @@ class AvatarStudioPage(_BasePage):
         mode_p.body.addWidget(self._mode_lbl)
         self.body.addWidget(mode_p)
 
+        look_p = HoloPanel("COMPANION LOOK", "modest · dual-surface with Web OS")
+        orow = QHBoxLayout()
+        orow.addWidget(_lbl("Outfit", 10, C.TEXT_MED))
+        for label, key in (
+            ("EMERALD GOLD", "emerald_gold"),
+            ("CREAM PEARL", "cream_pearl"),
+            ("ROYAL OLIVE", "royal_olive"),
+        ):
+            orow.addWidget(_btn(label, lambda _=False, k=key: self._set_outfit(k)))
+        look_p.body.addLayout(orow)
+        hrow = QHBoxLayout()
+        hrow.addWidget(_btn("HIJAB ON", lambda: self._set_hijab(True), primary=True))
+        hrow.addWidget(_btn("HIJAB OFF", lambda: self._set_hijab(False)))
+        for label, g in (("IDLE HANDS", "idle"), ("SALAAM", "salaam"), ("NAMASTE", "namaste")):
+            hrow.addWidget(_btn(label, lambda _=False, gg=g: self._set_gesture(gg)))
+        look_p.body.addLayout(hrow)
+        look_p.body.addWidget(
+            _lbl(
+                "Licensed VRM mesh still blocked — procedural / HUD mesh only. SupportOrb stays support chrome.",
+                10,
+                C.TEXT_DIM,
+            )
+        )
+        self.body.addWidget(look_p)
+
         exp_p = HoloPanel("MOTION & EXPRESSION CONTROLS", "REAL-TIME")
         erow = QHBoxLayout()
         for label, m in (("FULL MOTION", "full"), ("CALM", "calm"), ("REDUCED MOTION (OFF)", "off")):
@@ -500,7 +525,14 @@ class AvatarStudioPage(_BasePage):
 
         ex_row = QHBoxLayout()
         ex_row.addWidget(_lbl("Test Expression / State:", 10, C.TEXT_MED))
-        for label, st in (("CALM / IDLE", "IDLE"), ("LISTENING", "LISTENING"), ("SPEAKING", "SPEAKING"), ("THINKING", "THINKING")):
+        for label, st in (
+            ("CALM / IDLE", "IDLE"),
+            ("LISTENING", "LISTENING"),
+            ("SPEAKING", "SPEAKING"),
+            ("THINKING", "THINKING"),
+            ("WORKING", "EXECUTING"),
+            ("COMPLETED", "COMPLETED"),
+        ):
             ex_row.addWidget(_btn(label, lambda _=False, s=st: self._win.set_state(s)))
         exp_p.body.addLayout(ex_row)
 
@@ -566,6 +598,23 @@ class AvatarStudioPage(_BasePage):
             pass
         self.refresh()
 
+    def _set_outfit(self, key: str) -> None:
+        LOOK.set("avatar_outfit", key)
+        self.refresh()
+
+    def _set_hijab(self, on: bool) -> None:
+        LOOK.set("avatar_hijab", bool(on))
+        self.refresh()
+
+    def _set_gesture(self, g: str) -> None:
+        LOOK.set("avatar_gesture", g)
+        try:
+            if hasattr(self._win, "set_gesture"):
+                self._win.set_gesture(g)
+        except Exception:
+            pass
+        self.refresh()
+
     def refresh(self) -> None:
         style = getattr(self._win.hud, "hud_style", "core")
         self._mode_lbl.setText(f"Active 3D presentation: {style.upper()}")
@@ -574,6 +623,12 @@ class AvatarStudioPage(_BasePage):
         self._status_rows["MOTION PROFILE"].set_value(str(LOOK.get("motion", "full")).upper())
         self._status_rows["PARALLAX"].set_value("ON" if LOOK.get("parallax", True) else "OFF")
         self._status_rows["CAMERA STATUS"].set_value("ACTIVE" if getattr(self._win, "_cam_streaming", False) else "IDLE")
+        look = (
+            f"outfit={LOOK.get('avatar_outfit', 'emerald_gold')} · "
+            f"hijab={'on' if LOOK.get('avatar_hijab', True) else 'off'} · "
+            f"gesture={LOOK.get('avatar_gesture', 'idle')}"
+        )
+        self._mode_lbl.setText(f"Active 3D presentation: {style.upper()} · {look}")
 
 
 # ── 4. SKILL CENTER ───────────────────────────────────────────────────────────
@@ -1378,7 +1433,14 @@ class DesktopManagerPage(_BasePage):
             if it.widget():
                 it.widget().deleteLater()
         if _OS != "Windows":
-            self._win_box.addWidget(_lbl("Native window list is Windows-specific.", 11, C.TEXT_DIM))
+            self._win_box.addWidget(
+                _lbl(
+                    f"Native app window list is Windows-specific (host={_OS}). "
+                    "Use AYAT INTERNAL WINDOWS above for this shell; WebView2 embed is EXE-3 on Windows only.",
+                    11,
+                    C.TEXT_DIM,
+                )
+            )
             return
         try:
             from actions.window_control import list_open_apps
@@ -1428,6 +1490,8 @@ class SelfHealingPage(_BasePage):
             ("Browser Automation (playwright)", "playwright"),
             ("OpenCV Vision", "cv2"),
             ("FastAPI Dashboard", "fastapi"),
+            ("Edge neural TTS", "edge_tts"),
+            ("Faster-Whisper STT", "faster_whisper"),
         ]
         for label, mod in checks:
             card = QFrame()
@@ -1440,6 +1504,49 @@ class SelfHealingPage(_BasePage):
             except Exception as e:
                 hl.addWidget(_badge("UNAVAILABLE", "RED"))
                 hl.addWidget(_lbl(str(e), 9, C.TEXT_DIM), 2)
+            self._box.addWidget(card)
+
+        # Honest subsystem probes (not import-only)
+        probes: list[tuple[str, str, str]] = []
+        try:
+            from core.desktop_browser import webview2_status
+            st = webview2_status() or {}
+            probes.append((
+                "WebView2 / built-in browser",
+                "HEALTHY" if st.get("ok") else "UNAVAILABLE",
+                str(st.get("status") or st.get("note") or st.get("reason") or ""),
+            ))
+        except Exception as e:
+            probes.append(("WebView2 / built-in browser", "UNAVAILABLE", str(e)))
+        try:
+            from core.voice_pipeline import voice_diagnostics
+            d = voice_diagnostics() or {}
+            ok = bool(d.get("ok", True))
+            detail = str(d.get("preferred") or d.get("tts") or d.get("status") or list(d.keys())[:4])[:120]
+            probes.append(("Voice pipeline diagnostics", "HEALTHY" if ok else "DEGRADED", detail))
+        except Exception as e:
+            probes.append(("Voice pipeline diagnostics", "UNAVAILABLE", str(e)))
+        try:
+            from core.plugin_catalog import list_plugin_catalog
+            cat = list_plugin_catalog() or {}
+            plugs = cat.get("plugins") or []
+            probes.append(
+                (
+                    "Plugin catalog",
+                    "HEALTHY",
+                    f"{cat.get('valid_count', len(plugs))} valid · {cat.get('enabled_count', 0)} enabled",
+                )
+            )
+        except Exception as e:
+            probes.append(("Plugin catalog", "UNAVAILABLE", str(e)))
+        for label, status, detail in probes:
+            card = QFrame()
+            card.setStyleSheet(_card_style())
+            hl = QHBoxLayout(card)
+            hl.addWidget(_lbl(label, 11, C.WHITE), 2)
+            hl.addWidget(_badge(status, "GREEN" if status == "HEALTHY" else ("AMB" if status == "DEGRADED" else "RED")))
+            if detail:
+                hl.addWidget(_lbl(detail[:100], 9, C.TEXT_DIM), 2)
             self._box.addWidget(card)
 
 
