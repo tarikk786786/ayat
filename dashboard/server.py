@@ -1507,16 +1507,36 @@ class DashboardServer:
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             from memory.memory_manager import load_memory, search_memory
+            from core.memory_facade import status as memory_status
             mem = load_memory()
             if q.strip():
-                return {"query": q, "matches": search_memory(q.strip()), "memory": mem}
-            return {"memory": mem}
+                return {"query": q, "matches": search_memory(q.strip()), "memory": mem, "facade": memory_status()}
+            return {"memory": mem, "facade": memory_status()}
+
+        @app.get("/api/memory/retrieve")
+        async def api_memory_retrieve(req: Request, q: str = "", limit: int = 8, domains: str = ""):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.memory_facade import retrieve
+            domain_list = [d.strip() for d in domains.split(",") if d.strip()] or None
+            hits = retrieve(q, domains=domain_list, limit=max(1, min(int(limit or 8), 40)))
+            return {"ok": True, "query": q, "hits": hits, "count": len(hits)}
 
         @app.post("/api/memory")
         async def api_memory_save(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             body = await req.json()
+            # Prefer façade when caller asks for domain-aware write with approval.
+            if body.get("use_facade") or body.get("domain"):
+                from core.memory_facade import write as memory_write
+                return memory_write(
+                    str(body.get("value") or body.get("text") or ""),
+                    domain=str(body.get("domain") or "personal"),
+                    key=(str(body.get("key")).strip() if body.get("key") else None),
+                    category=str(body.get("category") or "notes"),
+                    approved=bool(body.get("approved", False)),
+                )
             from memory.memory_manager import load_memory, save_memory
             cat = str(body.get("category", "notes")).strip()
             key = str(body.get("key", "")).strip()
@@ -1540,12 +1560,20 @@ class DashboardServer:
                 return {"ok": True}
             return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
 
+        @app.get("/api/context/shared")
+        async def api_shared_context(req: Request, text: str = "", agent_id: str = "ORIN"):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.prompt_context import build_shared_context
+            return build_shared_context(user_text=text, agent_id=agent_id)
+
         @app.get("/api/agents")
         async def api_agents_list(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.orin_control_plane import SPECIALIST_AGENTS, list_recent_tasks
+            from core.orin_control_plane import SPECIALIST_AGENTS, list_recent_tasks, list_specialist_profile_map
             return {
+                "profile_map": list_specialist_profile_map(),
                 "agents": [
                     {
                         "id": a.id,

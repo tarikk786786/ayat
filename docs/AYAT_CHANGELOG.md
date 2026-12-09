@@ -1,5 +1,19 @@
 # AYAT Changelog
 
+## Unreleased — Phase E intelligence + Capability Center skills UI (2026-12-09, Asia/Calcutta)
+
+### Added
+- `core/memory_facade.py` — cross-domain retrieve with provenance; approved personal writes
+- `core/prompt_context.py` — shared memory + specialist routing context builder
+- TaskEngine profiles: `agents/executor.md`, `companion.md`, `monitor.md`
+- ORIN map: VESK→executor, KIRA→companion, DASH→monitor (LUMA/LOOP still honest `general`)
+- APIs: `/api/memory/retrieve`, `/api/context/shared`, agents `profile_map`
+- Capability Center **Skills** tab with smoke **Test** + lifecycle state display
+- Suite: `tools/test_memory_facade.py`
+
+### Merged
+- PR #3 landed on `main` (`becd843`). Draft PRs #1/#2 conflict with tip and are superseded functionally (close when token allows).
+
 ## Unreleased — Phase D MCP client MVP (2026-12-09, Asia/Calcutta)
 
 ### Added

@@ -195,6 +195,19 @@ def test_capability_lifecycle():
     test_echo_skill_smoke_updates_lifecycle()
 
 
+def test_memory_facade_and_routing():
+    from tools.test_memory_facade import (
+        test_personal_write_requires_approval,
+        test_retrieve_personal_after_approved_write,
+        test_shared_context_builder,
+        test_specialist_profile_map_covers_agents,
+    )
+    test_personal_write_requires_approval()
+    test_retrieve_personal_after_approved_write()
+    test_shared_context_builder()
+    test_specialist_profile_map_covers_agents()
+
+
 def test_human_voice_intelligence():
     from tools.test_human_voice_intelligence import (
         test_adapters_forbid_competing_primaries,
@@ -255,6 +268,7 @@ if __name__ == "__main__":
         test_ayat_evolve,
         test_mcp_client_manager,
         test_capability_lifecycle,
+        test_memory_facade_and_routing,
     ]
     for fn in tests:
         fn()

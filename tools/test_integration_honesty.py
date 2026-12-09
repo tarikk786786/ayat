@@ -118,8 +118,15 @@ def test_agent_profile_mapping_is_honest():
     assert nova_profile == "researcher"
     assert "researcher" in nova_note.lower()
     vesk_profile, vesk_note = task_engine_profile_for("VESK")
-    assert vesk_profile == "general"
-    assert "no dedicated" in vesk_note.lower() or "general" in vesk_note.lower()
+    assert vesk_profile == "executor"
+    assert "executor" in vesk_note.lower()
+    kira_profile, _kira_note = task_engine_profile_for("KIRA")
+    assert kira_profile == "companion"
+    dash_profile, _dash_note = task_engine_profile_for("DASH")
+    assert dash_profile == "monitor"
+    luma_profile, luma_note = task_engine_profile_for("LUMA")
+    assert luma_profile == "general"
+    assert "no vision" in luma_note.lower() or "general" in luma_note.lower()
 
 
 if __name__ == "__main__":

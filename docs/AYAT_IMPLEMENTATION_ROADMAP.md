@@ -36,9 +36,10 @@ Rollback point: `main` @ `3c52bfa`. Work branch pattern: `cursor/<name>-705a`.
 
 ## PHASE E — INTELLIGENCE
 
-- Memory façade across domains
-- Specialist profile routing (map ORIN agents → TaskEngine profiles)
-- Shared prompt/context builder for desktop+web (without killing Live)
+- [x] Memory façade across domains (`core/memory_facade.py`, `/api/memory/retrieve`)
+- [x] Specialist profile routing (VESK→executor, KIRA→companion, DASH→monitor, NOVA→researcher)
+- [x] Shared prompt/context builder (`core/prompt_context.py`, `/api/context/shared`)
+- [~] Capability Center UI wired to skill smoke + lifecycle (Skills tab + Test)
 
 ## PHASE F — INTERACTION
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Blocks, Power, RotateCcw, Search, Wrench } from 'lucide-react'
+import { Blocks, FlaskConical, Power, RotateCcw, Search, Wrench } from 'lucide-react'
 
 interface CapabilityCenterProps {
   authHeaders: () => HeadersInit
@@ -9,7 +9,8 @@ export const CapabilityCenter: React.FC<CapabilityCenterProps> = ({ authHeaders 
   const [data, setData] = useState<any>(null)
   const [q, setQ] = useState('')
   const [note, setNote] = useState('')
-  const [tab, setTab] = useState<'registry' | 'logs'>('registry')
+  const [tab, setTab] = useState<'skills' | 'registry' | 'logs'>('skills')
+  const [busySlug, setBusySlug] = useState('')
 
   const hdrs = () => ({ ...(authHeaders() as Record<string, string>), 'Content-Type': 'application/json' })
 
@@ -80,6 +81,52 @@ export const CapabilityCenter: React.FC<CapabilityCenterProps> = ({ authHeaders 
     load()
   }
 
+  const testSkill = async (slug: string) => {
+    setBusySlug(slug)
+    setNote(`Running smoke probe for ${slug}…`)
+    try {
+      const r = await fetch(`/api/skills/${encodeURIComponent(slug)}/test`, {
+        method: 'POST',
+        headers: hdrs(),
+        body: JSON.stringify({}),
+      })
+      const d = await r.json()
+      const life = d.lifecycle?.state ? ` · lifecycle ${d.lifecycle.state}` : ''
+      if (d.status === 'SMOKE_PASSED') {
+        setNote(`Smoke passed for ${slug}${life}`)
+      } else if (d.status === 'NO_RUNTIME') {
+        setNote(`${slug}: no smoke probe — loadable ≠ tested`)
+      } else {
+        setNote(`${slug}: ${d.status}${d.error ? ` — ${d.error}` : ''}${life}`)
+      }
+      await load()
+    } catch (err) {
+      setNote(`Smoke failed to run: ${String(err)}`)
+    } finally {
+      setBusySlug('')
+    }
+  }
+
+  const toggleSkill = async (slug: string, enabled: boolean) => {
+    const r = await fetch(`/api/skills/${encodeURIComponent(slug)}/toggle`, {
+      method: 'POST',
+      headers: hdrs(),
+      body: JSON.stringify({ enabled: !enabled }),
+    })
+    const d = await r.json()
+    if (d.lifecycle && d.lifecycle.ok === false) {
+      setNote(d.lifecycle.error || 'Toggle lifecycle blocked')
+    }
+    load()
+  }
+
+  const lifeColor = (state: string) => {
+    if (state === 'HEALTH_CHECKED' || state === 'ENABLED') return '#38B889'
+    if (state === 'FAILED' || state === 'NO_RUNTIME') return '#F87171'
+    if (state === 'INSTALLED' || state === 'SMOKE_PASSED') return '#C5A46D'
+    return '#94A3B8'
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <form onSubmit={discover} style={{ display: 'flex', gap: 6 }}>
@@ -95,15 +142,59 @@ export const CapabilityCenter: React.FC<CapabilityCenterProps> = ({ authHeaders 
         </button>
       </form>
       {note && <div style={{ fontSize: 11, color: '#38B889' }}>{note}</div>}
+      {data?.note && <div style={{ fontSize: 10, color: '#94A3B8' }}>{data.note}</div>}
 
-      <div style={{ display: 'flex', gap: 6 }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <button onClick={() => setTab('skills')} style={{ fontSize: 11, padding: '4px 8px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.35)', background: tab === 'skills' ? '#C5A46D' : '#171A1E', color: tab === 'skills' ? '#171A1E' : '#F7F2E7', fontWeight: 600, cursor: 'pointer' }}>
+          Skills ({data?.skills?.length ?? 0})
+        </button>
         <button onClick={() => setTab('registry')} style={{ fontSize: 11, padding: '4px 8px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.35)', background: tab === 'registry' ? '#C5A46D' : '#171A1E', color: tab === 'registry' ? '#171A1E' : '#F7F2E7', fontWeight: 600, cursor: 'pointer' }}>
-          Capabilities ({data?.items?.length ?? 0})
+          Discovered ({data?.items?.length ?? 0})
         </button>
         <button onClick={() => setTab('logs')} style={{ fontSize: 11, padding: '4px 8px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.35)', background: tab === 'logs' ? '#C5A46D' : '#171A1E', color: tab === 'logs' ? '#171A1E' : '#F7F2E7', fontWeight: 600, cursor: 'pointer' }}>
           Adaptation Logs
         </button>
       </div>
+
+      {tab === 'skills' && (
+        <div style={{ display: 'grid', gap: 6, maxHeight: 280, overflowY: 'auto' }}>
+          {(data?.skills || []).filter((s: any) => s.name !== '_error').map((sk: any) => (
+            <div key={sk.name} style={{ padding: 7, background: '#171A1E', borderRadius: 4, fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div style={{ minWidth: 0 }}>
+                <div>
+                  <Blocks size={11} color="#C5A46D" style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                  <b>{sk.name}</b>
+                  {' · '}
+                  <span style={{ color: lifeColor(sk.lifecycle_state) }}>{sk.lifecycle_state || 'UNTRACKED'}</span>
+                  {' · '}
+                  <span style={{ color: '#94A3B8' }}>{sk.has_smoke ? 'smoke ready' : 'no smoke'}</span>
+                </div>
+                <div style={{ color: '#94A3B8', fontSize: 10 }}>
+                  {sk.category} · deps {sk.status} · {sk.purpose}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                <button
+                  onClick={() => testSkill(sk.name)}
+                  disabled={busySlug === sk.name}
+                  style={{ fontSize: 10, padding: '2px 6px', background: '#103B36', color: '#38B889', border: '1px solid #38B889', borderRadius: 4, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 3, opacity: busySlug === sk.name ? 0.6 : 1 }}
+                >
+                  <FlaskConical size={10} /> Test
+                </button>
+                <button
+                  onClick={() => toggleSkill(sk.name, sk.enabled !== false)}
+                  style={{ fontSize: 10, padding: '2px 6px', background: 'transparent', color: '#C5A46D', border: '1px solid #C5A46D', borderRadius: 4, cursor: 'pointer' }}
+                >
+                  <Power size={10} />
+                </button>
+              </div>
+            </div>
+          ))}
+          {!(data?.skills || []).length && (
+            <div style={{ fontSize: 11, color: '#94A3B8' }}>No skill manifests found under skills/.</div>
+          )}
+        </div>
+      )}
 
       {tab === 'registry' && (
         <div style={{ display: 'grid', gap: 6, maxHeight: 240, overflowY: 'auto' }}>

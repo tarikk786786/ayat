@@ -40,3 +40,15 @@ Duplicate detection and project separation
 - Wrap `memory_manager` + `ayat_store` messages behind façade  
 - Add provenance fields without breaking existing JSON shape  
 - Keep prompt budget (`PROMPT_CORE_CHARS`) behavior  
+
+## Phase E façade (current)
+
+`core/memory_facade.py` exposes:
+
+- `retrieve(query, domains, limit)` → scored hits with `source` + `confidence`
+- `write` / `correct` / `delete` for personal long-term entries (**approval required**)
+- Domains wired: `personal`, `project` (from `long_term.json`), `episodic` (chat messages)
+- `working` reserved for live session callers
+- No vector DB / Mem0 / Qdrant installed
+
+APIs: `GET /api/memory/retrieve`, façade status on `GET /api/memory`, shared prompt block via `GET /api/context/shared`.

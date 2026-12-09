@@ -13,7 +13,9 @@ import time
 from pathlib import Path
 from typing import Any
 
-from gui.theme import BASE_DIR
+from core.paths import data_dir
+
+BASE_DIR = data_dir()
 
 
 def _safe_slug(name: str) -> str:
