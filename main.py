@@ -2775,6 +2775,20 @@ class JarvisLive:
             self._keep_task(asyncio.create_task(self._dashboard.serve()))
             # Runs for the whole lifetime, not just inside an active session
             self._keep_task(asyncio.create_task(self._process_dashboard_commands()))
+            try:
+                base = self._dashboard.get_url()
+                # Prefer loopback for in-desktop Web OS host (EXE-2).
+                if "://" in base:
+                    from urllib.parse import urlparse
+                    parsed = urlparse(base)
+                    loop = f"{parsed.scheme}://127.0.0.1:{parsed.port or (443 if parsed.scheme == 'https' else 80)}"
+                else:
+                    loop = base
+                if hasattr(self.ui, "set_web_os_url"):
+                    self.ui.set_web_os_url(loop)
+                    self.ui.write_log(f"Web OS host: {loop}/os/")
+            except Exception as pub_exc:
+                print(f"[Dashboard] Web OS URL publish skipped: {pub_exc}")
         except Exception as e:
             print(f"[Dashboard] Disabled: {e}")
             self._dashboard = None

@@ -122,10 +122,12 @@ class MainWindow(QMainWindow):
     _quiz_sig       = pyqtSignal(str, object, object)  # (topic, questions, grader)
     _quiz_hide_sig  = pyqtSignal()
     _review_sig     = pyqtSignal(str, str, object, object)  # document review payload
+    _web_os_sig     = pyqtSignal(str)  # local dashboard / Web OS base URL (thread-safe)
 
     def __init__(self, face_path: str):
         super().__init__()
         self._face_path = face_path
+        self._web_os_url: str = ""
 
         # Load customization from config
         _cfg = _read_full_config()
@@ -444,6 +446,7 @@ class MainWindow(QMainWindow):
         self._quiz_sig.connect(self._show_quiz)
         self._quiz_hide_sig.connect(self._hide_quiz)
         self._review_sig.connect(self._show_review)
+        self._web_os_sig.connect(self._apply_web_os_url)
         self._cam_stop = threading.Event()
 
         # Camera preview overlay (child of central widget, positioned in resizeEvent)
@@ -3437,6 +3440,15 @@ class MainWindow(QMainWindow):
         self.hud.speaking = (state == "SPEAKING")
         if hasattr(self, "_state_chip"):
             self._state_chip.set_state(state)
+
+    def _apply_web_os_url(self, url: str) -> None:
+        self._web_os_url = str(url or "").rstrip("/")
+        page = getattr(self, "_pages_map", {}).get("webos")
+        if page is not None and hasattr(page, "refresh"):
+            try:
+                page.refresh()
+            except Exception:
+                pass
 
     def _check_config(self) -> bool:
         d = _read_full_config()

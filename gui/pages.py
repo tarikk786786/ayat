@@ -2195,7 +2195,7 @@ class BrowserPage(_BasePage):
 
 
 class WebOSPage(_BasePage):
-    """Desktop host for the packaged Web OS (dashboard/static/os)."""
+    """Desktop host for the packaged Web OS (dashboard/static/os) — EXE-2."""
 
     def __init__(self, win, parent=None):
         super().__init__(
@@ -2206,42 +2206,154 @@ class WebOSPage(_BasePage):
         self._win = win
         self._url_lbl = DataRow("LOCAL OS URL", "not started")
         self._health = DataRow("API HEALTH", "UNKNOWN")
-        panel = HoloPanel("EMBEDDED WEB OS", "127.0.0.1 ONLY BY DEFAULT")
+        self._os_path = DataRow("STATIC /os/", "UNKNOWN")
+        self._browser = DataRow("WEBVIEW EMBED", "UNKNOWN")
+        panel = HoloPanel("WEB OS HOST", "127.0.0.1 · dual-surface with /os/")
         panel.body.addWidget(self._url_lbl)
         panel.body.addWidget(self._health)
+        panel.body.addWidget(self._os_path)
+        panel.body.addWidget(self._browser)
         panel.body.addWidget(
             _lbl(
-                "EXE-2 wires the local dashboard server and embeds static OS here. "
-                "Until then this page reports honest host status only.",
+                "EXE-2: main publishes the dashboard URL here when the server starts. "
+                "TRY EMBED uses qtwebview2 on Windows; otherwise OPEN SYSTEM BROWSER is honest fallback.",
                 10,
                 C.TEXT_DIM,
             )
         )
         row = QHBoxLayout()
         row.addWidget(_btn("REFRESH STATUS", self.refresh, primary=True))
-        row.addWidget(_btn("OPEN IN SYSTEM BROWSER", self._open_os))
+        row.addWidget(_btn("OPEN /os/ IN SYSTEM BROWSER", self._open_os))
+        row.addWidget(_btn("TRY EMBED /os/", self._try_embed))
         panel.body.addLayout(row)
         self.body.addWidget(panel)
-        self.body.addStretch()
+
+        pack = HoloPanel("WINDOWS EXE CHECKLIST", "packaging/build_windows.ps1")
+        self._pack_box = QVBoxLayout()
+        pack.body.addLayout(self._pack_box)
+        self.body.addWidget(pack)
+
+        self._embed_host = QWidget()
+        self._embed_host.setMinimumHeight(220)
+        self._embed_host.setStyleSheet(f"background:{C.PANEL2}; border:1px solid {C.BORDER};")
+        self._embed_lay = QVBoxLayout(self._embed_host)
+        self._embed_lay.setContentsMargins(0, 0, 0, 0)
+        self._embed_placeholder = _lbl("Embed host idle.", 11, C.TEXT_DIM)
+        self._embed_lay.addWidget(self._embed_placeholder)
+        self.body.addWidget(self._embed_host, 1)
+
+    def _base_url(self) -> str:
+        url = str(getattr(self._win, "_web_os_url", "") or "").rstrip("/")
+        if url:
+            return url
+        # Fallback probe for local dashboard (HTTP or HTTPS loopback)
+        import urllib.request
+        for cand in (
+            "http://127.0.0.1:8000",
+            "http://127.0.0.1:8001",
+            "https://127.0.0.1:8001",
+            "http://127.0.0.1:18765",
+        ):
+            try:
+                with urllib.request.urlopen(cand + "/api/health", timeout=0.8) as resp:
+                    if resp.status == 200:
+                        self._win._web_os_url = cand
+                        return cand
+            except Exception:
+                continue
+        return ""
+
+    def _clear_embed(self) -> None:
+        while self._embed_lay.count():
+            it = self._embed_lay.takeAt(0)
+            w = it.widget()
+            if w:
+                w.deleteLater()
+
+    def _try_embed(self) -> None:
+        base = self._base_url()
+        target = (base + "/os/") if base else "http://127.0.0.1:8000/os/"
+        try:
+            from core.desktop_browser import try_create_qt_webview
+
+            res = try_create_qt_webview(parent=self._embed_host, url=target)
+            self._browser.set_value(
+                f"{res.get('status')} · {res.get('engine') or 'none'}",
+                "GREEN" if res.get("ok") else "AMB",
+            )
+            self._clear_embed()
+            if not res.get("ok") or res.get("widget") is None:
+                self._embed_placeholder = _lbl(str(res.get("note") or "Embed unavailable"), 11, C.AMB)
+                self._embed_lay.addWidget(self._embed_placeholder)
+                return
+            self._embed_lay.addWidget(res["widget"])
+        except Exception as exc:
+            self._clear_embed()
+            self._embed_placeholder = _lbl(f"Embed error: {type(exc).__name__}: {exc}", 11, C.AMB)
+            self._embed_lay.addWidget(self._embed_placeholder)
 
     def refresh(self) -> None:
-        url = getattr(self._win, "_web_os_url", None) or ""
+        while self._pack_box.count():
+            it = self._pack_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        checks = [
+            ("Web OS static", (root / "dashboard/static/os/index.html").is_file()),
+            ("PyInstaller spec", (root / "packaging/ayat.spec").is_file()),
+            ("Windows build script", (root / "packaging/build_windows.ps1").is_file()),
+            ("Companion portrait", (root / "gui/companion_portrait.py").is_file()),
+        ]
+        for label, ok in checks:
+            self._pack_box.addWidget(DataRow(label, "READY" if ok else "MISSING", "GREEN" if ok else "AMB"))
+        import sys
+        self._pack_box.addWidget(
+            DataRow(
+                "This host",
+                "WINDOWS" if sys.platform == "win32" else f"{sys.platform} · EXE smoke blocked here",
+                "GREEN" if sys.platform == "win32" else "AMB",
+            )
+        )
+
+        url = self._base_url()
         self._url_lbl.set_value(url or "not started", "GREEN" if url else "AMB")
         if not url:
             self._health.set_value("IDLE", "AMB")
-            return
-        try:
-            import urllib.request
+            self._os_path.set_value("waiting for dashboard", "AMB")
+        else:
+            try:
+                import urllib.request
+                import ssl
 
-            base = url.rstrip("/")
-            with urllib.request.urlopen(base + "/api/health", timeout=2) as resp:
-                ok = resp.status == 200
-            self._health.set_value("OK" if ok else f"HTTP {resp.status}", "GREEN" if ok else "AMB")
+                ctx = ssl._create_unverified_context()
+                with urllib.request.urlopen(url + "/api/health", timeout=2, context=ctx) as resp:
+                    ok = resp.status == 200
+                self._health.set_value("OK" if ok else f"HTTP {resp.status}", "GREEN" if ok else "AMB")
+            except Exception as exc:
+                self._health.set_value(f"UNAVAILABLE · {type(exc).__name__}", "AMB")
+            try:
+                import urllib.request
+                import ssl
+
+                ctx = ssl._create_unverified_context()
+                with urllib.request.urlopen(url + "/os/", timeout=2, context=ctx) as resp:
+                    self._os_path.set_value(f"HTTP {resp.status}", "GREEN" if resp.status == 200 else "AMB")
+            except Exception as exc:
+                self._os_path.set_value(f"UNAVAILABLE · {type(exc).__name__}", "AMB")
+        try:
+            from core.desktop_browser import webview2_status
+
+            st = webview2_status()
+            self._browser.set_value(
+                f"{st.get('status')} · {st.get('engine') or 'none'}",
+                "GREEN" if st.get("ok") else "AMB",
+            )
         except Exception as exc:
-            self._health.set_value(f"UNAVAILABLE · {type(exc).__name__}", "AMB")
+            self._browser.set_value(f"UNAVAILABLE · {type(exc).__name__}", "AMB")
 
     def _open_os(self) -> None:
-        url = getattr(self._win, "_web_os_url", None)
+        url = self._base_url()
         if not url:
             if hasattr(self._win, "write_log"):
                 self._win.write_log("Web OS host not started yet")
@@ -2249,4 +2361,4 @@ class WebOSPage(_BasePage):
         from PyQt6.QtCore import QUrl
         from PyQt6.QtGui import QDesktopServices
 
-        QDesktopServices.openUrl(QUrl(url))
+        QDesktopServices.openUrl(QUrl(url.rstrip("/") + "/os/"))

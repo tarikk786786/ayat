@@ -63,7 +63,7 @@ Product plan: `docs/AYAT_JARVIS_PERSONAL_OS_PLAN.md`
 | 4 | Humanoid companion; orb support-only | `ModestCompanionPortrait` / `companion_portrait.py` / optional VRM | **DONE** (licensed VRM asset optional) |
 | 5 | Operational screens dual-surface | Screen report rows 5–30; matrix tests | **DONE** (Browser PARTIAL on Linux) |
 | 6 | Voice E2E separate STT/NLU/TTS/lip-sync | listen/speak/neural/e2e tests | **DONE** (hardware mic not required for smoke) |
-| 7 | Windows EXE / WebView2 | `packaging/ayat.spec` + `build_windows.ps1`; embed probe | **BLOCKED** — needs Windows host |
+| 7 | Windows EXE / WebView2 | EXE-2 Web OS URL wiring done; `ayat.spec` + `build_windows.ps1`; TRY EMBED | **BLOCKED** — EXE-3/4/5 need Windows host |
 | 8 | Reports + tests | screen + integration reports; suite green on agent | **DONE** with honest EXE blocker |
 
 ## Verdict

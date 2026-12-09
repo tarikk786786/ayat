@@ -18,9 +18,9 @@ Web-only UI for something the user can see in AYAT is incomplete.
 |---|---|---|
 | EXE-0 | Plan + honesty probes (`core/desktop_browser.py`) | Done |
 | EXE-1 | Frozen writable paths → `%LOCALAPPDATA%/AYAT` via `core.paths` | Done (tests gate) |
-| EXE-2 | Local dashboard host + **Web OS Host** desktop page | Stub page + `/api/desktop/status` |
-| EXE-3 | In-Qt WebView2 embed (`qtwebview2`) on **Built-in Browser** page | Probe + page; embed pending Windows |
-| EXE-4 | PyInstaller one-folder / one-file recipe + WebView2 runtime note | Spec scaffolded (`packaging/ayat.spec`) — **Windows build pending** |
+| EXE-2 | Local dashboard host + **Web OS Host** desktop page | **Done** — `WebOSPage` + `JarvisUI.set_web_os_url` from `main.py`; `/api/desktop/status` web mirror |
+| EXE-3 | In-Qt WebView2 embed (`qtwebview2`) on **Built-in Browser** + Web OS Host | Probe + TRY EMBED wired; **Windows runtime pending** |
+| EXE-4 | PyInstaller one-folder / one-file recipe + WebView2 runtime note | Spec + `packaging/build_windows.ps1` — **Windows build pending** |
 | EXE-5 | Windows smoke on user machine (GUI + browser + data write) | Pending |
 
 ## Architecture choices (research-backed)

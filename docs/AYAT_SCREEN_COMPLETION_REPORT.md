@@ -25,9 +25,10 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | 14 | Evolve | `EvolvePanel` | `EvolvePage` | evolve store | **DONE** | Dual-surface; no auto-install |
 | 15 | Capabilities | `CapabilityCenter` | `CapabilitiesPage` | capability_adapter | **DONE** | Dual-surface |
 | 16 | Terminal | floating win | `TerminalPage` | `/api/terminal/run` + approved | **DONE** | Dual-surface; OS-aware shell; approval path |
-| 17 | Browser | `BrowserPanel` | `BrowserPage` | desktop status + `try_create_qt_webview` | **PARTIAL** | Embed path wired; needs Win/macOS + `qtwebview2`; Linux honest UNSUPPORTED_OS |
+| 17 | Browser | `BrowserPanel` | `BrowserPage` + `WebOSPage` TRY EMBED | desktop status + `try_create_qt_webview` | **PARTIAL** | Embed + Web OS host URL wiring done; Windows WebView2 runtime still required |
 | 18 | Files | `FileManagerPanel` | `FilesPage` | files API / workspace browse | **DONE** | Dual-surface read/preview |
 | 19 | Desktop Manager | `DesktopManagerPanel` | `DesktopManagerPage` | desktop status + obs system | **DONE** | Web host honesty; native app list Windows-only on GUI |
+| 19b | Web OS Host | Desktop Host panel + `/os/` | `WebOSPage` | dashboard URL via `set_web_os_url` | **DONE** (embed PARTIAL) | EXE-2 complete; in-Qt `/os/` embed needs Windows |
 | 20 | Logs | floating | `LogsPage` | `/api/logs` + list_events | **DONE** | Dual-surface |
 | 21 | Live Monitor | floating (host gauges + obs) | `SystemMonitorPage` | observability + metrics | **DONE** | Web host tiles + GUI process/display/audio |
 | 22 | News | floating | `NewsPage` | fetch_news | **DONE** | Dual-surface |
