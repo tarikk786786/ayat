@@ -1,0 +1,1313 @@
+{
+  "generated_at": "2026-12-07T16:50:09.249335+00:00",
+  "root": "C:\\Users\\tarik\\Desktop\\BIRIYANI\\Mark-LVIII",
+  "mode": "read-only path inventory; no source contents read; no code executed",
+  "file_count_reported": 316,
+  "total_bytes_reported": 23717039,
+  "truncated": false,
+  "secret_like_paths_skipped": 2,
+  "extension_counts": {
+    ".py": 172,
+    ".md": 75,
+    ".json": 23,
+    ".tsx": 11,
+    ".txt": 5,
+    ".db": 5,
+    ".html": 4,
+    ".onnx": 4,
+    "[no extension]": 3,
+    ".svg": 3,
+    ".png": 2,
+    ".js": 2,
+    ".css": 2,
+    ".yml": 1,
+    ".ico": 1,
+    ".obj": 1,
+    ".ts": 1,
+    ".zip": 1
+  },
+  "language_counts": {
+    "Python": 172,
+    "JSON": 23,
+    "TypeScript/React": 11,
+    "HTML": 4,
+    "JavaScript": 2,
+    "CSS": 2,
+    "YAML": 1,
+    "TypeScript": 1
+  },
+  "manifest_paths": [
+    "Dockerfile",
+    "dashboard/web/package-lock.json",
+    "dashboard/web/package.json",
+    "dashboard/web/vite.config.ts",
+    "docker-compose.yml",
+    "requirements.txt"
+  ],
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 1893
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 5615
+    },
+    {
+      "path": "ANTIGRAVITY_START_HERE.md",
+      "bytes": 418
+    },
+    {
+      "path": "ATTACH_TO_ANTIGRAVITY.md",
+      "bytes": 6909
+    },
+    {
+      "path": "AYAT_ARCHITECTURE.md",
+      "bytes": 2629
+    },
+    {
+      "path": "CHANGELOG.md",
+      "bytes": 353
+    },
+    {
+      "path": "Dockerfile",
+      "bytes": 354
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 20098
+    },
+    {
+      "path": "LICENSES_AND_RESEARCH.md",
+      "bytes": 110
+    },
+    {
+      "path": "MASTER_PROMPT.md",
+      "bytes": 10807
+    },
+    {
+      "path": "docker-compose.yml",
+      "bytes": 254
+    },
+    {
+      "path": "main.py",
+      "bytes": 159093
+    },
+    {
+      "path": "readme.md",
+      "bytes": 104861
+    },
+    {
+      "path": "requirements.txt",
+      "bytes": 9628
+    },
+    {
+      "path": "setup.py",
+      "bytes": 6055
+    },
+    {
+      "path": "ui.py",
+      "bytes": 13932
+    },
+    {
+      "path": ".agents/skills/architecture-adaptation/SKILL.md",
+      "bytes": 367
+    },
+    {
+      "path": ".agents/skills/architecture-reverse-engineering/SKILL.md",
+      "bytes": 1646
+    },
+    {
+      "path": ".agents/skills/ayat-3d-frontend/SKILL.md",
+      "bytes": 309
+    },
+    {
+      "path": ".agents/skills/ayat-animation/SKILL.md",
+      "bytes": 313
+    },
+    {
+      "path": ".agents/skills/ayat-audio-intelligence/SKILL.md",
+      "bytes": 920
+    },
+    {
+      "path": ".agents/skills/ayat-avatar/SKILL.md",
+      "bytes": 299
+    },
+    {
+      "path": ".agents/skills/ayat-backend-visual-intelligence/SKILL.md",
+      "bytes": 746
+    },
+    {
+      "path": ".agents/skills/ayat-desktop-workspace/SKILL.md",
+      "bytes": 830
+    },
+    {
+      "path": ".agents/skills/ayat-human-emotion-engine/SKILL.md",
+      "bytes": 860
+    },
+    {
+      "path": ".agents/skills/ayat-project-adapter/SKILL.md",
+      "bytes": 2930
+    },
+    {
+      "path": ".agents/skills/ayat-realtime-monitoring/SKILL.md",
+      "bytes": 312
+    },
+    {
+      "path": ".agents/skills/ayat-ui-testing/SKILL.md",
+      "bytes": 281
+    },
+    {
+      "path": ".agents/skills/backend-architecture-implementation/SKILL.md",
+      "bytes": 1717
+    },
+    {
+      "path": ".agents/skills/capability-plugin-adaptation/SKILL.md",
+      "bytes": 1971
+    },
+    {
+      "path": ".agents/skills/documentation-handoff/SKILL.md",
+      "bytes": 1274
+    },
+    {
+      "path": ".agents/skills/frontend-design-system/SKILL.md",
+      "bytes": 1872
+    },
+    {
+      "path": ".agents/skills/performance-and-resource-audit/SKILL.md",
+      "bytes": 339
+    },
+    {
+      "path": ".agents/skills/project-intake-audit/SKILL.md",
+      "bytes": 1950
+    },
+    {
+      "path": ".agents/skills/project-intelligence/SKILL.md",
+      "bytes": 427
+    },
+    {
+      "path": ".agents/skills/reference-project-research/SKILL.md",
+      "bytes": 401
+    },
+    {
+      "path": ".agents/skills/requirements-traceability/SKILL.md",
+      "bytes": 1340
+    },
+    {
+      "path": ".agents/skills/safe-implementation/SKILL.md",
+      "bytes": 335
+    },
+    {
+      "path": ".agents/skills/security-autonomy/SKILL.md",
+      "bytes": 1390
+    },
+    {
+      "path": ".agents/skills/technology-github-vetting/SKILL.md",
+      "bytes": 1655
+    },
+    {
+      "path": ".agents/skills/testing-verification-release/SKILL.md",
+      "bytes": 1616
+    },
+    {
+      "path": ".agents/skills/tool-and-mcp-integration/SKILL.md",
+      "bytes": 341
+    },
+    {
+      "path": ".agents/skills/ui-ux-product-adaptation/SKILL.md",
+      "bytes": 345
+    },
+    {
+      "path": ".agents/skills/verification-and-release/SKILL.md",
+      "bytes": 307
+    },
+    {
+      "path": ".agents/skills/voice-multimodal-pipeline/SKILL.md",
+      "bytes": 1931
+    },
+    {
+      "path": ".claude/skills/ayat-3d-frontend/SKILL.md",
+      "bytes": 1343
+    },
+    {
+      "path": "PROJECT_KIT/ADAPTATION_MATRIX.md",
+      "bytes": 199
+    },
+    {
+      "path": "PROJECT_KIT/QUALITY_GATES.md",
+      "bytes": 155
+    },
+    {
+      "path": "PROJECT_KIT/REFERENCE_RESEARCH_PROTOCOL.md",
+      "bytes": 151
+    },
+    {
+      "path": "PROJECT_KIT/SECURITY_AND_AUTONOMY.md",
+      "bytes": 139
+    },
+    {
+      "path": "PROJECT_KIT/WORKFLOW.md",
+      "bytes": 188
+    },
+    {
+      "path": "actions/background_monitor.py",
+      "bytes": 5549
+    },
+    {
+      "path": "actions/background_tasks.py",
+      "bytes": 8580
+    },
+    {
+      "path": "actions/browser_control.py",
+      "bytes": 62587
+    },
+    {
+      "path": "actions/code_helper.py",
+      "bytes": 21380
+    },
+    {
+      "path": "actions/computer_control.py",
+      "bytes": 29133
+    },
+    {
+      "path": "actions/computer_settings.py",
+      "bytes": 61617
+    },
+    {
+      "path": "actions/desktop.py",
+      "bytes": 36164
+    },
+    {
+      "path": "actions/dev_agent.py",
+      "bytes": 68938
+    },
+    {
+      "path": "actions/file_controller.py",
+      "bytes": 28200
+    },
+    {
+      "path": "actions/file_processor.py",
+      "bytes": 40515
+    },
+    {
+      "path": "actions/flight_finder.py",
+      "bytes": 13223
+    },
+    {
+      "path": "actions/game_updater.py",
+      "bytes": 43825
+    },
+    {
+      "path": "actions/open_app.py",
+      "bytes": 26504
+    },
+    {
+      "path": "actions/proactive.py",
+      "bytes": 5359
+    },
+    {
+      "path": "actions/reminder.py",
+      "bytes": 13936
+    },
+    {
+      "path": "actions/routines.py",
+      "bytes": 8504
+    },
+    {
+      "path": "actions/screen_processor.py",
+      "bytes": 5429
+    },
+    {
+      "path": "actions/send_message.py",
+      "bytes": 16558
+    },
+    {
+      "path": "actions/system_monitor.py",
+      "bytes": 6743
+    },
+    {
+      "path": "actions/video_player.py",
+      "bytes": 28279
+    },
+    {
+      "path": "actions/weather_report.py",
+      "bytes": 6798
+    },
+    {
+      "path": "actions/web_search.py",
+      "bytes": 17856
+    },
+    {
+      "path": "actions/window_control.py",
+      "bytes": 24207
+    },
+    {
+      "path": "actions/youtube_video.py",
+      "bytes": 14820
+    },
+    {
+      "path": "agents/general.md",
+      "bytes": 880
+    },
+    {
+      "path": "agents/researcher.md",
+      "bytes": 1065
+    },
+    {
+      "path": "assets/ayat-monochrome.svg",
+      "bytes": 322
+    },
+    {
+      "path": "assets/ayat.png",
+      "bytes": 6602
+    },
+    {
+      "path": "assets/ayat_logo.svg",
+      "bytes": 1000
+    },
+    {
+      "path": "cloud_state/weather_cache.json",
+      "bytes": 66988
+    },
+    {
+      "path": "config/__init__.py",
+      "bytes": 813
+    },
+    {
+      "path": "config/api_keys.json",
+      "bytes": 1008
+    },
+    {
+      "path": "config/ayat.ico",
+      "bytes": 24224
+    },
+    {
+      "path": "core/__init__.py",
+      "bytes": 0
+    },
+    {
+      "path": "core/_smoke_harness.py",
+      "bytes": 7639
+    },
+    {
+      "path": "core/action_loader.py",
+      "bytes": 12720
+    },
+    {
+      "path": "core/api_marketplace.py",
+      "bytes": 14366
+    },
+    {
+      "path": "core/appidentity.py",
+      "bytes": 51407
+    },
+    {
+      "path": "core/audio_devices.py",
+      "bytes": 31624
+    },
+    {
+      "path": "core/audio_intelligence.py",
+      "bytes": 5998
+    },
+    {
+      "path": "core/avatar.py",
+      "bytes": 37511
+    },
+    {
+      "path": "core/avatar_mesh.py",
+      "bytes": 15999
+    },
+    {
+      "path": "core/ayat_store.py",
+      "bytes": 15593
+    },
+    {
+      "path": "core/backend_intelligence.py",
+      "bytes": 8922
+    },
+    {
+      "path": "core/brain_orchestrator.py",
+      "bytes": 11900
+    },
+    {
+      "path": "core/brand.py",
+      "bytes": 835
+    },
+    {
+      "path": "core/briefing.py",
+      "bytes": 2738
+    },
+    {
+      "path": "core/cameras.py",
+      "bytes": 26947
+    },
+    {
+      "path": "core/capability_adapter.py",
+      "bytes": 12220
+    },
+    {
+      "path": "core/capability_discovery.py",
+      "bytes": 8874
+    },
+    {
+      "path": "core/capability_factory.py",
+      "bytes": 4548
+    },
+    {
+      "path": "core/cloud.py",
+      "bytes": 152373
+    },
+    {
+      "path": "core/code_checks.py",
+      "bytes": 35712
+    },
+    {
+      "path": "core/confirm.py",
+      "bytes": 7863
+    },
+    {
+      "path": "core/conversation_engine.py",
+      "bytes": 10970
+    },
+    {
+      "path": "core/desktop_services.py",
+      "bytes": 11108
+    },
+    {
+      "path": "core/echo.py",
+      "bytes": 13836
+    },
+    {
+      "path": "core/edition.py",
+      "bytes": 902
+    },
+    {
+      "path": "core/emotion_engine.py",
+      "bytes": 12661
+    },
+    {
+      "path": "core/event_bus.py",
+      "bytes": 2215
+    },
+    {
+      "path": "core/face_model.obj",
+      "bytes": 25286
+    },
+    {
+      "path": "core/gemini.py",
+      "bytes": 41473
+    },
+    {
+      "path": "core/hotkey.py",
+      "bytes": 6638
+    },
+    {
+      "path": "core/i18n.py",
+      "bytes": 3001
+    },
+    {
+      "path": "core/inputlock.py",
+      "bytes": 12502
+    },
+    {
+      "path": "core/installed_apps.py",
+      "bytes": 19100
+    },
+    {
+      "path": "core/installer.py",
+      "bytes": 4972
+    },
+    {
+      "path": "core/islamic_knowledge.py",
+      "bytes": 9350
+    },
+    {
+      "path": "core/language.py",
+      "bytes": 12338
+    },
+    {
+      "path": "core/lazyimport.py",
+      "bytes": 7005
+    },
+    {
+      "path": "core/llm_client.py",
+      "bytes": 22472
+    },
+    {
+      "path": "core/migrations.py",
+      "bytes": 6087
+    },
+    {
+      "path": "core/music_studio.py",
+      "bytes": 12683
+    },
+    {
+      "path": "core/openpages.py",
+      "bytes": 7607
+    },
+    {
+      "path": "core/orin_control_plane.py",
+      "bytes": 7765
+    },
+    {
+      "path": "core/oskey.py",
+      "bytes": 8900
+    },
+    {
+      "path": "core/outcome.py",
+      "bytes": 13491
+    },
+    {
+      "path": "core/paths.py",
+      "bytes": 3155
+    },
+    {
+      "path": "core/perception_engine.py",
+      "bytes": 9638
+    },
+    {
+      "path": "core/phonegate.py",
+      "bytes": 2266
+    },
+    {
+      "path": "core/platform_support.py",
+      "bytes": 9423
+    },
+    {
+      "path": "core/plugin_loader.py",
+      "bytes": 18054
+    },
+    {
+      "path": "core/prompt.txt",
+      "bytes": 11645
+    },
+    {
+      "path": "core/pronunciation.py",
+      "bytes": 3417
+    },
+    {
+      "path": "core/region.py",
+      "bytes": 2771
+    },
+    {
+      "path": "core/screenact.py",
+      "bytes": 76073
+    },
+    {
+      "path": "core/screenview.py",
+      "bytes": 132252
+    },
+    {
+      "path": "core/sensors.py",
+      "bytes": 3346
+    },
+    {
+      "path": "core/service.py",
+      "bytes": 709
+    },
+    {
+      "path": "core/situation.py",
+      "bytes": 3163
+    },
+    {
+      "path": "core/skill_registry.py",
+      "bytes": 2119
+    },
+    {
+      "path": "core/smart_home.py",
+      "bytes": 15858
+    },
+    {
+      "path": "core/speech_languages.py",
+      "bytes": 4521
+    },
+    {
+      "path": "core/stt.py",
+      "bytes": 4153
+    },
+    {
+      "path": "core/text_normalizer.py",
+      "bytes": 3403
+    },
+    {
+      "path": "core/tls.py",
+      "bytes": 2961
+    },
+    {
+      "path": "core/tts.py",
+      "bytes": 16982
+    },
+    {
+      "path": "core/undo.py",
+      "bytes": 4451
+    },
+    {
+      "path": "core/user_dirs.py",
+      "bytes": 4674
+    },
+    {
+      "path": "core/viseme.py",
+      "bytes": 11039
+    },
+    {
+      "path": "core/voice_pipeline.py",
+      "bytes": 10999
+    },
+    {
+      "path": "core/voice_router.py",
+      "bytes": 11246
+    },
+    {
+      "path": "core/wake_word.py",
+      "bytes": 9807
+    },
+    {
+      "path": "core/weather_met.py",
+      "bytes": 20139
+    },
+    {
+      "path": "core/writing.py",
+      "bytes": 1360
+    },
+    {
+      "path": "core/qt/QtCore.py",
+      "bytes": 828
+    },
+    {
+      "path": "core/qt/QtGui.py",
+      "bytes": 496
+    },
+    {
+      "path": "core/qt/QtMultimedia.py",
+      "bytes": 736
+    },
+    {
+      "path": "core/qt/QtMultimediaWidgets.py",
+      "bytes": 757
+    },
+    {
+      "path": "core/qt/QtNetwork.py",
+      "bytes": 508
+    },
+    {
+      "path": "core/qt/QtOpenGL.py",
+      "bytes": 505
+    },
+    {
+      "path": "core/qt/QtWidgets.py",
+      "bytes": 508
+    },
+    {
+      "path": "core/qt/__init__.py",
+      "bytes": 5883
+    },
+    {
+      "path": "core/routines/__init__.py",
+      "bytes": 1045
+    },
+    {
+      "path": "core/routines/desktop.py",
+      "bytes": 4629
+    },
+    {
+      "path": "core/routines/engine.py",
+      "bytes": 18986
+    },
+    {
+      "path": "core/routines/rules.py",
+      "bytes": 6271
+    },
+    {
+      "path": "core/tasks/__init__.py",
+      "bytes": 1033
+    },
+    {
+      "path": "core/tasks/agents.py",
+      "bytes": 4735
+    },
+    {
+      "path": "core/tasks/brain.py",
+      "bytes": 7886
+    },
+    {
+      "path": "core/tasks/desktop.py",
+      "bytes": 4174
+    },
+    {
+      "path": "core/tasks/engine.py",
+      "bytes": 24789
+    },
+    {
+      "path": "core/tasks/research.py",
+      "bytes": 37612
+    },
+    {
+      "path": "core/tasks/store.py",
+      "bytes": 5376
+    },
+    {
+      "path": "core/tasks/tools.py",
+      "bytes": 11645
+    },
+    {
+      "path": "core/tasks/web.py",
+      "bytes": 7755
+    },
+    {
+      "path": "dashboard/__init__.py",
+      "bytes": 0
+    },
+    {
+      "path": "dashboard/server.py",
+      "bytes": 107769
+    },
+    {
+      "path": "dashboard/static/app.html",
+      "bytes": 29058
+    },
+    {
+      "path": "dashboard/static/ayat.png",
+      "bytes": 6602
+    },
+    {
+      "path": "dashboard/static/crypto-js.min.js",
+      "bytes": 60819
+    },
+    {
+      "path": "dashboard/static/favicon.svg",
+      "bytes": 342
+    },
+    {
+      "path": "dashboard/static/login.html",
+      "bytes": 7180
+    },
+    {
+      "path": "dashboard/static/manifest.json",
+      "bytes": 463
+    },
+    {
+      "path": "dashboard/static/os/index.html",
+      "bytes": 903
+    },
+    {
+      "path": "dashboard/static/os/assets/index-C4AYH3Ij.js",
+      "bytes": 1093064
+    },
+    {
+      "path": "dashboard/static/os/assets/index-Cz6HomiQ.css",
+      "bytes": 3526
+    },
+    {
+      "path": "dashboard/web/index.html",
+      "bytes": 799
+    },
+    {
+      "path": "dashboard/web/package-lock.json",
+      "bytes": 91946
+    },
+    {
+      "path": "dashboard/web/package.json",
+      "bytes": 623
+    },
+    {
+      "path": "dashboard/web/tsconfig.json",
+      "bytes": 408
+    },
+    {
+      "path": "dashboard/web/vite.config.ts",
+      "bytes": 216
+    },
+    {
+      "path": "dashboard/web/src/App.tsx",
+      "bytes": 38430
+    },
+    {
+      "path": "dashboard/web/src/main.tsx",
+      "bytes": 238
+    },
+    {
+      "path": "dashboard/web/src/components/ApiMarketplace.tsx",
+      "bytes": 4698
+    },
+    {
+      "path": "dashboard/web/src/components/AyatCore3D.tsx",
+      "bytes": 16197
+    },
+    {
+      "path": "dashboard/web/src/components/CapabilityCenter.tsx",
+      "bytes": 6128
+    },
+    {
+      "path": "dashboard/web/src/components/ConversationPanel.tsx",
+      "bytes": 15008
+    },
+    {
+      "path": "dashboard/web/src/components/FloatingWindow.tsx",
+      "bytes": 4490
+    },
+    {
+      "path": "dashboard/web/src/components/MusicStudio.tsx",
+      "bytes": 17757
+    },
+    {
+      "path": "dashboard/web/src/components/OsWorkspaces.tsx",
+      "bytes": 26064
+    },
+    {
+      "path": "dashboard/web/src/components/PerceptionCenter.tsx",
+      "bytes": 6267
+    },
+    {
+      "path": "dashboard/web/src/components/SmartHomeCenter.tsx",
+      "bytes": 6226
+    },
+    {
+      "path": "dashboard/web/src/styles/ayat.css",
+      "bytes": 4438
+    },
+    {
+      "path": "data/obsidian_vault/Test_Note.md",
+      "bytes": 16
+    },
+    {
+      "path": "docs/00-methodology.md",
+      "bytes": 3586
+    },
+    {
+      "path": "docs/01-capability-catalog.md",
+      "bytes": 7957
+    },
+    {
+      "path": "docs/02-reference-architecture.md",
+      "bytes": 3706
+    },
+    {
+      "path": "docs/03-technology-selection.md",
+      "bytes": 5297
+    },
+    {
+      "path": "docs/04-safety-and-autonomy.md",
+      "bytes": 3118
+    },
+    {
+      "path": "docs/05-implementation-roadmap.md",
+      "bytes": 3270
+    },
+    {
+      "path": "docs/06-verification-gates.md",
+      "bytes": 2726
+    },
+    {
+      "path": "docs/07-skill-installation.md",
+      "bytes": 2373
+    },
+    {
+      "path": "docs/08-project-migration.md",
+      "bytes": 1988
+    },
+    {
+      "path": "docs/09-reference-repositories.md",
+      "bytes": 10743
+    },
+    {
+      "path": "docs/ANTIGRAVITY_SKILL_ECOSYSTEM.md",
+      "bytes": 1181
+    },
+    {
+      "path": "docs/AVATAR_EVALUATION_REPORT.md",
+      "bytes": 1310
+    },
+    {
+      "path": "docs/AYAT_ANTIGRAVITY_ADAPTATION_KIT.zip",
+      "bytes": 13610
+    },
+    {
+      "path": "docs/AYAT_PROJECT_BIBLE.md",
+      "bytes": 1536
+    },
+    {
+      "path": "docs/AYAT_REQUIREMENTS_LEDGER.md",
+      "bytes": 7487
+    },
+    {
+      "path": "docs/DEVICE_COMPATIBILITY.md",
+      "bytes": 629
+    },
+    {
+      "path": "docs/EMOTION_ECOSYSTEM_REPORT.md",
+      "bytes": 1279
+    },
+    {
+      "path": "docs/SMART_HOME_ARCHITECTURE.md",
+      "bytes": 740
+    },
+    {
+      "path": "docs/SMART_HOME_SECURITY.md",
+      "bytes": 731
+    },
+    {
+      "path": "docs/SMART_HOME_SETUP.md",
+      "bytes": 419
+    },
+    {
+      "path": "docs/project-intelligence/ADAPTATION_MATRIX.md",
+      "bytes": 1815
+    },
+    {
+      "path": "docs/project-intelligence/PROJECT_UNDERSTANDING.md",
+      "bytes": 1889
+    },
+    {
+      "path": "gui/__init__.py",
+      "bytes": 364
+    },
+    {
+      "path": "gui/hud.py",
+      "bytes": 53676
+    },
+    {
+      "path": "gui/lock_screen.py",
+      "bytes": 12526
+    },
+    {
+      "path": "gui/look.py",
+      "bytes": 29433
+    },
+    {
+      "path": "gui/metrics.py",
+      "bytes": 8721
+    },
+    {
+      "path": "gui/overlays.py",
+      "bytes": 84122
+    },
+    {
+      "path": "gui/pages.py",
+      "bytes": 69609
+    },
+    {
+      "path": "gui/providers_panel.py",
+      "bytes": 55446
+    },
+    {
+      "path": "gui/reactor.py",
+      "bytes": 18435
+    },
+    {
+      "path": "gui/style.py",
+      "bytes": 6705
+    },
+    {
+      "path": "gui/theme.py",
+      "bytes": 7215
+    },
+    {
+      "path": "gui/widgets.py",
+      "bytes": 72778
+    },
+    {
+      "path": "gui/window.py",
+      "bytes": 156758
+    },
+    {
+      "path": "locales/en.json",
+      "bytes": 1015
+    },
+    {
+      "path": "locales/names/language_names.json",
+      "bytes": 19197
+    },
+    {
+      "path": "memory/__init__.py",
+      "bytes": 16
+    },
+    {
+      "path": "memory/ayat_logs.db",
+      "bytes": 36864
+    },
+    {
+      "path": "memory/ayat_os.db",
+      "bytes": 176128
+    },
+    {
+      "path": "memory/config_manager.py",
+      "bytes": 28112
+    },
+    {
+      "path": "memory/long_term.json",
+      "bytes": 1973
+    },
+    {
+      "path": "memory/memory_manager.py",
+      "bytes": 18688
+    },
+    {
+      "path": "memory/routines.json",
+      "bytes": 2122
+    },
+    {
+      "path": "memory/backups/ayat_os_20261207_191453.db",
+      "bytes": 81920
+    },
+    {
+      "path": "memory/backups/ayat_os_20261207_191857.db",
+      "bytes": 131072
+    },
+    {
+      "path": "memory/backups/ayat_os_20261207_192224.db",
+      "bytes": 131072
+    },
+    {
+      "path": "models/face/LICENSE-SFace-Apache-2.0.txt",
+      "bytes": 11560
+    },
+    {
+      "path": "models/face/LICENSE-YuNet-MIT.txt",
+      "bytes": 1105
+    },
+    {
+      "path": "models/face/NOTICE.md",
+      "bytes": 857
+    },
+    {
+      "path": "models/face/face_detection_yunet_2023mar.onnx",
+      "bytes": 232589
+    },
+    {
+      "path": "models/face/face_recognition_sface_2021dec_int8.onnx",
+      "bytes": 9896933
+    },
+    {
+      "path": "models/hands/LICENSE-Apache-2.0.txt",
+      "bytes": 11558
+    },
+    {
+      "path": "models/hands/NOTICE.md",
+      "bytes": 805
+    },
+    {
+      "path": "models/hands/handpose_estimation_mediapipe_2023feb.onnx",
+      "bytes": 4099621
+    },
+    {
+      "path": "models/hands/palm_detection_mediapipe_2023feb.onnx",
+      "bytes": 3905734
+    },
+    {
+      "path": "plugins/__init__.py",
+      "bytes": 0
+    },
+    {
+      "path": "plugins/_template.py",
+      "bytes": 2962
+    },
+    {
+      "path": "providers/__init__.py",
+      "bytes": 297
+    },
+    {
+      "path": "providers/_tests.py",
+      "bytes": 46298
+    },
+    {
+      "path": "providers/audio.py",
+      "bytes": 7784
+    },
+    {
+      "path": "providers/base.py",
+      "bytes": 17006
+    },
+    {
+      "path": "providers/engine_pipeline.py",
+      "bytes": 55404
+    },
+    {
+      "path": "providers/llm_openai.py",
+      "bytes": 35607
+    },
+    {
+      "path": "providers/registry.py",
+      "bytes": 8763
+    },
+    {
+      "path": "providers/schema.py",
+      "bytes": 20824
+    },
+    {
+      "path": "providers/stt_whisper.py",
+      "bytes": 17791
+    },
+    {
+      "path": "providers/tts_azure.py",
+      "bytes": 2675
+    },
+    {
+      "path": "providers/tts_elevenlabs.py",
+      "bytes": 13803
+    },
+    {
+      "path": "providers/tts_piper.py",
+      "bytes": 23318
+    },
+    {
+      "path": "providers/tts_sarvam.py",
+      "bytes": 2481
+    },
+    {
+      "path": "providers/tts_system.py",
+      "bytes": 19019
+    },
+    {
+      "path": "providers/tts_vexyl.py",
+      "bytes": 6345
+    },
+    {
+      "path": "scripts/audit_project.py",
+      "bytes": 5167
+    },
+    {
+      "path": "scripts/repo_inventory.py",
+      "bytes": 276
+    },
+    {
+      "path": "scripts/validate_skill_pack.py",
+      "bytes": 1745
+    },
+    {
+      "path": "skills/desktop_window_manager.json",
+      "bytes": 346
+    },
+    {
+      "path": "skills/hinglish_urdu_voice.json",
+      "bytes": 338
+    },
+    {
+      "path": "skills/islamic_knowledge.json",
+      "bytes": 363
+    },
+    {
+      "path": "skills/live_system_telemetry.json",
+      "bytes": 326
+    },
+    {
+      "path": "skills/memory_ledger.json",
+      "bytes": 318
+    },
+    {
+      "path": "skills/self_healing_diagnostics.json",
+      "bytes": 326
+    },
+    {
+      "path": "skills/test_cap.json",
+      "bytes": 323
+    },
+    {
+      "path": "skills/.history/test_cap/1.0.0.json",
+      "bytes": 323
+    },
+    {
+      "path": "skills/.history/test_cap/1.0.1.json",
+      "bytes": 323
+    },
+    {
+      "path": "skills/.history/test_cap/1.0.2.json",
+      "bytes": 323
+    },
+    {
+      "path": "skills/.history/test_cap/1.0.3.json",
+      "bytes": 323
+    },
+    {
+      "path": "skills/adapters/test_cap_adapter.json",
+      "bytes": 176
+    },
+    {
+      "path": "skills/test_cap/SKILL.md",
+      "bytes": 176
+    },
+    {
+      "path": "templates/ACCEPTANCE_TEST_PLAN.md",
+      "bytes": 706
+    },
+    {
+      "path": "templates/ARCHITECTURE_DECISION_RECORD.md",
+      "bytes": 455
+    },
+    {
+      "path": "templates/CAPABILITY_MANIFEST.schema.json",
+      "bytes": 3023
+    },
+    {
+      "path": "templates/INTEGRATION_CARD.md",
+      "bytes": 733
+    },
+    {
+      "path": "templates/PROJECT_PROFILE.md",
+      "bytes": 1073
+    },
+    {
+      "path": "templates/REQUIREMENT_TRACEABILITY.md",
+      "bytes": 639
+    },
+    {
+      "path": "tools/test_audio_intelligence.py",
+      "bytes": 2299
+    },
+    {
+      "path": "tools/test_ayat_complete_os.py",
+      "bytes": 6731
+    },
+    {
+      "path": "tools/test_ayat_suite.py",
+      "bytes": 4626
+    },
+    {
+      "path": "tools/test_backend_intelligence.py",
+      "bytes": 6801
+    },
+    {
+      "path": "tools/test_brain_and_factory.py",
+      "bytes": 3734
+    },
+    {
+      "path": "tools/test_desktop_command_center.py",
+      "bytes": 3710
+    },
+    {
+      "path": "tools/test_music_studio.py",
+      "bytes": 4925
+    },
+    {
+      "path": "tools/test_perception_engine.py",
+      "bytes": 4616
+    },
+    {
+      "path": "tools/test_pronunciation.py",
+      "bytes": 2534
+    },
+    {
+      "path": "tools/test_smart_home_and_marketplace.py",
+      "bytes": 5704
+    },
+    {
+      "path": "tools/test_vexyl_integration.py",
+      "bytes": 5167
+    },
+    {
+      "path": "tools/test_voice_and_capabilities.py",
+      "bytes": 5314
+    },
+    {
+      "path": "tools/test_voice_pipeline.py",
+      "bytes": 3807
+    },
+    {
+      "path": "tools/test_web_3d_os.py",
+      "bytes": 2890
+    },
+    {
+      "path": "tools/test_window_control.py",
+      "bytes": 8463
+    }
+  ]
+}

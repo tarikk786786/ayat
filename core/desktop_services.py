@@ -16,13 +16,18 @@ import sqlite3
 import subprocess
 import time
 import uuid
-import xml.etree.ElementTree as ET
+try:
+    import defusedxml.ElementTree as ET
+except ImportError:
+    import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
 import httpx
 
-from gui.theme import BASE_DIR
+from core.paths import data_dir
+
+BASE_DIR = data_dir()
 
 LOGS_DB = BASE_DIR / "memory" / "ayat_logs.db"
 

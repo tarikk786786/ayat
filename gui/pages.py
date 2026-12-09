@@ -713,24 +713,34 @@ class MCPCenterPage(_BasePage):
             it = self._box.takeAt(0)
             if it.widget():
                 it.widget().deleteLater()
-        mcp_cfg = BASE_DIR / "config" / "mcp_servers.json"
-        if not mcp_cfg.exists():
-            self._box.addWidget(_lbl("DISCONNECTED — No config/mcp_servers.json registered in this workspace.", 11, C.AMB))
-            self._box.addWidget(_lbl("Built-in AYAT action tools (actions/) and plugins (plugins/) are active.", 10, C.TEXT_DIM))
-            return
+        # Same catalogue as the web OS — core.ayat_store — not a separate JSON file.
         try:
-            data = json.loads(mcp_cfg.read_text(encoding="utf-8"))
-            servers = data.get("mcpServers", data)
-            for name, cfg in servers.items():
-                card = QFrame()
-                card.setStyleSheet(_card_style())
-                hl = QHBoxLayout(card)
-                hl.addWidget(_lbl(name, 11, C.WHITE, bold=True), 2)
-                hl.addWidget(_badge("REGISTERED", "PRI"), 0)
-                hl.addWidget(_lbl(str(cfg.get("command", cfg.get("url", ""))), 10, C.TEXT_DIM), 3)
-                self._box.addWidget(card)
+            from core.ayat_store import list_mcp_servers, normalize_mcp_statuses
+            normalize_mcp_statuses()
+            servers = list_mcp_servers()
         except Exception as e:
-            self._box.addWidget(_lbl(f"Error reading MCP config: {e}", 11, C.RED))
+            self._box.addWidget(_lbl(f"Error reading MCP store: {e}", 11, C.RED))
+            return
+        if not servers:
+            self._box.addWidget(_lbl("No MCP catalogue entries in memory/ayat_os.db yet.", 11, C.AMB))
+            self._box.addWidget(_lbl("Built-in AYAT action tools (actions/) and plugins (plugins/) remain available.", 10, C.TEXT_DIM))
+            return
+        self._box.addWidget(_lbl(
+            "Statuses are catalogue honesty labels (REGISTERED/INTERNAL). CONNECTED requires a live MCP health check.",
+            10, C.TEXT_DIM,
+        ))
+        for srv in servers:
+            card = QFrame()
+            card.setStyleSheet(_card_style())
+            hl = QHBoxLayout(card)
+            name = str(srv.get("name") or srv.get("id") or "MCP")
+            status = str(srv.get("status") or "REGISTERED").upper()
+            badge = "PRI" if status in ("REGISTERED", "INTERNAL") else ("AMB" if status == "DISABLED" else "PRI")
+            hl.addWidget(_lbl(name, 11, C.WHITE, bold=True), 2)
+            hl.addWidget(_badge(status, badge), 0)
+            detail = str(srv.get("endpoint") or srv.get("command") or srv.get("transport") or "")
+            hl.addWidget(_lbl(detail, 10, C.TEXT_DIM), 3)
+            self._box.addWidget(card)
 
 
 # ── 6. AGENT & TASK CENTER ────────────────────────────────────────────────────

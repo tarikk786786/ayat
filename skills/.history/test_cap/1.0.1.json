@@ -2,7 +2,7 @@
   "id": "test_cap",
   "name": "test_cap",
   "category": "Adapted:mcp_server",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "enabled": true,
   "purpose": "Safe adapted tool",
   "permissions": [
@@ -14,5 +14,5 @@
     "macOS",
     "Linux"
   ],
-  "created_at": "2026-12-07T21:53:30"
+  "created_at": "2026-12-07T21:53:50"
 }

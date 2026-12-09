@@ -16,7 +16,7 @@
       --accent:  #C5A46D;
       --adim:    rgba(16,59,54,0.45);
       --text:    #F7F2E7;
-      --muted:   #8E9994;
+      --muted:   #A6B4AE;
       --green:   #38B889;
       --gdim:    rgba(56,184,137,0.14);
     }
@@ -136,9 +136,9 @@
   </style>
 </head>
 <body>
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
   <header>
-    <div class="logo"><em>A</em>YAT</div>
+    <h1 class="logo" style="margin:0"><em>A</em>YAT</h1>
     <div class="pill" id="pill"><span class="dot"></span><span id="st">Connecting</span></div>
     <div class="enc-badge" id="enc">AES-GCM</div>
     <div class="spacer"></div>
@@ -146,10 +146,10 @@
   </header>
   <main id="feed"></main>
   <footer>
-    <input id="inp" placeholder="Send a command to AYAT…" autocomplete="off">
-    <label class="btn-attach" for="file-inp" title="Send file">📎</label>
+    <input id="inp" aria-label="Command input" placeholder="Send a command to AYAT…" autocomplete="off">
+    <label class="btn-attach" for="file-inp" title="Send file" aria-label="Attach file">📎</label>
     <input type="file" id="file-inp" multiple accept="*/*" style="display:none">
-    <button id="mic-btn" onclick="doMic()" title="Voice command">🎤</button>
+    <button id="mic-btn" onclick="doMic()" title="Voice command" aria-label="Voice command">🎤</button>
     <button class="btn btn-wake" id="wake" onclick="doWake()">WAKE</button>
     <button class="btn btn-send" onclick="doSend()">SEND</button>
   </footer>

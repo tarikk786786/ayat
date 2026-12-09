@@ -1,5 +1,10 @@
 """
-Local LLM client for MARK XL.
+Local LLM client (LEGACY / currently unwired).
+
+Status (2026-12): No runtime importer uses this module. Web chat goes through
+`core.conversation_engine` + `core.brain_orchestrator`; desktop Live uses
+`core.gemini` / `providers.engine_pipeline`. Keep for reference until Phase Two
+unifies local OpenAI-compatible clients — do not add a second parallel gateway.
 
 Supports two backends — selected via  "llm_provider"  in config/api_keys.json:
 

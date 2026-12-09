@@ -60,7 +60,7 @@ def list_events(limit: int = 40, topic: str = "") -> list[dict[str, Any]]:
     else:
         rows = conn.execute(
             "SELECT id, ts, topic, source, payload_json FROM system_events ORDER BY id DESC LIMIT ?",
-            (max(1, min(limit, 200))),
+            (max(1, min(limit, 200)),),
         ).fetchall()
     conn.close()
     return [

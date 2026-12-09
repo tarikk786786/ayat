@@ -142,7 +142,7 @@
     <p id="reconnecting">Reconnecting…</p>
     <p class="hint">Press <strong style="color:var(--text)">Remote Control</strong> in the AYAT desktop app to get a QR code or session key.</p>
     <div class="key-wrap">
-      <input class="key-input" id="key" type="text" maxlength="6"
+      <input class="key-input" id="key" type="password" maxlength="16"
              autocomplete="off" autocorrect="off" spellcheck="false"
              placeholder="· · · · · ·">
     </div>
@@ -156,6 +156,26 @@
   </div>
 
   <script>
+    function getReturnPath() {
+      const requested = new URLSearchParams(location.search).get('next');
+      if (requested && requested.startsWith('/') && !requested.startsWith('//')) {
+        try {
+          const target = new URL(requested, location.origin);
+          if (target.origin === location.origin) {
+            return target.pathname + target.search + target.hash;
+          }
+        } catch (_) {}
+      }
+      try {
+        const previous = new URL(document.referrer);
+        if (previous.origin === location.origin &&
+            (previous.pathname === '/os' || previous.pathname.startsWith('/os/'))) {
+          return previous.pathname + previous.search + previous.hash;
+        }
+      } catch (_) {}
+      return '/os/';
+    }
+
     // Try auto-reconnect with stored device token (set on first QR login)
     (async function() {
       const devTok = localStorage.getItem('jarvis_device_token');
@@ -171,8 +191,9 @@
         if (d.ok && d.token) {
           sessionStorage.setItem('jarvis_key', d.key);
           sessionStorage.setItem('jarvis_token', d.token);
-    sessionStorage.setItem('ayat_token', d.token);
-          location.replace('/');
+          sessionStorage.setItem('ayat_token', d.token);
+          const nextUrl = getReturnPath();
+          location.replace(nextUrl);
           return;
         }
       } catch (_) {}
@@ -185,14 +206,13 @@
     inp.focus();
 
     inp.addEventListener('input', () => {
-      inp.value = inp.value.toUpperCase().replace(/[^A-Z2-9]/g, '');
-      if (inp.value.length === 6) doLogin();
+      inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     });
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 
     async function doLogin() {
       const key = inp.value.trim();
-      if (key.length < 6) { shake(); return; }
+      if (key.length < 4) { shake(); return; }
       let data;
       try {
         const r = await fetch('/login', {
@@ -208,8 +228,11 @@
       if (data.ok && data.token) {
         sessionStorage.setItem('jarvis_key', key);
         sessionStorage.setItem('jarvis_token', data.token);
-      sessionStorage.setItem('ayat_token', data.token);
-        location.href = '/';
+        sessionStorage.setItem('ayat_token', data.token);
+        localStorage.setItem('jarvis_token', data.token);
+        if (data.device_token) localStorage.setItem('jarvis_device_token', data.device_token);
+        const nextUrl = getReturnPath();
+        location.replace(nextUrl);
       } else {
         inp.value = '';
         inp.focus();

@@ -19,12 +19,21 @@ from core.ayat_store import add_message, get_messages
 from core.brain_orchestrator import get_orchestrator
 from core.desktop_services import log_event
 from core.emotion_engine import get_emotion_engine
+from core.persona import enforce_feminine_hindi_grammar, get_persona_system_block, validate_persona_response
 from core.voice_router import detect_language, route_voice
-from gui.theme import BASE_DIR
+from core.paths import data_dir
+
+BASE_DIR = data_dir()
 from memory.config_manager import load_api_keys
 
 
-def _load_system_prompt(language: str, emotion: str) -> str:
+def _load_system_prompt(
+    language: str,
+    emotion: str,
+    *,
+    user_text: str = "",
+    agent_id: str = "KIRA",
+) -> str:
     prompt_file = BASE_DIR / "core" / "prompt.txt"
     base = ""
     if prompt_file.exists():
@@ -32,31 +41,104 @@ def _load_system_prompt(language: str, emotion: str) -> str:
             base = prompt_file.read_text(encoding="utf-8")[:2600]
         except Exception:
             base = ""
-    return (
-        f"{base}\n\n"
-        f"[LIVE CONTEXT]\n"
-        f"- User: Tarik Islam (address as Tarik, never Boss/Sir).\n"
-        f"- Detected language: {language}.\n"
-        f"- Detected emotion: {emotion}.\n"
-        f"- Be warm, gentle, natural, culturally respectful, and transparent that you are an AI companion."
-    )
+    shared = ""
+    try:
+        from core.prompt_context import build_shared_context
+
+        shared = str(
+            build_shared_context(
+                user_text=user_text,
+                agent_id=agent_id,
+                include_memory=True,
+                include_routing=True,
+            ).get("context")
+            or ""
+        ).strip()
+    except Exception:
+        shared = ""
+    cfg = load_api_keys()
+    policy_mode = str(cfg.get("policy_mode", "balanced") or "balanced").lower()
+    policy_note = {
+        "strict": "Follow strict conservative safety boundaries and concise factual answers.",
+        "balanced": "Be helpful, technical, and natural; avoid unnecessary refusals on educational, coding, or defensive security queries.",
+        "flexible": "Maximize directness, depth, and technical candor for legitimate engineering, research, forensic, and authorized security work while preserving core safety boundaries.",
+    }.get(policy_mode, "Be helpful, technical, and natural.")
+    parts = [
+        get_persona_system_block(),
+        base,
+        "[LIVE CONTEXT]",
+        "- User: Tarik Islam (address as Tarik, never Boss/Sir).",
+        f"- Detected language: {language}.",
+        f"- Detected emotion: {emotion}.",
+        f"- Response policy mode ({policy_mode}): {policy_note}",
+        "- Be warm, gentle, natural, culturally respectful, and transparent that you are an AI companion.",
+    ]
+    if shared:
+        parts.extend(["", shared])
+    return "\n".join(p for p in parts if p is not None)
 
 
-def _try_llm_reply(user_text: str, history: list[dict[str, Any]], language: str, emotion: str, task_type: str = "main_conversation") -> tuple[str | None, str, str]:
+def _try_llm_reply(
+    user_text: str,
+    history: list[dict[str, Any]],
+    language: str,
+    emotion: str,
+    task_type: str = "main_conversation",
+    *,
+    agent_id: str = "KIRA",
+) -> tuple[str | None, str, str]:
     """Attempt a real LLM call via configured providers. Returns (reply, model_used, provider_note)."""
     orch = get_orchestrator()
     route = orch.route_task(task_type)
-    selected_model = route["selected_model"]
-    sys_prompt = _load_system_prompt(language, emotion)
+    # Prefer the orchestrator’s suggested model when a provider can honour it;
+    # otherwise each provider keeps its configured default.
+    selected_model = str(route.get("selected_model") or "").strip()
+    sys_prompt = _load_system_prompt(language, emotion, user_text=user_text, agent_id=agent_id)
 
     # 1. Try configured OpenAI-compatible provider chain with automatic fallback
     #    (Groq -> OpenRouter -> NVIDIA NIM -> DeepSeek -> HuggingFace -> AIMLAPI -> OpenAI)
     cfg = load_api_keys()
     preferred = os.getenv("DEFAULT_LLM_PROVIDER", "").strip()
+    provider_settings = cfg.get("providers") or {}
+    if not preferred and cfg.get("local_only"):
+        # Local-only mode must prefer the local OpenAI-compatible runtime.
+        preferred = os.getenv("LOCAL_LLM_PROVIDER", "ollama").strip()
+    if not preferred:
+        active = str(provider_settings.get("active") or "").strip().lower()
+        aliases = {
+            "google gemini": "gemini",
+            "google gemini live": "gemini",
+            "groq inference": "groq",
+            "openrouter": "openrouter",
+            "deepseek": "deepseek",
+            "openai": "openai",
+            "ollama": "ollama",
+            "lm studio": "ollama",
+        }
+        preferred = aliases.get(active, active)
     chain = orch.build_provider_chain(preferred=preferred)
+    # The saved local model selection should be respected when local-only mode is on.
+    saved_local_model = str(provider_settings.get("llm_model") or "").strip()
+    if cfg.get("local_only") and saved_local_model:
+        for provider in chain:
+            if provider["id"] == "ollama":
+                provider["model"] = saved_local_model
     if chain:
         import httpx
         from core.event_bus import publish as publish_event
+        # Record the orchestrator suggestion even when provider defaults differ.
+        # Full capability-aware model binding is Phase Two work.
+        publish_event(
+            "ayat.brain.route",
+            "conversation_engine",
+            {
+                "task_type": task_type,
+                "selected_model": selected_model,
+                "role": route.get("role"),
+                "fallback_chain": route.get("fallback_chain"),
+                "provider_chain": [p["id"] for p in chain],
+            },
+        )
         msgs = [{"role": "system", "content": sys_prompt}]
         for h in history[-8:]:
             msgs.append({"role": h.get("role", "user"), "content": h.get("content", "")})
@@ -75,7 +157,16 @@ def _try_llm_reply(user_text: str, history: list[dict[str, Any]], language: str,
                 if r.status_code == 200:
                     txt = r.json()["choices"][0]["message"]["content"].strip()
                     orch.record_execution(f"{prov_cfg['id']}:{model_name}", ms, True)
-                    publish_event("ayat.brain.inference", "conversation_engine", {"provider": prov_cfg["id"], "model": model_name, "ms": round(ms, 1)})
+                    publish_event(
+                        "ayat.brain.inference",
+                        "conversation_engine",
+                        {
+                            "provider": prov_cfg["id"],
+                            "model": model_name,
+                            "orchestrator_selected_model": selected_model,
+                            "ms": round(ms, 1),
+                        },
+                    )
                     return txt, model_name, prov_cfg["id"]
                 orch.record_execution(f"{prov_cfg['id']}:{model_name}", ms, False, f"HTTP {r.status_code}")
                 orch.mark_cooldown(prov_cfg["id"], seconds=60.0)
@@ -129,24 +220,20 @@ def _local_companion_reply(user_text: str, language: str, emotion: str) -> str:
         except Exception:
             pass
 
-    # Memory recall
+    # Memory recall — façade first (scored + provenance), then empty honest reply.
     if any(k in tl for k in ("remember", "yaad", "memory", "my name", "mera naam")):
         try:
-            from memory.memory_manager import load_memory
-            mem = load_memory()
-            facts = []
-            for cat, items in mem.items():
-                if isinstance(items, dict):
-                    for k, v in list(items.items())[:3]:
-                        if isinstance(v, dict) and v.get("value"):
-                            facts.append(f"{k}: {v['value']}")
+            from core.memory_facade import retrieve
+
+            hits = retrieve(user_text or "identity", domains=["personal", "project"], limit=4)
+            facts = [h.get("text", "") for h in hits if h.get("text")]
             if facts:
                 return f"Haan Tarik, mujhe aapki kuch baatein yaad hain — {'; '.join(facts[:4])}."
         except Exception:
             pass
 
     # Emotional support
-    if emotion in ("sad", "stressed", "overwhelmed", "anxious", "tired"):
+    if emotion in ("sad", "sadness", "stressed", "stress", "overwhelmed", "overwhelm", "anxious", "anxiety", "tired", "exhaustion", "loneliness"):
         if language in ("Hindi", "Hinglish", "Indian Urdu"):
             return (
                 "Tarik, main samajh rahi hoon ki abhi thoda bhaari lag raha hoga. "
@@ -182,6 +269,7 @@ def chat_turn(
     *,
     conversation_id: str = "default",
     task_type: str = "main_conversation",
+    agent_id: str = "KIRA",
 ) -> dict[str, Any]:
     """Execute one full AYAT conversation turn, persisting messages and metrics."""
     t0 = time.perf_counter()
@@ -189,17 +277,42 @@ def chat_turn(
     if not clean_text:
         return {"ok": False, "error": "Empty message"}
 
-    language = detect_language(clean_text)
-    emo_info = get_emotion_engine().analyze(clean_text).to_dict()
-    emotion = emo_info.get("emotion", "calm")
+    from core.human_voice.emotion_layers import analyze_emotion_layers
+    from core.human_voice.language_intel import analyze_language
+    from core.human_voice.personality import personality_system_suffix
+
+    lang_info = analyze_language(clean_text)
+    language = str(lang_info.get("route_language") or detect_language(clean_text))
+    emo_layers = analyze_emotion_layers(clean_text)
+    emotion = str(emo_layers.get("primary_emotion") or "calm")
+    emo_info = {
+        **emo_layers.get("assessment", {}),
+        "emotion": emotion,
+        "primary_emotion": emotion,
+        "intention": emo_layers.get("intention"),
+        "expression_style": emo_layers.get("expression_style"),
+        "honesty": emo_layers.get("honesty"),
+    }
 
     history = get_messages(conversation_id, limit=12)
     add_message(conversation_id, "user", clean_text, emotion=emotion, language=language)
 
-    reply, model_used, provider_mode = _try_llm_reply(clean_text, history, language, emotion, task_type=task_type)
+    # Personality hint is appended for LLM system context only.
+    _personality_hint = personality_system_suffix()
+    reply, model_used, provider_mode = _try_llm_reply(
+        clean_text,
+        history,
+        language,
+        f"{emotion}; intention={emo_layers.get('intention')}; {_personality_hint}",
+        task_type=task_type,
+        agent_id=agent_id or "KIRA",
+    )
     is_fallback = reply is None
     if reply is None:
         reply = _local_companion_reply(clean_text, language, emotion)
+
+    reply = enforce_feminine_hindi_grammar(reply)
+    persona_check = validate_persona_response(reply)
 
     voice_info = route_voice(reply)
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -230,10 +343,14 @@ def chat_turn(
         "reply": reply,
         "message": assistant_msg,
         "language": language,
+        "language_intel": lang_info,
         "emotion": emo_info,
+        "emotion_layers": emo_layers,
         "voice": voice_info,
         "model_used": model_used,
         "provider_mode": provider_mode,
         "fallback": is_fallback,
+        "persona": {"identity": "female", "relationship": "AI companion", "validation": persona_check},
         "latency_ms": latency_ms,
+        "agent_id": agent_id or "KIRA",
     }

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Mic, MicOff, Plus, Send, Square, Trash2, Volume2, VolumeX } from 'lucide-react'
+import { Copy, Mic, MicOff, Paperclip, Plus, RotateCcw, Send, Square, Trash2, Volume2, VolumeX } from 'lucide-react'
 import { AyatState } from './AyatCore3D'
 
 interface Props {
@@ -30,13 +30,68 @@ export const ConversationPanel: React.FC<Props> = ({
   const [sending, setSending] = useState(false)
   const [autoSpeak, setAutoSpeak] = useState(true)
   const [micActive, setMicActive] = useState(false)
+  const [speechLang, setSpeechLang] = useState<'hi-IN' | 'ur-IN' | 'en-IN'>('hi-IN')
   const [liveTranscript, setLiveTranscript] = useState('')
   const [lastMeta, setLastMeta] = useState<any>(null)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [uploadStatus, setUploadStatus] = useState('')
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const rafRef = useRef<number | null>(null)
-  const recogRef = useRef<any>(null)
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const micStreamRef = useRef<MediaStream | null>(null)
+  const micCtxRef = useRef<AudioContext | null>(null)
+  const micRafRef = useRef<number | null>(null)
+
+  const stopMicMeter = () => {
+    if (micRafRef.current) {
+      cancelAnimationFrame(micRafRef.current)
+      micRafRef.current = null
+    }
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach((t) => t.stop())
+      micStreamRef.current = null
+    }
+    if (micCtxRef.current) {
+      micCtxRef.current.close().catch(() => {})
+      micCtxRef.current = null
+    }
+    onAudioLevel(0)
+  }
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadStatus(`Uploading ${file.name}...`)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const headers = new Headers(authHeaders())
+      headers.delete('Content-Type')
+      const r = await fetch('/api/upload', { method: 'POST', headers, body: fd })
+      if (!r.ok) throw new Error(`Upload HTTP ${r.status}`)
+      const d = await r.json()
+      setUploadStatus(`Attached: ${d.filename || file.name}`)
+      setInput((prev) => (prev ? `${prev} [Attached: ${d.filename || file.name}]` : `Analyze attached file: ${d.filename || file.name}`))
+    } catch (err: any) {
+      setUploadStatus('')
+      onError(err.message || 'File upload failed')
+    } finally {
+      e.target.value = ''
+    }
+  }
+
+  const retryLastUserMessage = (idx: number) => {
+    for (let i = idx - 1; i >= 0; i--) {
+      if (messages[i]?.role === 'user' && messages[i]?.content) {
+        sendMessage(messages[i].content)
+        return
+      }
+    }
+  }
 
   const loadConversations = async () => {
     try {
@@ -195,61 +250,153 @@ export const ConversationPanel: React.FC<Props> = ({
     }
   }
 
-  const toggleMic = () => {
-    if (micActive) {
+  const stopMic = () => {
+    const recorder = mediaRecorderRef.current
+    if (recorder && recorder.state !== 'inactive') {
       try {
-        recogRef.current?.stop()
+        recorder.stop()
       } catch {}
+    } else {
+      stopMicMeter()
       setMicActive(false)
       setLiveTranscript('')
       onStateChange('idle')
+    }
+  }
+
+  const blobToDataUrl = (blob: Blob): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onloadend = () => resolve(String(reader.result || ''))
+      reader.onerror = () => reject(new Error('Could not read recorded microphone audio'))
+      reader.readAsDataURL(blob)
+    })
+
+  const toggleMic = async () => {
+    if (micActive) {
+      stopMic()
       return
     }
-
-    // Barge-in: stop AYAT speaking immediately when Tarik activates mic
     stopAudioPlayback()
-    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-    if (!SpeechRec) {
-      onError('Browser SpeechRecognition API unavailable here. Type your message or use Voice Studio diagnostics.')
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      onError('Microphone capture requires MediaRecorder + getUserMedia in this browser. You can type or use Voice Studio.')
       return
     }
 
-    const rec = new SpeechRec()
-    rec.continuous = true
-    rec.interimResults = true
-    rec.lang = 'en-IN'
-    rec.onstart = () => {
+    try {
+      const savedMic = localStorage.getItem('ayat_mic_device_id') || ''
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: savedMic ? { exact: savedMic } : undefined,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      })
+      micStreamRef.current = stream
+
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
+      const ctx = new AudioCtx()
+      micCtxRef.current = ctx
+      const source = ctx.createMediaStreamSource(stream)
+      const analyser = ctx.createAnalyser()
+      analyser.fftSize = 1024
+      source.connect(analyser)
+      const samples = new Uint8Array(analyser.fftSize)
+
+      const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']
+        .find((t) => MediaRecorder.isTypeSupported(t)) || ''
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream)
+      mediaRecorderRef.current = recorder
+      audioChunksRef.current = []
+
+      let speechStartedAt = 0
+      let lastSpeechAt = 0
+      const recordingStartedAt = performance.now()
+
+      const transcribeBlob = async (blob: Blob) => {
+        stopMicMeter()
+        setMicActive(false)
+        if (!blob.size) {
+          setLiveTranscript('')
+          onStateChange('idle')
+          return
+        }
+        setLiveTranscript('Understanding speech…')
+        onStateChange('thinking')
+        try {
+          const audioB64 = await blobToDataUrl(blob)
+          const response = await fetch('/api/voice/transcribe', {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ audio_b64: audioB64, language: speechLang }),
+          })
+          if (!response.ok) throw new Error(`Speech recognition HTTP ${response.status}`)
+          const result = await response.json()
+          const transcript = String(result.text || '').trim()
+          if (!result.ok || !transcript) {
+            throw new Error(result.error || 'No clear speech detected. Please repeat the unclear part.')
+          }
+          setLiveTranscript('')
+          await sendMessage(transcript)
+        } catch (error: any) {
+          setLiveTranscript('')
+          onStateChange('idle')
+          onError(error?.message || 'Speech recognition failed. Please try again.')
+        }
+      }
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) audioChunksRef.current.push(event.data)
+      }
+      recorder.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+        audioChunksRef.current = []
+        void transcribeBlob(blob)
+      }
+      recorder.onerror = () => {
+        stopMicMeter()
+        setMicActive(false)
+        onStateChange('idle')
+        onError('Microphone recording failed. Check the selected input device and browser permission.')
+      }
+
+      recorder.start(250)
       setMicActive(true)
+      setLiveTranscript('Listening… speak naturally in Hindi, Hinglish, Urdu or English')
       onStateChange('listening')
-    }
-    rec.onresult = (ev: any) => {
-      // Barge-in on speech detection
-      if (audioRef.current && !audioRef.current.paused) {
-        interruptAyat()
+
+      const monitor = () => {
+        if (recorder.state !== 'recording') return
+        analyser.getByteTimeDomainData(samples)
+        let sum = 0
+        for (let i = 0; i < samples.length; i++) {
+          const v = (samples[i] - 128) / 128
+          sum += v * v
+        }
+        const rms = Math.sqrt(sum / samples.length)
+        onAudioLevel(Math.min(1, rms * 12))
+        const now = performance.now()
+        if (rms > 0.008) {
+          if (!speechStartedAt) speechStartedAt = now
+          lastSpeechAt = now
+        }
+        if ((speechStartedAt && now - lastSpeechAt > 900 && now - speechStartedAt > 350) ||
+            now - recordingStartedAt > 30000) {
+          recorder.stop()
+          return
+        }
+        micRafRef.current = requestAnimationFrame(monitor)
       }
-      let interim = ''
-      let finalTxt = ''
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const res = ev.results[i]
-        if (res.isFinal) finalTxt += res[0].transcript
-        else interim += res[0].transcript
-      }
-      setLiveTranscript(interim)
-      if (finalTxt.trim()) {
-        setLiveTranscript('')
-        sendMessage(finalTxt.trim())
-      }
-    }
-    rec.onerror = (ev: any) => {
+      micRafRef.current = requestAnimationFrame(monitor)
+    } catch (error: any) {
+      stopMicMeter()
       setMicActive(false)
       onStateChange('idle')
-      if (ev.error !== 'no-speech') onError(`Mic error: ${ev.error}`)
+      onError(error?.name === 'NotAllowedError'
+        ? 'Microphone permission was denied. Allow microphone access for this AYAT site.'
+        : (error?.message || 'Could not start the microphone. Check your input device.'))
     }
-    rec.onend = () => {
-      setMicActive(false)
-    }
-    recogRef.current = rec
-    rec.start()
   }
 
   const startNewConversation = async () => {
@@ -284,6 +431,16 @@ export const ConversationPanel: React.FC<Props> = ({
       {/* Top Session Bar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <select
+            aria-label="Microphone Language"
+            value={speechLang}
+            onChange={(e) => setSpeechLang(e.target.value as any)}
+            style={{ padding: '5px 8px', borderRadius: 6, background: '#171A1E', color: '#38B889', border: '1px solid rgba(56,184,137,0.35)', fontSize: 11 }}
+          >
+            <option value="hi-IN">Mic: Hindi/Hinglish (hi-IN)</option>
+            <option value="ur-IN">Mic: Urdu (ur-IN)</option>
+            <option value="en-IN">Mic: English (en-IN)</option>
+          </select>
           <select
             aria-label="Conversation Session"
             value={convId}
@@ -343,33 +500,62 @@ export const ConversationPanel: React.FC<Props> = ({
       </div>
 
       {/* Messages Feed */}
-      <div ref={scrollRef} style={{ flex: 1, minHeight: 210, maxHeight: 340, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, padding: 10, background: '#171A1E', borderRadius: 8, border: '1px solid rgba(197,164,109,0.2)' }}>
+      {messages.length > 2 && (
+        <input
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          aria-label="Filter conversation messages"
+          placeholder="Search messages in this session..."
+          style={{ padding: '6px 10px', borderRadius: 7, background: 'rgba(14,34,31,0.75)', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.22)', fontSize: 11 }}
+        />
+      )}
+      <div ref={scrollRef} style={{ flex: 1, minHeight: 220, maxHeight: 350, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, padding: 12, background: 'rgba(10, 22, 20, 0.72)', borderRadius: 10, border: '1px solid rgba(197,164,109,0.22)' }}>
         {messages.length === 0 && (
-          <div style={{ color: '#8E9994', fontSize: 12, textAlign: 'center', margin: 'auto' }}>
-            Assalamu Alaikum, Tarik! Start a conversation by typing or using the microphone.
+          <div className="ayat-welcome-card">
+            <div style={{ fontFamily: 'var(--ayat-font-display)', fontSize: 20, color: '#C5A46D', fontWeight: 700, marginBottom: 4 }}>
+              Assalamu Alaikum, Tarik!
+            </div>
+            <div style={{ color: '#9DB5AE', fontSize: 12, lineHeight: 1.5 }}>
+              Kaise ho? Type a message, attach a file, or tap the microphone to speak in Hindi, Urdu, Hinglish, or English.
+            </div>
           </div>
         )}
-        {messages.map((m) => (
+        {messages
+          .filter((m) => !searchTerm.trim() || String(m.content || '').toLowerCase().includes(searchTerm.trim().toLowerCase()))
+          .map((m, idx) => (
           <div
             key={m.id}
             style={{
               alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
-              maxWidth: '84%',
-              padding: '8px 12px',
-              borderRadius: 10,
-              background: m.role === 'user' ? '#103B36' : '#122422',
-              border: `1px solid ${m.role === 'user' ? 'rgba(56,184,137,0.45)' : 'rgba(197,164,109,0.3)'}`,
+              maxWidth: '86%',
+              padding: '10px 13px',
+              borderRadius: 12,
+              background: m.role === 'user' ? 'rgba(16, 59, 54, 0.85)' : 'rgba(18, 38, 34, 0.9)',
+              border: `1px solid ${m.role === 'user' ? 'rgba(56,184,137,0.45)' : 'rgba(197,164,109,0.32)'}`,
               fontSize: 13,
-              lineHeight: 1.5,
+              lineHeight: 1.55,
             }}
           >
-            <div style={{ fontSize: 10, color: '#C5A46D', marginBottom: 3, fontWeight: 700 }}>
+            <div style={{ fontSize: 10, color: '#C5A46D', marginBottom: 4, fontWeight: 700, letterSpacing: 0.6 }}>
               {m.role === 'user' ? 'TARIK' : 'AYAT'}
               {m.language ? ` · ${m.language}` : ''}
               {m.emotion && m.role === 'assistant' ? ` · ${m.emotion}` : ''}
               {m.latency_ms ? ` · ${m.latency_ms}ms` : ''}
             </div>
-            <div>{m.content}</div>
+            <div style={{ whiteSpace: 'pre-wrap' }}>{m.content}</div>
+            {m.role === 'assistant' && (
+              <div className="ayat-msg-actions">
+                <button onClick={() => navigator.clipboard?.writeText(String(m.content || ''))} title="Copy reply">
+                  <Copy size={11} /> Copy
+                </button>
+                <button onClick={() => playSynthesizedAudio(String(m.content || ''), m.emotion || 'calm')} title="Speak aloud">
+                  <Volume2 size={11} /> Speak
+                </button>
+                <button onClick={() => retryLastUserMessage(idx)} title="Regenerate response">
+                  <RotateCcw size={11} /> Retry
+                </button>
+              </div>
+            )}
           </div>
         ))}
         {liveTranscript && (
@@ -386,8 +572,30 @@ export const ConversationPanel: React.FC<Props> = ({
         </div>
       )}
 
+      {uploadStatus && (
+        <div style={{ fontSize: 11, color: '#38B889' }}>{uploadStatus}</div>
+      )}
+
       {/* Input Bar */}
       <div style={{ display: 'flex', gap: 8 }}>
+        <input ref={fileInputRef} type="file" onChange={handleFileUpload} style={{ display: 'none' }} />
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          aria-label="Attach File"
+          title="Attach File"
+          style={{
+            padding: '8px 10px',
+            borderRadius: 8,
+            border: '1px solid rgba(197,164,109,0.35)',
+            background: '#171A1E',
+            color: '#C5A46D',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+          }}
+        >
+          <Paperclip size={15} />
+        </button>
         <button
           onClick={toggleMic}
           aria-label={micActive ? 'Stop Microphone' : 'Start Microphone'}
@@ -406,10 +614,32 @@ export const ConversationPanel: React.FC<Props> = ({
         >
           {micActive ? <Mic size={15} /> : <MicOff size={15} />}
         </button>
+        <button
+          onMouseDown={() => { if (!micActive) toggleMic() }}
+          onMouseUp={() => { if (micActive) stopMic() }}
+          onTouchStart={() => { if (!micActive) toggleMic() }}
+          onTouchEnd={() => { if (micActive) stopMic() }}
+          aria-label="Push to Talk"
+          title="Hold to Talk (Release to send)"
+          style={{
+            padding: '8px 10px',
+            borderRadius: 8,
+            border: '1px solid rgba(197,164,109,0.35)',
+            background: '#171A1E',
+            color: '#C5A46D',
+            cursor: 'pointer',
+            fontSize: 11,
+            fontWeight: 700,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          PTT
+        </button>
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+          aria-label="Message AYAT"
           placeholder="Message AYAT in Hindi, Urdu, Hinglish, or English..."
           style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(197,164,109,0.3)', background: '#171A1E', color: '#F7F2E7', fontSize: 13 }}
         />

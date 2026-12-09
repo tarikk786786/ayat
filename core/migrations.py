@@ -11,7 +11,9 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from gui.theme import BASE_DIR
+from core.paths import data_dir
+
+BASE_DIR = data_dir()
 
 DB_PATH = BASE_DIR / "memory" / "ayat_os.db"
 
@@ -92,6 +94,93 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
             """CREATE TABLE IF NOT EXISTS system_events (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, topic TEXT NOT NULL,
                 source TEXT NOT NULL, payload_json TEXT NOT NULL
+            )""",
+        ],
+    ),
+    (
+        6,
+        "0006_perception_and_privacy",
+        [
+            """CREATE TABLE IF NOT EXISTS perception_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, modality TEXT NOT NULL,
+                evidence_kind TEXT NOT NULL, speaker_id TEXT NOT NULL, confidence REAL NOT NULL,
+                uncertainty TEXT NOT NULL, summary TEXT NOT NULL, payload_json TEXT
+            )""",
+            """CREATE TABLE IF NOT EXISTS speaker_profiles (
+                speaker_id TEXT PRIMARY KEY, display_name TEXT NOT NULL,
+                consent_granted INTEGER NOT NULL DEFAULT 0, enrolled_at TEXT NOT NULL
+            )""",
+        ],
+    ),
+    (
+        7,
+        "0007_universal_connectors",
+        [
+            """CREATE TABLE IF NOT EXISTS connectors (
+                connector_id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL,
+                protocol TEXT NOT NULL, endpoint TEXT NOT NULL, auth_type TEXT NOT NULL,
+                status TEXT NOT NULL, enabled INTEGER DEFAULT 1, quarantined INTEGER DEFAULT 0,
+                version TEXT NOT NULL, previous_json TEXT, permissions_json TEXT,
+                config_json TEXT, health_status TEXT, last_error TEXT, updated_at TEXT
+            )""",
+            """CREATE TABLE IF NOT EXISTS connector_tools (
+                tool_id TEXT PRIMARY KEY, connector_id TEXT NOT NULL, name TEXT NOT NULL,
+                description TEXT NOT NULL, input_schema_json TEXT, output_schema_json TEXT,
+                required_scope TEXT NOT NULL, available INTEGER DEFAULT 1, version TEXT NOT NULL
+            )""",
+            """CREATE TABLE IF NOT EXISTS connector_secrets (
+                connector_id TEXT NOT NULL, key_name TEXT NOT NULL,
+                secret_obfuscated TEXT NOT NULL, updated_at TEXT NOT NULL,
+                PRIMARY KEY (connector_id, key_name)
+            )""",
+            """CREATE TABLE IF NOT EXISTS connector_audit_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, connector_id TEXT NOT NULL,
+                action TEXT NOT NULL, status TEXT NOT NULL, detail TEXT
+            )""",
+        ],
+    ),
+    (
+        8,
+        "0008_ayat_evolve",
+        [
+            """CREATE TABLE IF NOT EXISTS evolve_candidates (
+                id TEXT PRIMARY KEY,
+                dedupe_key TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                source TEXT NOT NULL,
+                url TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL DEFAULT '',
+                license TEXT NOT NULL DEFAULT '',
+                version TEXT NOT NULL DEFAULT '',
+                stars INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'discovered',
+                score_total REAL NOT NULL DEFAULT 0,
+                scores_json TEXT NOT NULL DEFAULT '{}',
+                why_ayat TEXT NOT NULL DEFAULT '',
+                ayat_module TEXT NOT NULL DEFAULT '',
+                raw_json TEXT NOT NULL DEFAULT '{}',
+                first_seen REAL NOT NULL,
+                last_seen REAL NOT NULL,
+                decision_note TEXT NOT NULL DEFAULT ''
+            )""",
+            """CREATE TABLE IF NOT EXISTS evolve_runs (
+                id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL,
+                started_at REAL NOT NULL,
+                finished_at REAL NOT NULL DEFAULT 0,
+                status TEXT NOT NULL,
+                sources_json TEXT NOT NULL DEFAULT '{}',
+                summary_json TEXT NOT NULL DEFAULT '{}',
+                error TEXT NOT NULL DEFAULT ''
+            )""",
+            """CREATE TABLE IF NOT EXISTS evolve_capability_map (
+                key TEXT PRIMARY KEY,
+                area TEXT NOT NULL,
+                module_path TEXT NOT NULL,
+                status TEXT NOT NULL,
+                notes TEXT NOT NULL DEFAULT '',
+                updated_at REAL NOT NULL
             )""",
         ],
     ),

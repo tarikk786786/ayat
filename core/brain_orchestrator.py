@@ -133,26 +133,44 @@ class BrainOrchestrator:
         }
 
     def build_provider_chain(self, preferred: str = "") -> list[dict[str, str]]:
-        """Return configured OpenAI-compatible providers in failover priority order."""
+        """Return usable OpenAI-compatible providers, including keyless local runtimes.
+
+        Local Ollama/LM Studio endpoints commonly run without authentication. They
+        must not be filtered out merely because no cloud API key is configured.
+        A placeholder bearer token is sent for compatibility with servers that
+        require the Authorization header; local Ollama ignores it by default.
+        """
         chain: list[dict[str, str]] = []
         for p in PROVIDER_REGISTRY:
+            provider_id = str(p.get("id", "")).lower()
             env_k = p.get("env_key", "")
             base = p.get("base_url", "")
-            if not base or p["id"] in ("gemini", "anthropic", "sarvam"):
+            if not base or provider_id in ("gemini", "anthropic", "sarvam"):
                 continue
+
+            local = bool(p.get("local"))
             raw_val = os.getenv(env_k, "").strip() if env_k else ""
-            # Handle space/whitespace-separated backup tokens gracefully by taking first valid token
+            # Keep the first token for providers that accept space-separated backups.
             api_key = raw_val.split()[0] if raw_val else ""
-            if api_key and not self.is_in_cooldown(p["id"]):
+            if local and not api_key:
+                api_key = "local-runtime"
+
+            if (api_key or local) and not self.is_in_cooldown(provider_id):
+                env_base = os.getenv(f"{provider_id.upper()}_BASE_URL", "").strip()
+                # OLLAMA_BASE_URL is also accepted for the common Ollama deployment.
+                if provider_id == "ollama":
+                    env_base = os.getenv("OLLAMA_BASE_URL", env_base).strip()
                 chain.append({
-                    "id": p["id"],
+                    "id": provider_id,
                     "name": p["name"],
-                    "base_url": os.getenv(f"{p['id'].upper()}_BASE_URL", base).strip().rstrip("/"),
+                    "base_url": (env_base or base).rstrip("/"),
                     "api_key": api_key,
-                    "model": p["default_model"],
+                    "model": os.getenv(f"{provider_id.upper()}_MODEL", p["default_model"]).strip(),
                 })
+
         if preferred:
-            chain.sort(key=lambda x: 0 if x["id"] == preferred.lower() else 1)
+            preferred_id = preferred.strip().lower()
+            chain.sort(key=lambda item: 0 if item["id"] == preferred_id else 1)
         return chain
 
 
@@ -202,6 +220,7 @@ def get_brain_status() -> dict[str, Any]:
         "has_key": has_key,
         "local_only": local_only,
         "thinking_enabled": thinking,
+        "policy_mode": str(cfg.get("policy_mode", "balanced") or "balanced"),
         "fallback_order": [
             str(active_provider),
             "Configured OpenAI-Compatible Provider (providers/llm_openai.py)",
@@ -211,3 +230,81 @@ def get_brain_status() -> dict[str, Any]:
         "providers": providers_status,
         "observability": _ORCHESTRATOR.observability_snapshot(),
     }
+
+
+def test_provider_connection(provider_id: str) -> dict[str, Any]:
+    """Execute a real, lightweight authenticated API check against a configured provider."""
+    import httpx
+    from memory.config_manager import load_api_keys
+
+    pid = (provider_id or "").strip().lower()
+    spec = next((p for p in PROVIDER_REGISTRY if p["id"] == pid), None)
+    if not spec:
+        return {"ok": False, "provider": pid, "status": "FAILED", "error": f"Unknown provider: {pid}"}
+
+    cfg = load_api_keys()
+    env_key = spec.get("env_key", "")
+    api_key = (os.getenv(env_key, "") or "").strip() if env_key else ""
+    if pid == "gemini" and not api_key:
+        api_key = str(cfg.get("gemini_api_key", "") or "").strip()
+    # Guard against accidental space-separated multiple keys
+    if " " in api_key:
+        api_key = api_key.split()[0].strip()
+
+    if not spec.get("local") and not api_key:
+        return {
+            "ok": False,
+            "provider": pid,
+            "name": spec["name"],
+            "status": "NOT_CONFIGURED",
+            "model": spec["default_model"],
+            "latency_ms": 0.0,
+            "error": f"Missing {env_key} in environment or config",
+        }
+
+    t0 = time.perf_counter()
+    try:
+        if pid == "ollama":
+            r = httpx.get("http://127.0.0.1:11434/api/tags", timeout=3.0)
+            ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            if r.status_code == 200:
+                models = [m.get("name") for m in r.json().get("models", [])]
+                return {"ok": True, "provider": pid, "name": spec["name"], "status": "CONNECTED", "model": models[0] if models else spec["default_model"], "latency_ms": ms, "discovered_models": models[:10]}
+            return {"ok": False, "provider": pid, "name": spec["name"], "status": "FAILED", "model": spec["default_model"], "latency_ms": ms, "error": f"HTTP {r.status_code}"}
+
+        if pid == "gemini":
+            if not api_key.startswith("AIza"):
+                return {"ok": False, "provider": pid, "name": spec["name"], "status": "FAILED", "model": spec["default_model"], "latency_ms": 0.0, "error": "Gemini REST key must start with AIza"}
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{spec['default_model']}:generateContent?key={api_key}"
+            r = httpx.post(url, json={"contents": [{"parts": [{"text": "Reply OK"}]}], "generationConfig": {"maxOutputTokens": 4}}, timeout=10.0)
+            ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            if r.status_code == 200:
+                return {"ok": True, "provider": pid, "name": spec["name"], "status": "CONNECTED", "model": spec["default_model"], "latency_ms": ms}
+            return {"ok": False, "provider": pid, "name": spec["name"], "status": "FAILED", "model": spec["default_model"], "latency_ms": ms, "error": f"HTTP {r.status_code}"}
+
+        base_url = spec.get("base_url", "").rstrip("/")
+        if not base_url:
+            return {"ok": False, "provider": pid, "name": spec["name"], "status": "NOT_CONFIGURED", "model": spec["default_model"], "latency_ms": 0.0, "error": "Provider requires custom REST adapter"}
+
+        r = httpx.post(
+            f"{base_url}/chat/completions",
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+            json={"model": spec["default_model"], "messages": [{"role": "user", "content": "Reply OK"}], "max_tokens": 4},
+            timeout=12.0,
+        )
+        ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        if r.status_code == 200:
+            data = r.json()
+            return {
+                "ok": True,
+                "provider": pid,
+                "name": spec["name"],
+                "status": "CONNECTED",
+                "model": data.get("model", spec["default_model"]),
+                "latency_ms": ms,
+                "usage": data.get("usage"),
+            }
+        return {"ok": False, "provider": pid, "name": spec["name"], "status": "FAILED", "model": spec["default_model"], "latency_ms": ms, "error": f"HTTP {r.status_code}"}
+    except Exception as exc:
+        ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        return {"ok": False, "provider": pid, "name": spec["name"], "status": "FAILED", "model": spec["default_model"], "latency_ms": ms, "error": type(exc).__name__}

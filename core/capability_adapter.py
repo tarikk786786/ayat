@@ -16,9 +16,9 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from core.capability_factory import create_skill
-from gui.theme import BASE_DIR
+from core.paths import data_dir
 
+BASE_DIR = data_dir()
 DB_PATH = BASE_DIR / "memory" / "ayat_os.db"
 ADAPTERS_DIR = BASE_DIR / "skills" / "adapters"
 
@@ -164,6 +164,8 @@ def adapt_capability(
             "status": "APPROVAL_REQUIRED",
             "message": "Explicit user approval is required before installing external package dependencies.",
         }
+    from core.capability_factory import create_skill
+
     ctype = cap_type if cap_type in SUPPORTED_CAPABILITY_TYPES else "skill"
     skill_res = create_skill(
         name=name,
@@ -235,6 +237,32 @@ def rollback_capability(cap_id: str) -> dict[str, Any]:
     return {"ok": True, "cap_id": cap_id, "version": ver, "status": st}
 
 
+def run_capability_sandbox_test(cap_id: str) -> dict[str, Any]:
+    """Validate an adapted capability's adapter JSON without executing untrusted code."""
+    _ensure_tables()
+    conn = sqlite3.connect(DB_PATH)
+    row = conn.execute("SELECT adapter_path, name FROM capability_registry WHERE cap_id=?", (cap_id,)).fetchone()
+    if not row:
+        conn.close()
+        return {"ok": False, "status": "failed", "error": "Capability not found"}
+    ap = Path(row[0] or "")
+    ok = ap.exists()
+    if ok:
+        try:
+            data = json.loads(ap.read_text(encoding="utf-8"))
+            ok = bool(data.get("skill_id") and data.get("version"))
+        except Exception:
+            ok = False
+    new_status = "running" if ok else "failed"
+    conn.execute("UPDATE capability_registry SET status=?, updated_at=? WHERE cap_id=?", (new_status, time.strftime("%Y-%m-%dT%H:%M:%S"), cap_id))
+    conn.commit()
+    conn.close()
+    _log(cap_id, "sandbox_test", "OK" if ok else "ERROR", f"status={new_status}")
+    from core.event_bus import publish
+    publish("ayat.capability.tested", "capability_adapter", {"cap_id": cap_id, "status": new_status})
+    return {"ok": ok, "cap_id": cap_id, "status": new_status}
+
+
 def get_capability_center_state() -> dict[str, Any]:
     _ensure_tables()
     conn = sqlite3.connect(DB_PATH)
@@ -246,6 +274,27 @@ def get_capability_center_state() -> dict[str, Any]:
         "SELECT ts, cap_id, action, status, detail FROM capability_logs ORDER BY id DESC LIMIT 30"
     ).fetchall()
     conn.close()
+
+    skills: list[dict[str, Any]] = []
+    lifecycle_by_slug: dict[str, Any] = {}
+    try:
+        from core.capability_lifecycle import list_capabilities
+        from core.skill_registry import list_skills
+
+        lifecycle_by_slug = {c["slug"]: c for c in list_capabilities()}
+        for skill in list_skills():
+            slug = str(skill.get("name") or "")
+            life = lifecycle_by_slug.get(slug) or {}
+            skills.append(
+                {
+                    **skill,
+                    "lifecycle_state": life.get("state") or "UNTRACKED",
+                    "lifecycle_evidence": life.get("evidence") or {},
+                }
+            )
+    except Exception as exc:
+        skills = [{"name": "_error", "status": "ERROR", "purpose": str(exc)[:200]}]
+
     return {
         "ok": True,
         "types": SUPPORTED_CAPABILITY_TYPES,
@@ -257,8 +306,11 @@ def get_capability_center_state() -> dict[str, Any]:
             }
             for r in rows
         ],
+        "skills": skills,
+        "lifecycle": list(lifecycle_by_slug.values()),
         "logs": [
             {"ts": l[0], "cap_id": l[1], "action": l[2], "status": l[3], "detail": l[4]}
             for l in logs
         ],
+        "note": "Skill Test runs an allowlisted smoke probe. Lifecycle HEALTH_CHECKED requires smoke_ok evidence.",
     }

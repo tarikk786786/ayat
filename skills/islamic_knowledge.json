@@ -14,5 +14,10 @@
     "Windows",
     "macOS",
     "Linux"
-  ]
+  ],
+  "smoke": {
+    "module": "core.islamic_knowledge",
+    "callable": "approx_hijri_date",
+    "kwargs": {}
+  }
 }

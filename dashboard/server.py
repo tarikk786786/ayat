@@ -17,6 +17,7 @@ import string
 import threading
 import time
 from pathlib import Path
+from typing import Annotated
 
 _DEPS_OK = False
 try:
@@ -501,10 +502,11 @@ def _ensure_network_access(*ports: int) -> None:
     try:  # ufw
         r = subprocess.run(["ufw", "status"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
         if "active" in r.stdout.lower():
-            if _privileged(["ufw", "allow", f"{port}/tcp"]):
-                print(f"[Dashboard] ufw: port {port} allowed.")
-            else:
-                print(f"[Dashboard] Run manually:  sudo ufw allow {port}/tcp")
+            for port in ports:
+                if _privileged(["ufw", "allow", f"{port}/tcp"]):
+                    print(f"[Dashboard] ufw: port {port} allowed.")
+                else:
+                    print(f"[Dashboard] Run manually:  sudo ufw allow {port}/tcp")
             return
     except FileNotFoundError:
         pass
@@ -514,12 +516,15 @@ def _ensure_network_access(*ports: int) -> None:
             ["firewall-cmd", "--state"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
         )
         if "running" in r.stdout.lower():
-            ok = (_privileged(["firewall-cmd", "--add-port", f"{port}/tcp", "--permanent"])
-                  and _privileged(["firewall-cmd", "--reload"]))
-            if ok:
-                print(f"[Dashboard] firewalld: port {port} allowed.")
-            else:
-                print(f"[Dashboard] Run manually:  sudo firewall-cmd --add-port={port}/tcp --permanent && sudo firewall-cmd --reload")
+            added_any = False
+            for port in ports:
+                if _privileged(["firewall-cmd", "--add-port", f"{port}/tcp", "--permanent"]):
+                    added_any = True
+                    print(f"[Dashboard] firewalld: port {port} allowed.")
+                else:
+                    print(f"[Dashboard] Run manually:  sudo firewall-cmd --add-port={port}/tcp --permanent && sudo firewall-cmd --reload")
+            if added_any:
+                _privileged(["firewall-cmd", "--reload"])
             return
     except FileNotFoundError:
         pass
@@ -527,10 +532,11 @@ def _ensure_network_access(*ports: int) -> None:
     try:  # iptables (not persistent but works until reboot)
         r = subprocess.run(["iptables", "-L", "INPUT", "-n"], capture_output=True, timeout=5)
         if r.returncode == 0:
-            if _privileged(["iptables", "-A", "INPUT", "-p", "tcp", "--dport", str(port), "-j", "ACCEPT"]):
-                print(f"[Dashboard] iptables: port {port} opened.")
-            else:
-                print(f"[Dashboard] Run manually:  sudo iptables -A INPUT -p tcp --dport {port} -j ACCEPT")
+            for port in ports:
+                if _privileged(["iptables", "-A", "INPUT", "-p", "tcp", "--dport", str(port), "-j", "ACCEPT"]):
+                    print(f"[Dashboard] iptables: port {port} opened.")
+                else:
+                    print(f"[Dashboard] Run manually:  sudo iptables -A INPUT -p tcp --dport {port} -j ACCEPT")
     except FileNotFoundError:
         pass  # no iptables means firewall is probably off — nothing to do
 
@@ -714,6 +720,12 @@ class _Throttle:
             self._fails.pop(who, None)
 
 
+def _dispatch_orin_task(task_record: dict) -> dict:
+    """Run an authorized ORIN task through AYAT's existing singleton task engine."""
+    from core.orin_control_plane import dispatch_to_task_engine
+    return dispatch_to_task_engine(task_record)
+
+
 class DashboardServer:
 
     def __init__(self):
@@ -731,6 +743,8 @@ class DashboardServer:
         self._pending_keys: dict[str, float] = {}
         self._throttle                    = _Throttle()
         self._device_sessions: dict[str, dict] = {}  # device_token → {session_key}
+        self._sessions_file: Path         = Path("config") / "sessions.json"
+        self._load_persisted_sessions()
         self._phone_audio_queue: asyncio.Queue    = asyncio.Queue(maxsize=200)
         self._uploads_dir                 = UPLOADS_DIR
         # Set by serve() when the port could not be taken, so the UI can say
@@ -739,6 +753,46 @@ class DashboardServer:
         self._login_html                  = _read("login.html")
         self._app_html                    = _read("app.html")
         self.app                          = self._build_app()
+
+    def _load_persisted_sessions(self) -> None:
+        """Load unexpired tokens and paired devices across server restarts."""
+        import json
+        try:
+            if not self._sessions_file.exists():
+                return
+            data = json.loads(self._sessions_file.read_text(encoding="utf-8"))
+            now = time.time()
+            for tok, issued in (data.get("tokens") or {}).items():
+                if isinstance(issued, (int, float)) and now - issued <= _TOKEN_TTL_SECONDS:
+                    self._tokens[tok] = float(issued)
+            for tok, key in (data.get("token_keys") or {}).items():
+                if tok in self._tokens and isinstance(key, str):
+                    self._token_keys[tok] = key
+            for dev_tok, info in (data.get("device_sessions") or {}).items():
+                if isinstance(info, dict) and info.get("session_key"):
+                    self._device_sessions[dev_tok] = info
+        except Exception:
+            pass
+
+    def _save_persisted_sessions(self) -> None:
+        """Persist active bearer tokens and device sessions to config/sessions.json."""
+        import json
+        try:
+            self._sessions_file.parent.mkdir(parents=True, exist_ok=True)
+            now = time.time()
+            live_tokens = {
+                tok: ts for tok, ts in self._tokens.items()
+                if now - ts <= _TOKEN_TTL_SECONDS
+            }
+            live_keys = {k: v for k, v in self._token_keys.items() if k in live_tokens}
+            payload = {
+                "tokens": live_tokens,
+                "token_keys": live_keys,
+                "device_sessions": self._device_sessions,
+            }
+            self._sessions_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        except Exception:
+            pass
 
     # ── one-time key management ───────────────────────────────────────────
 
@@ -854,6 +908,8 @@ class DashboardServer:
             dur = (time.time() - t0) * 1000.0
             try:
                 resp.headers["X-Trace-Id"] = tid
+                if req.url.path in ("/", "/os", "/os/", "/os/index.html", "/login"):
+                    resp.headers["Cache-Control"] = "no-store, max-age=0"
                 if req.url.path.startswith("/api/"):
                     from core.backend_intelligence import record_trace
                     record_trace(req.method, req.url.path, resp.status_code, dur, trace_id=tid)
@@ -905,6 +961,33 @@ class DashboardServer:
             body = await req.json()
             from core.brain_orchestrator import get_orchestrator
             return get_orchestrator().route_task(str(body.get("task_type", "main_conversation")), bool(body.get("has_vision", False)))
+
+        @app.post("/api/brain/test")
+        async def api_brain_test(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.brain_orchestrator import test_provider_connection
+            return await asyncio.to_thread(test_provider_connection, str(body.get("provider_id", "")))
+
+        @app.get("/api/brain/policy")
+        async def api_brain_policy_get(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from memory.config_manager import load_api_keys
+            return {"ok": True, "policy_mode": str(load_api_keys().get("policy_mode", "balanced") or "balanced")}
+
+        @app.post("/api/brain/policy")
+        async def api_brain_policy_set(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            mode = str(body.get("policy_mode", "balanced")).strip().lower()
+            if mode not in ("strict", "balanced", "flexible"):
+                return JSONResponse({"ok": False, "error": "Invalid policy_mode"}, status_code=400)
+            from memory.config_manager import update_config
+            update_config(policy_mode=mode)
+            return {"ok": True, "policy_mode": mode}
 
         @app.post("/api/emotion/analyze")
         async def api_emotion_analyze(req: Request):
@@ -966,6 +1049,102 @@ class DashboardServer:
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             from core.voice_router import get_local_voice_stack_status
             return {"ok": True, **get_local_voice_stack_status()}
+
+        @app.get("/api/voice/intelligence")
+        async def api_voice_intelligence(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.human_voice import list_capability_map, system_status
+            return {**system_status(), "capabilities": list_capability_map()}
+
+        @app.get("/api/voice/specialists")
+        async def api_voice_specialists(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.human_voice import specialist_summary
+            return specialist_summary()
+
+        @app.get("/api/evolve/status")
+        async def api_evolve_status(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.evolve import system_status
+            return system_status()
+
+        @app.get("/api/evolve/candidates")
+        async def api_evolve_candidates(req: Request, status: str = "", limit: int = 40):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.evolve import list_candidates
+            rows = list_candidates(status=status, limit=limit)
+            return {"ok": True, "count": len(rows), "candidates": rows}
+
+        @app.get("/api/evolve/runs")
+        async def api_evolve_runs(req: Request, limit: int = 15):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.evolve import list_runs
+            rows = list_runs(limit=limit)
+            return {"ok": True, "runs": rows}
+
+        @app.post("/api/evolve/run")
+        async def api_evolve_run(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = {}
+            try:
+                body = await req.json()
+            except Exception:
+                body = {}
+            queries = body.get("queries") if isinstance(body.get("queries"), list) else None
+            include_remote = bool(body.get("include_remote", True))
+            # Level-1 only — never accept client approval to mutate production.
+            import asyncio
+            from core.evolve import run_level1_cycle
+            return await asyncio.to_thread(run_level1_cycle, queries, include_remote=include_remote)
+
+        @app.post("/api/evolve/candidates/{cid}/decide")
+        async def api_evolve_decide(cid: str, req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            approve = bool(body.get("approve"))
+            note = str(body.get("note") or "")
+            from core.evolve import decide_candidate
+            return decide_candidate(cid, approve=approve, note=note)
+
+        @app.post("/api/voice/intelligence/analyze")
+        async def api_voice_intelligence_analyze(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            text = str(body.get("text") or "")
+            from core.human_voice import analyze_emotion_layers, analyze_language
+            from core.human_voice.prosody import resolve_prosody
+            lang = analyze_language(text)
+            emo = analyze_emotion_layers(text, audio_rms=float(body.get("audio_rms") or 0.0))
+            pros = resolve_prosody(
+                expression_style=str(emo.get("expression_style") or ""),
+                voice_style=str(emo.get("voice_style") or ""),
+                emotion=str(emo.get("primary_emotion") or ""),
+                speed=float(body.get("speed") or 1.0),
+            )
+            return {"ok": True, "language": lang, "emotion": emo, "prosody": pros}
+
+        @app.post("/api/voice/intelligence/personality")
+        async def api_voice_personality(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.human_voice import list_personalities, set_active_personality
+            pid = str(body.get("personality") or "").strip()
+            if not pid:
+                return {"ok": True, "personalities": list_personalities()}
+            try:
+                profile = set_active_personality(pid)
+            except ValueError as exc:
+                return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+            return {"ok": True, "active": profile.id, "personalities": list_personalities()}
 
         @app.get("/api/music/status")
         async def api_music_status(req: Request):
@@ -1066,13 +1245,14 @@ class DashboardServer:
             body = await req.json()
             from core.smart_home import control_device, parse_smarthome_voice_command
             if body.get("voice_text"):
-                res = parse_smarthome_voice_command(str(body["voice_text"]), approved=bool(body.get("approved", False)))
+                # Never trust a browser-supplied approval flag for physical devices.
+                res = parse_smarthome_voice_command(str(body["voice_text"]), approved=False)
             else:
                 res = control_device(
                     entity_id=str(body.get("entity_id", "")),
                     service=str(body.get("service", "turn_on")),
                     data=body.get("data"),
-                    approved=bool(body.get("approved", False)),
+                    approved=False,
                 )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
@@ -1090,7 +1270,7 @@ class DashboardServer:
                 trigger_type=str(body.get("trigger_type", "time")),
                 trigger_spec=str(body.get("trigger_spec", "")),
                 action_spec=str(body.get("action_spec", "")),
-                approved=bool(body.get("approved", False)),
+                approved=False,
             )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
@@ -1178,7 +1358,7 @@ class DashboardServer:
                 repo_full_name=str(body.get("repo_full_name", "")),
                 dependencies=body.get("dependencies"),
                 license_id=str(body.get("license", "MIT")),
-                approved=bool(body.get("approved", False)),
+                approved=False,
             )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
@@ -1200,6 +1380,219 @@ class DashboardServer:
             from core.capability_adapter import rollback_capability
             return rollback_capability(str(body.get("cap_id", "")))
 
+        @app.post("/api/capabilities/test")
+        async def api_capabilities_test(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.capability_adapter import run_capability_sandbox_test
+            return run_capability_sandbox_test(str(body.get("cap_id", "")))
+
+        @app.get("/api/migrations")
+        async def api_migrations(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.migrations import run_migrations
+            return run_migrations()
+
+        @app.get("/api/events")
+        async def api_events(req: Request, limit: int = 40, topic: str = ""):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.event_bus import list_events
+            return {"ok": True, "events": list_events(limit=limit, topic=topic)}
+
+        @app.get("/api/perception/status")
+        async def api_perception_status(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.perception_engine import get_perception_status
+            return get_perception_status()
+
+        @app.post("/api/perception/controls")
+        async def api_perception_controls(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.perception_engine import set_perception_controls
+            return set_perception_controls(
+                camera_enabled=body.get("camera_enabled"),
+                mic_enabled=body.get("mic_enabled"),
+                target_fps=body.get("target_fps"),
+                retention_hours=body.get("retention_hours"),
+            )
+
+        @app.post("/api/perception/camera/capture")
+        async def api_perception_capture(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.perception_engine import capture_camera_observation
+            res = await asyncio.to_thread(capture_camera_observation)
+            if res.get("status") == "PERMISSION_DENIED":
+                return JSONResponse(res, status_code=403)
+            return res
+
+        @app.post("/api/perception/speaker/enroll")
+        async def api_perception_enroll(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.perception_engine import enroll_speaker
+            res = enroll_speaker(str(body.get("speaker_id", "")), str(body.get("display_name", "")), consent=bool(body.get("consent", False)))
+            if res.get("status") == "CONSENT_REQUIRED":
+                return JSONResponse(res, status_code=403)
+            return res
+
+        @app.post("/api/perception/purge")
+        async def api_perception_purge(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.perception_engine import purge_perception_history
+            return purge_perception_history()
+
+        @app.post("/api/perception/emergency-stop")
+        async def api_perception_estop(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.perception_engine import emergency_perception_stop
+            return emergency_perception_stop()
+
+        @app.get("/api/permissions/broker")
+        async def api_permissions_broker(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.permission_broker import get_broker_inventory
+            return get_broker_inventory()
+
+        @app.post("/api/permissions/state")
+        async def api_permissions_set(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.permission_broker import set_permission_state
+            return set_permission_state(str(body.get("capability", "")), str(body.get("state", "")), str(body.get("scope", "")))
+
+        @app.get("/api/connectors/center")
+        async def api_connectors_center(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.connector_ecosystem import get_connector_center_state
+            return get_connector_center_state()
+
+        @app.post("/api/connectors/openapi")
+        async def api_connectors_openapi(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import import_openapi_connector
+            return import_openapi_connector(str(body.get("name", "OpenAPI")), body.get("spec") or {}, str(body.get("category", "Custom Integrations")))
+
+        @app.post("/api/connectors/mcp")
+        async def api_connectors_mcp(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import import_mcp_connector
+            return import_mcp_connector(str(body.get("name", "MCP Server")), str(body.get("endpoint", "")), str(body.get("transport", "stdio")), body.get("scopes"))
+
+        @app.post("/api/connectors/build")
+        async def api_connectors_build(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            from core.connector_ecosystem import build_my_own_connector
+            res = build_my_own_connector(str(body.get("description", "")), approved=False)
+            if res.get("status") == "APPROVAL_REQUIRED":
+                return JSONResponse(res, status_code=403)
+            return res
+
+        _pending_connector_builds: dict[str, dict[str, Any]] = {}
+
+        @app.post("/api/connectors/build/prepare")
+        async def api_connectors_build_prepare(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            desc = str(body.get("description", "")).strip()
+            if not desc:
+                return JSONResponse({"ok": False, "error": "Description is required"}, status_code=400)
+            aid = f"cbuild_{secrets.token_urlsafe(12)}"
+            _pending_connector_builds[aid] = {"description": desc, "created_at": time.time()}
+            return {"ok": True, "status": "PENDING_APPROVAL", "approval_id": aid, "description": desc}
+
+        @app.post("/api/connectors/build/{approval_id}/approve")
+        async def api_connectors_build_approve(req: Request, approval_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            pending = _pending_connector_builds.pop(approval_id, None)
+            if not pending or time.time() - pending["created_at"] > 600:
+                return JSONResponse({"ok": False, "error": "Unknown or expired build approval_id"}, status_code=404)
+            from core.connector_ecosystem import build_my_own_connector
+            return build_my_own_connector(pending["description"], approved=True)
+
+        @app.post("/api/connectors/execute")
+        async def api_connectors_execute(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            from core.connector_ecosystem import execute_connector_tool
+            res = execute_connector_tool(str(body.get("tool_id", "")), body.get("payload"), approved=False)
+            if res.get("status") in ("APPROVAL_REQUIRED", "DISABLED", "QUARANTINED"):
+                return JSONResponse(res, status_code=403)
+            return res
+
+        @app.post("/api/connectors/secret")
+        async def api_connectors_secret(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import store_connector_secret
+            return store_connector_secret(str(body.get("connector_id", "")), str(body.get("key_name", "")), str(body.get("value", "")))
+
+        @app.post("/api/connectors/secret/revoke")
+        async def api_connectors_secret_revoke(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import revoke_connector_secret
+            return revoke_connector_secret(str(body.get("connector_id", "")), str(body.get("key_name", "")))
+
+        @app.post("/api/connectors/toggle")
+        async def api_connectors_toggle(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import toggle_connector
+            return toggle_connector(str(body.get("connector_id", "")), bool(body.get("enabled", True)))
+
+        @app.post("/api/connectors/diagnose")
+        async def api_connectors_diagnose(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import diagnose_connector_health
+            return await asyncio.to_thread(diagnose_connector_health, str(body.get("connector_id", "")))
+
+        @app.post("/api/connectors/rollback")
+        async def api_connectors_rollback(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import rollback_connector
+            return rollback_connector(str(body.get("connector_id", "")))
+
         @app.post("/api/terminal/run")
         async def api_terminal_run(req: Request):
             if not _auth(req):
@@ -1211,7 +1604,7 @@ class DashboardServer:
                 execute_terminal,
                 str(body.get("command", "")),
                 cwd=body.get("cwd"),
-                approved=bool(body.get("approved", False)),
+                approved=False,
             )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
@@ -1327,7 +1720,8 @@ class DashboardServer:
                 return JSONResponse({"ok": False, "error": "Rate limit exceeded"}, status_code=429)
             body = await req.json()
             from core.conversation_engine import chat_turn
-            return chat_turn(
+            return await asyncio.to_thread(
+                chat_turn,
                 str(body.get("message", "")),
                 conversation_id=str(body.get("conversation_id", "default")),
                 task_type=str(body.get("task_type", "main_conversation")),
@@ -1370,7 +1764,8 @@ class DashboardServer:
                 return JSONResponse({"ok": False, "error": "Rate limit exceeded"}, status_code=429)
             body = await req.json()
             from core.voice_pipeline import synthesize_speech
-            return synthesize_speech(
+            return await asyncio.to_thread(
+                synthesize_speech,
                 str(body.get("text", "")),
                 preferred_voice=str(body.get("preferred_voice", "")),
                 style=str(body.get("style", "warm")),
@@ -1383,8 +1778,14 @@ class DashboardServer:
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             body = await req.json()
+            import asyncio
             from core.voice_pipeline import transcribe_audio
-            return transcribe_audio(str(body.get("audio_b64", "")), language_hint=str(body.get("language", "auto")))
+            # Whisper is CPU-bound — keep it off the FastAPI event loop.
+            return await asyncio.to_thread(
+                transcribe_audio,
+                str(body.get("audio_b64", "")),
+                language_hint=str(body.get("language", "auto")),
+            )
 
         @app.get("/api/voice/diagnostics")
         async def api_voice_diagnostics(req: Request):
@@ -1398,16 +1799,36 @@ class DashboardServer:
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             from memory.memory_manager import load_memory, search_memory
+            from core.memory_facade import status as memory_status
             mem = load_memory()
             if q.strip():
-                return {"query": q, "matches": search_memory(q.strip()), "memory": mem}
-            return {"memory": mem}
+                return {"query": q, "matches": search_memory(q.strip()), "memory": mem, "facade": memory_status()}
+            return {"memory": mem, "facade": memory_status()}
+
+        @app.get("/api/memory/retrieve")
+        async def api_memory_retrieve(req: Request, q: str = "", limit: int = 8, domains: str = ""):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.memory_facade import retrieve
+            domain_list = [d.strip() for d in domains.split(",") if d.strip()] or None
+            hits = retrieve(q, domains=domain_list, limit=max(1, min(int(limit or 8), 40)))
+            return {"ok": True, "query": q, "hits": hits, "count": len(hits)}
 
         @app.post("/api/memory")
         async def api_memory_save(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             body = await req.json()
+            # Prefer façade when caller asks for domain-aware write with approval.
+            if body.get("use_facade") or body.get("domain"):
+                from core.memory_facade import write as memory_write
+                return memory_write(
+                    str(body.get("value") or body.get("text") or ""),
+                    domain=str(body.get("domain") or "personal"),
+                    key=(str(body.get("key")).strip() if body.get("key") else None),
+                    category=str(body.get("category") or "notes"),
+                    approved=bool(body.get("approved", False)),
+                )
             from memory.memory_manager import load_memory, save_memory
             cat = str(body.get("category", "notes")).strip()
             key = str(body.get("key", "")).strip()
@@ -1431,12 +1852,20 @@ class DashboardServer:
                 return {"ok": True}
             return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
 
+        @app.get("/api/context/shared")
+        async def api_shared_context(req: Request, text: str = "", agent_id: str = "ORIN"):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.prompt_context import build_shared_context
+            return build_shared_context(user_text=text, agent_id=agent_id)
+
         @app.get("/api/agents")
         async def api_agents_list(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.orin_control_plane import SPECIALIST_AGENTS, list_recent_tasks
+            from core.orin_control_plane import SPECIALIST_AGENTS, list_recent_tasks, list_specialist_profile_map
             return {
+                "profile_map": list_specialist_profile_map(),
                 "agents": [
                     {
                         "id": a.id,
@@ -1454,8 +1883,18 @@ class DashboardServer:
         async def api_tasks_list(req: Request, limit: int = 25):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.orin_control_plane import list_recent_tasks
-            return {"tasks": list_recent_tasks(limit=limit)}
+            from core.orin_control_plane import list_recent_tasks, sync_task_runtime_status
+            tasks = list_recent_tasks(limit=limit)
+            runtime_ids = [item for item in tasks if item.get("runtime_task_id")]
+            if runtime_ids:
+                from core.tasks.desktop import ensure
+                task_engine = ensure()
+                for item in runtime_ids:
+                    runtime_task = task_engine.get(item["runtime_task_id"])
+                    if runtime_task:
+                        sync_task_runtime_status(item["id"], runtime_task)
+                tasks = list_recent_tasks(limit=limit)
+            return {"tasks": tasks}
 
         @app.post("/api/tasks")
         async def api_tasks_create(req: Request):
@@ -1463,52 +1902,97 @@ class DashboardServer:
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             body = await req.json()
             from core.orin_control_plane import create_task
-            return create_task(
+            # A request payload is never an approval signal.
+            task_record = create_task(
                 str(body.get("title", "Untitled Task")),
                 agent_id=str(body.get("agent_id", "ORIN")),
                 action=str(body.get("action", "plan")),
-                approved=bool(body.get("approved", False)),
+                approved=False,
             )
+            if task_record.get("status") == "QUEUED":
+                task_record.update(_dispatch_orin_task(task_record))
+            return task_record
 
         @app.post("/api/tasks/{task_id}/approve")
         async def api_task_approve(req: Request, task_id: str):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.orin_control_plane import _init_db
-            conn = _init_db()
-            try:
-                cur = conn.execute("UPDATE tasks SET status = 'APPROVED' WHERE id = ?", (task_id,))
-                conn.commit()
-                return {"ok": cur.rowcount > 0, "task_id": task_id, "status": "APPROVED"}
-            finally:
-                conn.close()
+            from core.orin_control_plane import approve_task
+            task_record = approve_task(task_id)
+            if task_record is None:
+                return JSONResponse({"ok": False, "error": "Task not found"}, status_code=404)
+            if not task_record.get("ok"):
+                return JSONResponse(task_record, status_code=409)
+            dispatch = _dispatch_orin_task(task_record)
+            return {"ok": True, "task_id": task_id, "status": "APPROVED", **dispatch}
+
+        def _reject_cross_site(req: Request) -> JSONResponse | None:
+            """Block cross-site state changes when Sec-Fetch-Site is present."""
+            site = (req.headers.get("sec-fetch-site") or "").strip().lower()
+            if site and site not in ("same-origin", "none"):
+                return JSONResponse(
+                    {"ok": False, "error": "Cross-site state-changing requests are blocked"},
+                    status_code=403,
+                )
+            return None
 
         @app.post("/api/skills/create")
         async def api_skills_create(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
             body = await req.json()
             from core.capability_factory import create_skill
-            return create_skill(
+            from core.capability_lifecycle import ensure_capability
+            result = create_skill(
                 str(body.get("name", "")),
                 str(body.get("purpose", "")),
                 category=str(body.get("category", "Custom")),
                 permissions=body.get("permissions") or ["read"],
                 instructions=str(body.get("instructions", "")),
             )
+            if result.get("ok") and result.get("slug"):
+                ensure_capability(result["slug"], kind="skill", initial_state="INSTALLED")
+            return result
 
         @app.post("/api/skills/{slug}/toggle")
         async def api_skills_toggle(req: Request, slug: str):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
             body = await req.json()
             from core.capability_factory import set_skill_enabled
-            return set_skill_enabled(slug, bool(body.get("enabled", True)))
+            from core.capability_lifecycle import ensure_capability, get_capability, transition
+            result = set_skill_enabled(slug, bool(body.get("enabled", True)))
+            if result.get("ok"):
+                ensure_capability(slug, kind="skill", initial_state="INSTALLED")
+                current = get_capability(slug)
+                enabled = bool(result.get("enabled", True))
+                target = "ENABLED" if enabled else "DISABLED"
+                if current and current["state"] != target:
+                    # Prefer HEALTH_CHECKED → ENABLED; otherwise record best-effort.
+                    if enabled and current["state"] == "INSTALLED":
+                        life = {"ok": False, "error": "Enable requires HEALTH_CHECKED first (run /test)"}
+                    else:
+                        life = transition(
+                            slug,
+                            target,
+                            evidence={"ui_toggle": True, "enabled": enabled},
+                        )
+                    result["lifecycle"] = life
+            return result
 
         @app.post("/api/skills/{slug}/rollback")
         async def api_skills_rollback(req: Request, slug: str):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
             from core.capability_factory import rollback_skill
             return rollback_skill(slug)
 
@@ -1516,30 +2000,74 @@ class DashboardServer:
         async def api_skills_delete(req: Request, slug: str):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
             from core.capability_factory import delete_skill
-            return delete_skill(slug)
+            from core.capability_lifecycle import get_capability, transition
+            result = delete_skill(slug)
+            if result.get("ok") and get_capability(slug) is not None:
+                transition(slug, "UNINSTALLED", evidence={"deleted": True})
+            return result
 
         @app.post("/api/skills/{slug}/test")
         async def api_skills_test(req: Request, slug: str):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.skill_registry import list_skills
-            match = next((s for s in list_skills() if s["name"] == slug), None)
-            if not match:
-                return JSONResponse({"ok": False, "error": "Skill not found"}, status_code=404)
-            return {"ok": match["status"] == "READY", "skill": match}
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            from core.skill_registry import smoke_test_skill
+            result = smoke_test_skill(slug)
+            if result.get("status") == "NOT_FOUND":
+                return JSONResponse(result, status_code=404)
+            return result
+
+        @app.get("/api/capabilities/lifecycle")
+        async def api_capabilities_lifecycle(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.capability_lifecycle import STATES, list_capabilities
+            return {"capabilities": list_capabilities(), "states": list(STATES)}
+
+        @app.post("/api/capabilities/{slug}/transition")
+        async def api_capabilities_transition(req: Request, slug: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            from core.capability_lifecycle import ensure_capability, transition
+            ensure_capability(slug, kind=str(body.get("kind") or "skill"))
+            return transition(
+                slug,
+                str(body.get("state") or body.get("to") or ""),
+                evidence=body.get("evidence") if isinstance(body.get("evidence"), dict) else {},
+            )
 
         @app.get("/api/mcp")
         async def api_mcp_list(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.ayat_store import list_mcp_servers
-            return {"servers": list_mcp_servers()}
+            from core.ayat_store import list_mcp_servers, normalize_mcp_statuses
+            from core.mcp import get_mcp_manager, mcp_sdk_available
+            normalize_mcp_statuses()
+            mgr = get_mcp_manager()
+            servers = [mgr.live_overlay(s) for s in list_mcp_servers()]
+            return {
+                "servers": servers,
+                "sdk_installed": mcp_sdk_available(),
+                "note": "REGISTERED/INTERNAL are catalogue labels. CONNECTED appears only after a successful initialize + tools/list handshake in this process.",
+            }
 
         @app.post("/api/mcp")
         async def api_mcp_register(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
             body = await req.json()
             from core.ayat_store import register_mcp_server
             return register_mcp_server(
@@ -1554,9 +2082,73 @@ class DashboardServer:
         async def api_mcp_toggle(req: Request, server_id: str):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
             body = await req.json()
             from core.ayat_store import toggle_mcp_server
-            return toggle_mcp_server(server_id, bool(body.get("enabled", True)))
+            from core.mcp import get_mcp_manager
+            result = toggle_mcp_server(server_id, bool(body.get("enabled", True)))
+            if result.get("ok") and not result.get("enabled", True):
+                await get_mcp_manager().disconnect(server_id)
+            return result
+
+        @app.post("/api/mcp/{server_id}/connect")
+        async def api_mcp_connect(req: Request, server_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            from core.ayat_store import list_mcp_servers
+            from core.mcp import get_mcp_manager
+            server = next((s for s in list_mcp_servers() if s["id"] == server_id), None)
+            if server is None:
+                return JSONResponse({"ok": False, "error": "Server not found"}, status_code=404)
+            return await get_mcp_manager().connect(server)
+
+        @app.post("/api/mcp/{server_id}/disconnect")
+        async def api_mcp_disconnect(req: Request, server_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            from core.mcp import get_mcp_manager
+            return await get_mcp_manager().disconnect(server_id)
+
+        @app.get("/api/mcp/{server_id}/tools")
+        async def api_mcp_tools(req: Request, server_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.ayat_store import list_mcp_servers
+            from core.mcp import get_mcp_manager
+            server = next((s for s in list_mcp_servers() if s["id"] == server_id), None)
+            if server is None:
+                return JSONResponse({"ok": False, "error": "Server not found"}, status_code=404)
+            return await get_mcp_manager().list_tools(server)
+
+        @app.post("/api/mcp/{server_id}/call")
+        async def api_mcp_call(req: Request, server_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            from core.ayat_store import list_mcp_servers
+            from core.mcp import get_mcp_manager
+            server = next((s for s in list_mcp_servers() if s["id"] == server_id), None)
+            if server is None:
+                return JSONResponse({"ok": False, "error": "Server not found"}, status_code=404)
+            # Never trust a browser-supplied approval for destructive-looking tools
+            # unless the body explicitly sets approved true for THIS call.
+            return await get_mcp_manager().call_tool(
+                server,
+                str(body.get("tool") or body.get("tool_name") or ""),
+                body.get("arguments") if isinstance(body.get("arguments"), dict) else {},
+                approved=bool(body.get("approved", False)),
+            )
 
         @app.get("/api/automations")
         async def api_automations_list(req: Request):
@@ -1582,10 +2174,12 @@ class DashboardServer:
         async def api_automations_run(req: Request, auto_id: str):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.ayat_store import mark_automation_run, push_notification
-            mark_automation_run(auto_id)
-            push_notification("Automation Executed", f"Automation {auto_id} completed.", "INFO", "LOOP")
-            return {"ok": True, "id": auto_id}
+            from core.ayat_store import run_automation
+            result = run_automation(auto_id)
+            if not result.get("ok"):
+                code = 404 if result.get("status") == "NOT_FOUND" else 400
+                return JSONResponse(result, status_code=code)
+            return result
 
         @app.get("/api/notifications")
         async def api_notifications_list(req: Request, limit: int = 30):
@@ -1723,10 +2317,27 @@ class DashboardServer:
             }
 
         try:
+            from core.command_center_api import register_command_center_routes
+            register_command_center_routes(app, _auth)
+        except Exception as _cc_exc:
+            print(f"[Dashboard] Command Center routes skipped: {_cc_exc}")
+
+        try:
+            from core.plugin_center import register_plugin_center_routes
+            from core.ayat_intelligence import register_intelligence_routes
+            register_plugin_center_routes(app, _auth)
+            register_intelligence_routes(app, _auth)
+        except Exception as _pi_exc:
+            print(f"[Dashboard] Plugin/Intelligence routes skipped: {_pi_exc}")
+
+        try:
             from fastapi.staticfiles import StaticFiles
             _static_dir = Path(__file__).resolve().parent / "static"
             if (_static_dir / "os").exists():
                 app.mount("/os", StaticFiles(directory=str(_static_dir / "os"), html=True), name="ayat_3d_os")
+            _cc_dist = BASE_DIR / "command-center" / "frontend" / "dist"
+            if _cc_dist.exists():
+                app.mount("/command-center", StaticFiles(directory=str(_cc_dist), html=True), name="ayat_command_center")
             if _static_dir.exists():
                 app.mount("/static", StaticFiles(directory=str(_static_dir)), name="ayat_static")
         except Exception:
@@ -1759,20 +2370,33 @@ class DashboardServer:
             body    = await req.json()
             entered = str(body.get("pin", "")).strip().upper()
             now     = time.time()
-            if entered in self._pending_keys and self._pending_keys[entered] > now:
+            configured_pin = str(os.environ.get("AYAT_LOGIN_PIN", "") or "").strip().upper()
+            if not configured_pin:
+                try:
+                    from memory.config_manager import load_api_keys
+                    configured_pin = str(load_api_keys().get("dashboard_pin", "") or "").strip().upper()
+                except Exception:
+                    configured_pin = ""
+            pin_match = bool(configured_pin and entered and secrets.compare_digest(entered, configured_pin))
+            pending_match = entered in self._pending_keys and self._pending_keys[entered] > now
+            if pending_match or pin_match:
                 self._throttle.clear(who)
-                del self._pending_keys[entered]          # one-time use
+                if pending_match:
+                    del self._pending_keys[entered]          # one-time use
                 tok = secrets.token_urlsafe(32)
+                dev_tok = secrets.token_urlsafe(32)
                 self._tokens[tok] = time.time()
                 self._token_keys[tok] = entered
+                self._device_sessions[dev_tok] = {"session_key": entered}
                 self._aes_key(entered)                   # pre-derive & cache
+                self._save_persisted_sessions()
                 if self._connect_callback:
                     self._connect_callback()
                 asyncio.create_task(self.broadcast(
                     {"type": "sys", "text": "Remote connection established."}
                 ))
                 # Bearer token in response body — no cookies needed (works on any browser/HTTP)
-                return JSONResponse({"ok": True, "token": tok})
+                return JSONResponse({"ok": True, "token": tok, "device_token": dev_tok})
             self._throttle.record_failure(who)
             return JSONResponse({"ok": False, "error": "Invalid or expired key"},
                                 status_code=401)
@@ -1800,6 +2424,7 @@ class DashboardServer:
             self._token_keys[tok] = key
             self._aes_key(key)
             self._device_sessions[dev_tok] = {"session_key": key}
+            self._save_persisted_sessions()
 
             if self._connect_callback:
                 self._connect_callback()
@@ -1821,7 +2446,7 @@ class DashboardServer:
   localStorage.setItem('jarvis_device_token','{dev_tok}');
   setTimeout(function(){{location.replace('/')}},400);
 </script>
-<p>Connecting to JARVIS…</p>
+<p>Connecting to AYAT…</p>
 </body></html>""")
 
         @app.post("/api/device-login")
@@ -1839,6 +2464,7 @@ class DashboardServer:
             self._tokens[tok] = time.time()
             self._token_keys[tok] = session_key
             self._aes_key(session_key)
+            self._save_persisted_sessions()
             if self._connect_callback:
                 self._connect_callback()
             asyncio.create_task(self.broadcast(
@@ -1869,6 +2495,7 @@ class DashboardServer:
             self._token_keys = {k: v for k, v in self._token_keys.items() if k == mine}
             if keep is not None:
                 self._tokens[mine] = keep
+            self._save_persisted_sessions()
             return JSONResponse({"ok": True, "revoked": count, "sessions_ended": live})
 
         @app.post("/api/command")
@@ -1935,7 +2562,7 @@ class DashboardServer:
 
         if _UPLOAD_OK:
             @app.post("/api/upload")
-            async def upload_file(req: Request, file: UploadFile = FastAPIFile(...)):
+            async def upload_file(req: Request, file: Annotated[UploadFile, FastAPIFile(...)]):
                 if not _auth(req):
                     return JSONResponse({"error": "Unauthorized"}, status_code=401)
 

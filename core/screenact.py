@@ -1533,7 +1533,7 @@ def _from_taskbar(name: str) -> Optional[Act]:
         # The answer to the request is not evidence either way: measured with
         # an administrator window in front, Windows said "refused" and brought
         # the window forward half a second later. The window stack decides.
-        if _until(lambda: _front_hwnd() == window["hwnd"] and not _iconic(window["hwnd"])):
+        if _until(lambda hwnd=window["hwnd"]: _front_hwnd() == hwnd and not _iconic(hwnd)):
             if _stays_cloaked(window["hwnd"]):
                 # In front by every API and still not drawn: a suspended
                 # store app's frame (measured: "focused", and not one pixel

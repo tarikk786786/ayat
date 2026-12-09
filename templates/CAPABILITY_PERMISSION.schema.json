@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/capability-permission.schema.json",
+  "title": "Capability Permission Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "permission_id",
+    "capability_id",
+    "requester_type",
+    "requester_id",
+    "purpose",
+    "operation",
+    "scope",
+    "risk_level",
+    "state",
+    "platform",
+    "revocable"
+  ],
+  "properties": {
+    "permission_id": {"type": "string", "minLength": 1},
+    "capability_id": {"type": "string", "minLength": 1},
+    "requester_type": {"enum": ["user", "app", "agent", "tool", "mcp_server", "connector", "worker"]},
+    "requester_id": {"type": "string", "minLength": 1},
+    "purpose": {"type": "string", "minLength": 1},
+    "operation": {"enum": ["discover", "read", "write", "execute", "stream", "install", "admin", "connect", "publish"]},
+    "scope": {
+      "type": "object",
+      "description": "Narrowest resource scope supported by the provider.",
+      "additionalProperties": true
+    },
+    "risk_level": {"enum": ["low", "moderate", "sensitive", "highly_sensitive", "critical"]},
+    "state": {"enum": ["unknown", "unavailable", "unsupported", "not_configured", "prompt", "granted", "denied", "revoked", "expired", "connected", "degraded", "error"]},
+    "platform": {"type": "string"},
+    "grant_source": {"type": ["string", "null"]},
+    "granted_at": {"type": ["string", "null"], "format": "date-time"},
+    "expires_at": {"type": ["string", "null"], "format": "date-time"},
+    "last_used_at": {"type": ["string", "null"], "format": "date-time"},
+    "foreground_only": {"type": "boolean", "default": true},
+    "background_access": {"type": "boolean", "default": false},
+    "visible_indicator_required": {"type": "boolean", "default": false},
+    "revocable": {"type": "boolean"},
+    "revocation_instructions": {"type": ["string", "null"]},
+    "audit_event_id": {"type": ["string", "null"]},
+    "data_retention": {"type": ["string", "null"]},
+    "limitations": {"type": "array", "items": {"type": "string"}, "default": []}
+  }
+}

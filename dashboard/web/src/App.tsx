@@ -1,11 +1,17 @@
 import React, { useEffect, useState } from 'react'
 import { AyatCore3D, AyatGesture, AyatOutfit, AyatState, AyatVisualMode } from './components/AyatCore3D'
+import { useVisualExperience } from './visual'
 import { FloatingWindow, WinState } from './components/FloatingWindow'
 import { MusicStudio } from './components/MusicStudio'
 import { SmartHomeCenter } from './components/SmartHomeCenter'
 import { ApiMarketplace } from './components/ApiMarketplace'
 import { CapabilityCenter } from './components/CapabilityCenter'
+import { PerceptionCenter } from './components/PerceptionCenter'
+import { PluginCenter } from './components/PluginCenter'
+import { VoiceLab } from './components/VoiceLab'
 import { ConversationPanel } from './components/ConversationPanel'
+import { EvolvePanel } from './components/EvolvePanel'
+import { PluginCenterPanel } from './components/PluginCenterPanel'
 import {
   AgentsTasksPanel,
   FileManagerPanel,
@@ -23,6 +29,7 @@ import {
   Compass,
   Database,
   Download,
+  Eye,
   FolderOpen,
   Globe,
   Home,
@@ -31,20 +38,22 @@ import {
   Music,
   Newspaper,
   Plug,
+  Rocket,
   Search,
   Settings,
   Smartphone,
   Terminal,
 } from 'lucide-react'
 
-type Section = 'core' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'discovery' | 'mcp' | 'files' | 'settings'
-type AppWinId = 'terminal' | 'news' | 'logs' | 'devices' | 'backend_intel' | 'notifications' | 'music' | 'smarthome' | 'marketplace' | 'cap_center'
+type Section = 'core' | 'plugins' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'settings'
+type AppWinId = 'terminal' | 'news' | 'logs' | 'devices' | 'backend_intel' | 'notifications' | 'music' | 'smarthome' | 'marketplace' | 'cap_center' | 'perception' | 'plugin_center' | 'voice_lab'
 
 const LAYOUT_KEY = 'ayat_os_windows_v1'
 
 export function App() {
   const [section, setSection] = useState<Section>('core')
   const [workspace, setWorkspace] = useState<number>(1)
+  const [workspaceSections, setWorkspaceSections] = useState<Record<number, Section>>({ 1: 'core', 2: 'brain', 3: 'memory' })
   const [ayatState, setAyatState] = useState<AyatState>('idle')
   const [avatarOutfit, setAvatarOutfit] = useState<AyatOutfit>('emerald_gold')
   const [avatarHijab, setAvatarHijab] = useState<boolean>(true)
@@ -54,9 +63,57 @@ export function App() {
   const [force2D, setForce2D] = useState<boolean>(false)
   const [health, setHealth] = useState<{ ok: boolean; product?: string; creator?: string } | null>(null)
   const [searchQ, setSearchQ] = useState('')
-  const [token, setToken] = useState(() => sessionStorage.getItem('ayat_token') || sessionStorage.getItem('jarvis_token') || '')
+  const [cmdOpen, setCmdOpen] = useState(false)
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
+  const [token, setToken] = useState(() => sessionStorage.getItem('jarvis_token') || sessionStorage.getItem('ayat_token') || localStorage.getItem('jarvis_token') || '')
+  const [pinInput, setPinInput] = useState('')
+  const [pinBusy, setPinBusy] = useState(false)
+
+  const clearAuthToken = (msg?: string) => {
+    sessionStorage.removeItem('jarvis_token')
+    sessionStorage.removeItem('ayat_token')
+    localStorage.removeItem('jarvis_token')
+    setToken('')
+    if (msg) setErrorMsg(msg)
+  }
+
+  const persistAuthToken = (tok: string, devTok?: string) => {
+    sessionStorage.setItem('jarvis_token', tok)
+    sessionStorage.setItem('ayat_token', tok)
+    localStorage.setItem('jarvis_token', tok)
+    if (devTok) localStorage.setItem('jarvis_device_token', devTok)
+    setToken(tok)
+  }
+
+  const unlockWithPin = async () => {
+    const val = pinInput.trim()
+    if (!val || pinBusy) return
+    setPinBusy(true)
+    setErrorMsg('')
+    try {
+      const r = await fetch('/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: val }),
+      })
+      const d = await r.json()
+      if (r.ok && d.ok && d.token) {
+        persistAuthToken(d.token, d.device_token)
+        setPinInput('')
+      } else {
+        setErrorMsg(d.error || 'Invalid PIN or key')
+      }
+    } catch {
+      setErrorMsg('Connection error while signing in')
+    } finally {
+      setPinBusy(false)
+    }
+  }
   const [brainData, setBrainData] = useState<any>(null)
   const [modelsData, setModelsData] = useState<any>(null)
+  const [providerTests, setProviderTests] = useState<Record<string, any>>({})
+  const [testingProv, setTestingProv] = useState<string>('')
+  const [policyMode, setPolicyMode] = useState<'strict' | 'balanced' | 'flexible'>('balanced')
   const [skillsData, setSkillsData] = useState<any>(null)
   const [newSkillName, setNewSkillName] = useState('')
   const [newSkillPurpose, setNewSkillPurpose] = useState('')
@@ -69,16 +126,21 @@ export function App() {
   const [voiceSpeed, setVoiceSpeed] = useState(1.0)
 
   // Floating Desktop Windows with persistent layout
-  const [visualMode, setVisualMode] = useState<AyatVisualMode>('avatar')
+  const [visualMode, setVisualMode] = useState<AyatVisualMode>('core')
   const [windows, setWindows] = useState<WinState[]>(() => {
     try {
       const saved = localStorage.getItem(LAYOUT_KEY)
-      return saved ? JSON.parse(saved) : []
+      const parsed: WinState[] = saved ? JSON.parse(saved) : []
+      return parsed.map((w) => ({
+        ...w,
+        y: Math.max(232, Number(w.y) || 232),
+        z: Math.max(60, Number(w.z) || 60),
+      }))
     } catch {
       return []
     }
   })
-  const [topZ, setTopZ] = useState(20)
+  const [topZ, setTopZ] = useState(60)
   const [termCmd, setTermCmd] = useState('Get-Date')
   const [termHistory, setTermHistory] = useState<string[]>([])
   const [termHistIdx, setTermHistIdx] = useState(-1)
@@ -97,13 +159,72 @@ export function App() {
   const [obsRoutes, setObsRoutes] = useState<any[]>([])
   const [obsSys, setObsSys] = useState<any>(null)
 
+  const vxe = useVisualExperience()
+
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
     setReducedMotion(mq.matches)
+    vxe.setReducedMotion(mq.matches)
+    vxe.refreshQuality()
     fetch('/api/health')
       .then((r) => r.json())
       .then((d) => setHealth(d))
       .catch(() => setHealth({ ok: false }))
+  }, [])
+
+  useEffect(() => { vxe.setSessionState(ayatState) }, [ayatState])
+  useEffect(() => { vxe.setAudioLevel(audioLevel) }, [audioLevel])
+  useEffect(() => { vxe.setReducedMotion(reducedMotion) }, [reducedMotion])
+  useEffect(() => { vxe.setForce2D(force2D) }, [force2D])
+
+  // Validate stored bearer token on startup and silently renew via device_token or surface PIN lock on 401
+  useEffect(() => {
+    let cancelled = false
+    const verifyOrRenew = async () => {
+      if (!token) {
+        const devTok = localStorage.getItem('jarvis_device_token')
+        if (!devTok) return
+        try {
+          const dr = await fetch('/api/device-login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ device_token: devTok }),
+          })
+          if (dr.ok && !cancelled) {
+            const dd = await dr.json()
+            if (dd.ok && dd.token) persistAuthToken(dd.token)
+          }
+        } catch {}
+        return
+      }
+      try {
+        const r = await fetch('/api/brain/status', {
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        })
+        if (r.status === 401 && !cancelled) {
+          const devTok = localStorage.getItem('jarvis_device_token')
+          if (devTok) {
+            try {
+              const dr = await fetch('/api/device-login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ device_token: devTok }),
+              })
+              if (dr.ok) {
+                const dd = await dr.json()
+                if (dd.ok && dd.token && !cancelled) {
+                  persistAuthToken(dd.token)
+                  return
+                }
+              }
+            } catch {}
+          }
+          clearAuthToken()
+        }
+      } catch {}
+    }
+    verifyOrRenew()
+    return () => { cancelled = true }
   }, [])
 
   useEffect(() => {
@@ -112,8 +233,38 @@ export function App() {
     } catch {}
   }, [windows])
 
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+  }, [theme])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCmdOpen((o) => !o)
+      }
+      if (e.key === 'Escape') setCmdOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   const authHeaders = (): HeadersInit =>
     token ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' }
+
+  const handlePanelError = (msg: string) => {
+    if (msg && msg.includes('401')) {
+      clearAuthToken('Session expired — enter PIN (786786) above to unlock')
+      return
+    }
+    setErrorMsg(msg)
+  }
+
+  useEffect(() => {
+    if (!token) return
+    if (section === 'brain') loadBrain()
+    if (section === 'skills') loadSkills()
+  }, [token])
 
   const openWindow = (id: AppWinId, title: string) => {
     const z = topZ + 1
@@ -121,10 +272,14 @@ export function App() {
     setWindows((prev) => {
       const existing = prev.find((w) => w.id === id)
       if (existing) {
-        return prev.map((w) => (w.id === id ? { ...w, minimized: false, workspace, z } : w))
+        return prev.map((w) => (w.id === id ? { ...w, minimized: false, workspace, y: Math.max(232, w.y), z } : w))
       }
-      const offset = prev.length * 26
-      return [...prev, { id, title, workspace, x: 72 + offset, y: 168 + offset, w: 560, h: 400, minimized: false, maximized: false, z }]
+      const slot = prev.filter((w) => w.workspace === workspace && !w.minimized).length % 5
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 1280
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 800
+      const x = Math.max(16, Math.min(vw - 580, 72 + slot * 28))
+      const y = Math.max(232, Math.min(vh - 430, 232 + slot * 24))
+      return [...prev, { id, title, workspace, x, y, w: 560, h: 400, minimized: false, maximized: false, z }]
     })
     if (id === 'news') loadNews(newsCat)
     if (id === 'logs') loadLogs()
@@ -135,9 +290,9 @@ export function App() {
 
   const snapWindow = (id: string, side: 'left' | 'right') => {
     const halfW = Math.max(320, Math.floor((window.innerWidth - 36) / 2))
-    const h = Math.max(300, window.innerHeight - 160)
+    const h = Math.max(300, window.innerHeight - 292)
     const x = side === 'left' ? 12 : halfW + 24
-    setWindows((prev) => prev.map((w) => (w.id === id ? { ...w, maximized: false, x, y: 156, w: halfW, h } : w)))
+    setWindows((prev) => prev.map((w) => (w.id === id ? { ...w, maximized: false, x, y: 232, w: halfW, h } : w)))
   }
 
   const loadObs = async (tab: 'architecture' | 'traces' | 'databases' | 'routes' | 'system') => {
@@ -189,7 +344,11 @@ export function App() {
         fetch('/api/brain/status', { headers: authHeaders() }),
         fetch('/api/models', { headers: authHeaders() }),
       ])
-      if (!r1.ok) throw new Error(`HTTP ${r1.status} — sign in via /login or paste bearer token in Settings`)
+      if (r1.status === 401) {
+        clearAuthToken('Session expired — enter PIN (786786) above to unlock')
+        return
+      }
+      if (!r1.ok) throw new Error(`HTTP ${r1.status} — sign in via /login or enter PIN above`)
       setBrainData(await r1.json())
       if (r2.ok) setModelsData(await r2.json())
     } catch (e: any) {
@@ -201,6 +360,10 @@ export function App() {
     setErrorMsg('')
     try {
       const r = await fetch('/api/skills', { headers: authHeaders() })
+      if (r.status === 401) {
+        clearAuthToken('Session expired — enter PIN (786786) above to unlock')
+        return
+      }
       if (!r.ok) throw new Error(`HTTP ${r.status} — authentication required`)
       setSkillsData(await r.json())
     } catch (e: any) {
@@ -303,6 +466,11 @@ export function App() {
     setErrorMsg('')
     try {
       const r = await fetch(`/api/discover?q=${encodeURIComponent(searchQ)}&remote=true`, { headers: authHeaders() })
+      if (r.status === 401) {
+        clearAuthToken('Session expired — enter PIN (786786) above to unlock')
+        setAyatState('error')
+        return
+      }
       if (!r.ok) throw new Error(`HTTP ${r.status} — authentication required`)
       setDiscoverData(await r.json())
       setAyatState('completed')
@@ -314,30 +482,50 @@ export function App() {
 
   const navItems: { id: Section; label: string; icon: React.ReactNode }[] = [
     { id: 'core', label: 'Command Center', icon: <Compass size={14} /> },
+    { id: 'plugins', label: 'PLUGINS & INTEGRATIONS', icon: <Plug size={14} /> },
     { id: 'brain', label: 'AI Brain', icon: <Brain size={14} /> },
     { id: 'voice', label: 'Voice Studio', icon: <Mic size={14} /> },
     { id: 'memory', label: 'Memory', icon: <Database size={14} /> },
     { id: 'agents', label: 'Agents & Tasks', icon: <Bot size={14} /> },
     { id: 'skills', label: 'Skills & Actions', icon: <Layers size={14} /> },
     { id: 'discovery', label: 'Discover', icon: <Search size={14} /> },
+    { id: 'evolve', label: 'Evolve', icon: <Rocket size={14} /> },
     { id: 'mcp', label: 'MCP & Auto', icon: <Plug size={14} /> },
     { id: 'files', label: 'Files', icon: <FolderOpen size={14} /> },
     { id: 'settings', label: 'Settings', icon: <Settings size={14} /> },
   ]
 
   return (
-    <div className="ayat-shell">
+    <div className="ayat-shell" data-ayat-state={ayatState} data-ayat-vxe-tier={vxe.quality.tier}>
       <header className="ayat-header">
         <div>
-          <div className="ayat-brand-title">AYAT</div>
+          <h1 className="ayat-brand-title" style={{ margin: 0 }}>AYAT</h1>
           <div className="ayat-brand-sub">YOUR WORLD, UNDERSTOOD. · CREATED BY TARIK ISLAM</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {[1, 2, 3].map((ws) => (
-            <button key={ws} onClick={() => setWorkspace(ws)} className={`ayat-btn ${workspace === ws ? 'ayat-btn-active' : ''}`} style={{ fontSize: 11, padding: '4px 10px' }}>
+            <button
+              key={ws}
+              onClick={() => {
+                setWorkspaceSections((prev) => ({ ...prev, [workspace]: section }))
+                const targetSec = workspaceSections[ws] || 'core'
+                setWorkspace(ws)
+                setSection(targetSec)
+                if (targetSec === 'brain') loadBrain()
+                if (targetSec === 'skills') loadSkills()
+              }}
+              className={`ayat-btn ${workspace === ws ? 'ayat-btn-active' : ''}`}
+              style={{ fontSize: 11, padding: '4px 10px' }}
+            >
               Workspace {ws}
             </button>
           ))}
+          <button onClick={() => setCmdOpen((o) => !o)} className="ayat-btn" style={{ fontSize: 11, padding: '4px 10px' }} aria-label="Command Palette" title="Command Palette (Ctrl+K)">
+            <Search size={12} /> <span aria-hidden="true">Ctrl+K</span>
+          </button>
+          <button onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} className="ayat-btn" style={{ fontSize: 11, padding: '4px 10px' }} aria-label="Toggle Theme" title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}>
+            <span aria-hidden="true">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+          </button>
           <span style={{ fontSize: 11, fontFamily: 'var(--ayat-font-mono)', padding: '4px 11px', borderRadius: 99, border: '1px solid rgba(197,164,109,0.35)', background: health?.ok ? 'var(--ayat-jade-soft)' : 'rgba(217,164,65,0.12)', color: health?.ok ? '#38B889' : '#D9A441' }}>
             {health?.ok ? '● BACKEND CONNECTED' : '○ BACKEND OFFLINE / PREVIEW'}
           </span>
@@ -345,32 +533,65 @@ export function App() {
       </header>
 
       <nav aria-label="AYAT Workspace Navigation" className="ayat-nav-rail">
-        {navItems.map((it) => (
-          <button
-            key={it.id}
-            onClick={() => {
-              setSection(it.id)
-              if (it.id === 'brain') loadBrain()
-              if (it.id === 'skills') loadSkills()
-            }}
-            className={`ayat-btn ${section === it.id ? 'ayat-btn-active' : ''}`}
-          >
-            {it.icon}
-            {it.label}
-          </button>
-        ))}
-        <span style={{ borderLeft: '1px solid rgba(197,164,109,0.28)', height: 20, margin: '0 4px' }} />
-        <button onClick={() => openWindow('terminal', 'PowerShell Terminal')} className="ayat-btn ayat-btn-app"><Terminal size={14} /> Terminal</button>
-        <button onClick={() => openWindow('news', 'News Center')} className="ayat-btn ayat-btn-app"><Newspaper size={14} /> News</button>
-        <button onClick={() => openWindow('logs', 'Logs & Activity Center')} className="ayat-btn ayat-btn-app"><Activity size={14} /> Logs</button>
-        <button onClick={() => openWindow('devices', 'Multi-Device Hub')} className="ayat-btn ayat-btn-app"><Smartphone size={14} /> Devices</button>
-        <button onClick={() => openWindow('backend_intel', 'Live Monitor & Backend Intel')} className="ayat-btn ayat-btn-app"><Database size={14} /> Live Monitor</button>
-        <button onClick={() => openWindow('music', 'AYAT MUSIC STUDIO')} className="ayat-btn ayat-btn-app"><Music size={14} /> Music Studio</button>
-        <button onClick={() => openWindow('smarthome', 'AYAT SMART HOME & IoT')} className="ayat-btn ayat-btn-app"><Home size={14} /> Smart Home</button>
-        <button onClick={() => openWindow('marketplace', 'AYAT API MARKETPLACE')} className="ayat-btn ayat-btn-app"><Globe size={14} /> API Market</button>
-        <button onClick={() => openWindow('cap_center', 'AYAT CAPABILITY CENTER')} className="ayat-btn ayat-btn-app"><Blocks size={14} /> Capabilities</button>
-        <button onClick={() => openWindow('notifications', 'Notifications')} className="ayat-btn ayat-btn-app"><Bell size={14} /> Alerts</button>
+        <div className="ayat-nav-tier">
+          <span className="ayat-tier-label">OS</span>
+          {navItems.map((it) => (
+            <button
+              key={it.id}
+              onClick={() => {
+                setSection(it.id)
+                setWorkspaceSections((prev) => ({ ...prev, [workspace]: it.id }))
+                if (it.id === 'brain') loadBrain()
+                if (it.id === 'skills') loadSkills()
+              }}
+              className={`ayat-btn ${section === it.id ? 'ayat-btn-active' : ''}`}
+            >
+              {it.icon}
+              {it.label}
+            </button>
+          ))}
+        </div>
+        <div className="ayat-nav-tier ayat-nav-apps">
+          <span className="ayat-tier-label">APPS</span>
+          <button onClick={() => openWindow('terminal', 'PowerShell Terminal')} className="ayat-btn ayat-btn-app"><Terminal size={14} /> Terminal</button>
+          <button onClick={() => openWindow('news', 'News Center')} className="ayat-btn ayat-btn-app"><Newspaper size={14} /> News</button>
+          <button onClick={() => openWindow('logs', 'Logs & Activity Center')} className="ayat-btn ayat-btn-app"><Activity size={14} /> Logs</button>
+          <button onClick={() => openWindow('devices', 'Multi-Device Hub')} className="ayat-btn ayat-btn-app"><Smartphone size={14} /> Devices</button>
+          <button onClick={() => openWindow('backend_intel', 'Live Monitor & Backend Intel')} className="ayat-btn ayat-btn-app"><Database size={14} /> Live Monitor</button>
+          <button onClick={() => openWindow('music', 'AYAT MUSIC STUDIO')} className="ayat-btn ayat-btn-app"><Music size={14} /> Music Studio</button>
+          <button onClick={() => openWindow('smarthome', 'AYAT SMART HOME & IoT')} className="ayat-btn ayat-btn-app"><Home size={14} /> Smart Home</button>
+          <button onClick={() => openWindow('marketplace', 'AYAT API MARKETPLACE')} className="ayat-btn ayat-btn-app"><Globe size={14} /> API Market</button>
+          <button onClick={() => openWindow('cap_center', 'AYAT CAPABILITY CENTER')} className="ayat-btn ayat-btn-app"><Blocks size={14} /> Capabilities</button>
+          <button onClick={() => openWindow('perception', 'AYAT PERCEPTION & AWARENESS')} className="ayat-btn ayat-btn-app"><Eye size={14} /> Perception</button>
+          <button onClick={() => openWindow('plugin_center', 'AYAT PLUGIN & CONNECTOR CENTER')} className="ayat-btn ayat-btn-app"><Plug size={14} /> Plugins</button>
+          <button onClick={() => openWindow('voice_lab', 'AYAT VOICE LABORATORY')} className="ayat-btn ayat-btn-app"><Mic size={14} /> Voice Lab</button>
+          <button onClick={() => openWindow('notifications', 'Notifications')} className="ayat-btn ayat-btn-app"><Bell size={14} /> Alerts</button>
+        </div>
       </nav>
+
+      {!token && (
+        <div role="status" style={{ margin: '10px 20px 0', padding: '10px 14px', borderRadius: 8, background: 'rgba(197,164,109,0.12)', border: '1px solid rgba(197,164,109,0.4)', color: 'var(--ayat-ink)', fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <span>
+            <b style={{ color: 'var(--ayat-gold)' }}>Session locked:</b> Enter PIN (e.g. <code>786786</code>) or sign in via <a href="/login" style={{ color: '#38B889', fontWeight: 700 }}>/login</a>.
+          </span>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <input
+              type="password"
+              aria-label="Session PIN"
+              placeholder="Enter PIN (786786)..."
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') unlockWithPin()
+              }}
+              style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid rgba(197,164,109,0.35)', background: 'var(--ayat-surface-solid)', color: 'var(--ayat-ink)', fontSize: 11 }}
+            />
+            <button onClick={unlockWithPin} disabled={pinBusy} className="ayat-btn ayat-btn-active" style={{ fontSize: 11, padding: '4px 10px' }}>
+              {pinBusy ? 'Unlocking...' : 'Unlock'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {errorMsg && (
         <div role="alert" style={{ margin: '10px 20px 0', padding: '8px 12px', borderRadius: 6, background: 'rgba(217,83,79,0.14)', border: '1px solid #D9534F', color: '#F7F2E7', fontSize: 12 }}>
@@ -379,57 +600,71 @@ export function App() {
       )}
 
       <main className="ayat-main-grid">
-        <section aria-label="Living 3D AI Core" className="ayat-card ayat-glass" style={{ display: 'flex', flexDirection: 'column', minHeight: 420 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1.5, color: '#C5A46D' }}>AYAT 3D · {ayatState.toUpperCase()}</span>
-            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
-              <button
-                onClick={() => setVisualMode((m) => (m === 'core' ? 'avatar' : 'core'))}
-                style={{ fontSize: 10, padding: '3px 8px', borderRadius: 4, border: '1px solid rgba(56,184,137,0.5)', background: visualMode === 'avatar' ? '#38B889' : 'transparent', color: visualMode === 'avatar' ? '#171A1E' : '#38B889', fontWeight: 700, cursor: 'pointer' }}
-              >
-                {visualMode === 'core' ? 'Core' : '3D Avatar'}
-              </button>
-              {visualMode === 'avatar' && (
-                <>
-                  <button
-                    onClick={() => setAvatarHijab((h) => !h)}
-                    style={{ fontSize: 10, padding: '3px 7px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.4)', background: avatarHijab ? '#103B36' : 'transparent', color: '#F7F2E7', cursor: 'pointer' }}
-                  >
-                    {avatarHijab ? 'Hijab: On' : 'Hijab: Off'}
-                  </button>
-                  <button
-                    onClick={() => setAvatarOutfit((o) => (o === 'emerald_gold' ? 'cream_pearl' : o === 'cream_pearl' ? 'royal_olive' : 'emerald_gold'))}
-                    style={{ fontSize: 10, padding: '3px 7px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.4)', background: 'transparent', color: '#C5A46D', cursor: 'pointer' }}
-                  >
-                    Outfit: {avatarOutfit}
-                  </button>
-                  <button
-                    onClick={() => setAvatarGesture((g) => (g === 'salaam' ? 'namaste' : g === 'namaste' ? 'idle' : 'salaam'))}
-                    style={{ fontSize: 10, padding: '3px 7px', borderRadius: 4, border: '1px solid rgba(56,184,137,0.4)', background: 'transparent', color: '#38B889', cursor: 'pointer' }}
-                  >
-                    Gesture: {avatarGesture}
-                  </button>
-                </>
-              )}
+        <section aria-label="Living 3D AI Core" className="ayat-card ayat-glass" style={{ display: 'flex', flexDirection: 'column', minHeight: 440, gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1.5, color: 'var(--ayat-gold)' }}>AYAT 3D · {ayatState.toUpperCase()}</span>
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
               {(['idle', 'listening', 'thinking', 'speaking', 'happy', 'concerned', 'interrupted'] as AyatState[]).map((s) => (
-                <button key={s} onClick={() => setAyatState(s)} style={{ fontSize: 10, padding: '3px 6px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.3)', background: ayatState === s ? '#C5A46D' : 'transparent', color: ayatState === s ? '#171A1E' : '#F7F2E7', cursor: 'pointer' }}>
+                <button key={s} onClick={() => setAyatState(s)} style={{ fontSize: 10, padding: '3px 7px', borderRadius: 99, border: '1px solid rgba(197,164,109,0.28)', background: ayatState === s ? '#C5A46D' : 'transparent', color: ayatState === s ? '#171A1E' : 'var(--ayat-ink)', cursor: 'pointer', fontWeight: ayatState === s ? 700 : 500 }}>
                   {s}
                 </button>
               ))}
             </div>
           </div>
-          <div style={{ flex: 1 }}>
-            <AyatCore3D
-              state={ayatState}
-              mode={visualMode}
-              outfit={avatarOutfit}
-              hijab={avatarHijab}
-              gesture={avatarGesture}
-              audioLevel={audioLevel}
-              reducedMotion={reducedMotion}
-              force2D={force2D}
-              onCoreClick={() => setAyatState((p) => (p === 'idle' ? 'listening' : 'idle'))}
-            />
+          <div className="ayat-stage">
+            <div style={{ flex: 1 }}>
+              <AyatCore3D
+                state={ayatState}
+                mode={visualMode}
+                outfit={avatarOutfit}
+                hijab={avatarHijab}
+                gesture={avatarGesture}
+                audioLevel={audioLevel}
+                reducedMotion={reducedMotion}
+                particleCount={vxe.quality.particleCount}
+                force2D={force2D}
+                onCoreClick={() => setAyatState((p) => (p === 'idle' ? 'listening' : 'idle'))}
+              />
+            </div>
+            <div className="ayat-stage-dock">
+              <button
+                onClick={() => setVisualMode((m) => (m === 'core' ? 'avatar' : 'core'))}
+                style={{ fontSize: 11, padding: '4px 10px', borderRadius: 99, border: '1px solid rgba(56,184,137,0.5)', background: visualMode === 'avatar' ? '#38B889' : 'transparent', color: visualMode === 'avatar' ? '#171A1E' : '#38B889', fontWeight: 700, cursor: 'pointer' }}
+              >
+                {visualMode === 'core' ? '3D Avatar' : 'Particle Orb'}
+              </button>
+              <button
+                type="button"
+                className="ayat-btn"
+                title={`Visual quality: ${vxe.quality.tier} (${vxe.quality.reason})`}
+                onClick={() => vxe.setPreferEco(!vxe.preferEco)}
+                style={{ fontSize: 10, padding: '4px 9px', borderRadius: 99 }}
+              >
+                VXE {vxe.preferEco ? 'ECO' : vxe.quality.tier.toUpperCase()}
+              </button>
+              {visualMode === 'avatar' && (
+                <>
+                  <button
+                    onClick={() => setAvatarHijab((h) => !h)}
+                    style={{ fontSize: 11, padding: '4px 10px', borderRadius: 99, border: '1px solid rgba(197,164,109,0.35)', background: avatarHijab ? '#103B36' : 'transparent', color: '#F7F2E7', cursor: 'pointer' }}
+                  >
+                    {avatarHijab ? 'Hijab: On' : 'Hijab: Off'}
+                  </button>
+                  <button
+                    onClick={() => setAvatarOutfit((o) => (o === 'emerald_gold' ? 'cream_pearl' : o === 'cream_pearl' ? 'royal_olive' : 'emerald_gold'))}
+                    style={{ fontSize: 11, padding: '4px 10px', borderRadius: 99, border: '1px solid rgba(197,164,109,0.35)', background: 'transparent', color: '#C5A46D', cursor: 'pointer' }}
+                  >
+                    Outfit: {avatarOutfit}
+                  </button>
+                  <button
+                    onClick={() => setAvatarGesture((g) => (g === 'salaam' ? 'namaste' : g === 'namaste' ? 'idle' : 'salaam'))}
+                    style={{ fontSize: 11, padding: '4px 10px', borderRadius: 99, border: '1px solid rgba(56,184,137,0.35)', background: 'transparent', color: '#38B889', cursor: 'pointer' }}
+                  >
+                    Gesture: {avatarGesture}
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </section>
 
@@ -447,6 +682,8 @@ export function App() {
             />
           )}
 
+          {section === 'plugins' && <PluginCenterPanel authHeaders={authHeaders} onError={handlePanelError} />}
+
           {section === 'brain' && (
             <div style={{ display: 'grid', gap: 10 }}>
               <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>8-Brain Cognitive Orchestrator &amp; Providers</h2>
@@ -461,9 +698,59 @@ export function App() {
                       <span style={{ fontSize: 11, color: r.state === 'READY' ? '#38B889' : '#D9A441' }}>{r.state}</span>
                     </div>
                   ))}
+                  <div style={{ padding: 10, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(197,164,109,0.22)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: '#C5A46D' }}>Response Policy Mode</span>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {(['strict', 'balanced', 'flexible'] as const).map((m) => (
+                        <button
+                          key={m}
+                          onClick={async () => {
+                            setPolicyMode(m)
+                            await fetch('/api/brain/policy', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ policy_mode: m }) })
+                          }}
+                          style={{ fontSize: 11, padding: '4px 10px', borderRadius: 99, border: '1px solid rgba(197,164,109,0.35)', background: (brainData.policy_mode || policyMode) === m ? '#C5A46D' : 'transparent', color: (brainData.policy_mode || policyMode) === m ? '#171A1E' : '#F7F2E7', fontWeight: 600, cursor: 'pointer', textTransform: 'capitalize' }}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   {modelsData?.providers && (
-                    <div style={{ marginTop: 6, fontSize: 11, color: '#C7C0B0' }}>
-                      <b>Providers:</b> {(modelsData.providers || []).map((p: any) => `${p.name} (${p.configured ? 'Configured' : 'Unconfigured'})`).join(' · ')}
+                    <div style={{ display: 'grid', gap: 6, marginTop: 4 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: '#C5A46D' }}>Providers &amp; Live Connection Tests</div>
+                      {(modelsData.providers || []).map((p: any) => {
+                        const tr = providerTests[p.id]
+                        return (
+                          <div key={p.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(197,164,109,0.18)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <div style={{ fontSize: 11 }}>
+                              <b>{p.name}</b> · <span style={{ color: p.configured ? '#38B889' : '#8E9994' }}>{p.configured ? 'Configured' : 'Unconfigured'}</span>
+                              {tr && (
+                                <span style={{ marginLeft: 8, color: tr.ok ? '#38B889' : '#D9534F' }}>
+                                  [{tr.status}{tr.latency_ms ? ` · ${tr.latency_ms}ms` : ''}{tr.error ? ` · ${tr.error}` : ''}]
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              disabled={testingProv === p.id}
+                              onClick={async () => {
+                                setTestingProv(p.id)
+                                try {
+                                  const r = await fetch('/api/brain/test', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ provider_id: p.id }) })
+                                  if (r.ok) {
+                                    const d = await r.json()
+                                    setProviderTests((prev) => ({ ...prev, [p.id]: d }))
+                                  }
+                                } finally {
+                                  setTestingProv('')
+                                }
+                              }}
+                              style={{ fontSize: 10, padding: '4px 9px', borderRadius: 4, border: '1px solid rgba(56,184,137,0.45)', background: 'transparent', color: '#38B889', fontWeight: 700, cursor: 'pointer' }}
+                            >
+                              {testingProv === p.id ? 'Testing...' : 'Test Connection'}
+                            </button>
+                          </div>
+                        )
+                      })}
                     </div>
                   )}
                 </div>
@@ -474,7 +761,7 @@ export function App() {
           {section === 'voice' && (
             <VoiceStudioPanel
               authHeaders={authHeaders}
-              onError={setErrorMsg}
+              onError={handlePanelError}
               preferredVoice={preferredVoice}
               setPreferredVoice={setPreferredVoice}
               voiceStyle={voiceStyle}
@@ -484,10 +771,11 @@ export function App() {
             />
           )}
 
-          {section === 'memory' && <MemoryExplorerPanel authHeaders={authHeaders} onError={setErrorMsg} />}
-          {section === 'agents' && <AgentsTasksPanel authHeaders={authHeaders} onError={setErrorMsg} />}
-          {section === 'mcp' && <McpAutomationsPanel authHeaders={authHeaders} onError={setErrorMsg} />}
-          {section === 'files' && <FileManagerPanel authHeaders={authHeaders} onError={setErrorMsg} />}
+          {section === 'memory' && <MemoryExplorerPanel authHeaders={authHeaders} onError={handlePanelError} />}
+          {section === 'agents' && <AgentsTasksPanel authHeaders={authHeaders} onError={handlePanelError} />}
+          {section === 'evolve' && <EvolvePanel authHeaders={authHeaders} onError={handlePanelError} />}
+          {section === 'mcp' && <McpAutomationsPanel authHeaders={authHeaders} onError={handlePanelError} />}
+          {section === 'files' && <FileManagerPanel authHeaders={authHeaders} onError={handlePanelError} />}
 
           {section === 'skills' && (
             <div style={{ display: 'grid', gap: 10 }}>
@@ -526,7 +814,7 @@ export function App() {
           {section === 'settings' && (
             <SecurityBackupPanel
               authHeaders={authHeaders}
-              onError={setErrorMsg}
+              onError={handlePanelError}
               token={token}
               setToken={setToken}
               reducedMotion={reducedMotion}
@@ -717,8 +1005,42 @@ export function App() {
           {win.id === 'smarthome' && <SmartHomeCenter authHeaders={authHeaders} />}
           {win.id === 'marketplace' && <ApiMarketplace authHeaders={authHeaders} />}
           {win.id === 'cap_center' && <CapabilityCenter authHeaders={authHeaders} />}
+          {win.id === 'perception' && <PerceptionCenter authHeaders={authHeaders} />}
+          {win.id === 'plugin_center' && <PluginCenter authHeaders={authHeaders} />}
+          {win.id === 'voice_lab' && <VoiceLab authHeaders={authHeaders} />}
         </FloatingWindow>
       ))}
+
+      {cmdOpen && (
+        <div role="dialog" aria-label="Global Command Palette" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 1200, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: 90 }} onClick={() => setCmdOpen(false)}>
+          <div className="ayat-glass" style={{ width: 'min(520px, 92vw)', borderRadius: 12, padding: 14, display: 'grid', gap: 8 }} onClick={(e) => e.stopPropagation()}>
+            <input
+              autoFocus
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+              placeholder="Jump to workspace or launch window..."
+              style={{ padding: 8, background: '#171A1E', color: '#F7F2E7', border: '1px solid #C5A46D', borderRadius: 6, fontSize: 13 }}
+            />
+            <div style={{ display: 'grid', gap: 4, maxHeight: 240, overflowY: 'auto' }}>
+              {([
+                ['terminal', 'PowerShell Terminal'],
+                ['voice_lab', 'AYAT VOICE LABORATORY'],
+                ['music', 'AYAT MUSIC STUDIO'],
+                ['smarthome', 'AYAT SMART HOME & IoT'],
+                ['perception', 'AYAT PERCEPTION & AWARENESS'],
+                ['plugin_center', 'AYAT PLUGIN & CONNECTOR CENTER'],
+                ['backend_intel', 'Live Monitor & Backend Intel'],
+              ] as const)
+                .filter(([, lbl]) => !searchQ.trim() || lbl.toLowerCase().includes(searchQ.toLowerCase()))
+                .map(([id, lbl]) => (
+                  <button key={id} onClick={() => { openWindow(id, lbl); setCmdOpen(false) }} className="ayat-btn" style={{ justifyContent: 'flex-start' }}>
+                    {lbl}
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       <footer className="ayat-taskbar">
         <span style={{ fontSize: 11, fontFamily: 'var(--ayat-font-mono)', fontWeight: 700, color: '#C5A46D', letterSpacing: 1.5 }}>TASKBAR</span>

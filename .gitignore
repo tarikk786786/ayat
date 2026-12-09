@@ -6,6 +6,7 @@
 
 # ── Secrets. Committing any of these publishes them. ──────────────────────────
 config/api_keys.json
+config/sessions.json
 config/certs/
 config/whatsapp_web/
 **/token*.json
@@ -19,7 +20,8 @@ memory/long_term.json
 memory/*.db
 memory/backups/
 cloud_state/
-dashboard/web/node_modules/
+memory/tasks/
+**/node_modules/
 
 # ── Python build noise ────────────────────────────────────────────────────────
 __pycache__/

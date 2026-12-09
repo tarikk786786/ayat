@@ -17,8 +17,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from gui.theme import BASE_DIR
+from core.paths import data_dir
 
+BASE_DIR = data_dir()
 CUSTOM_EMOTIONS_FILE = BASE_DIR / "config" / "emotions.json"
 
 EMOTION_CATEGORIES: dict[str, tuple[str, ...]] = {

@@ -1411,8 +1411,20 @@ class JarvisLive:
             self._asst_name = "JARVIS"
             _user_name = ""
 
-        memory     = load_memory()
-        mem_str    = format_memory_for_prompt(memory)
+        try:
+            from core.prompt_context import build_shared_context
+
+            _shared = build_shared_context(
+                user_text="",
+                agent_id="KIRA",
+                include_memory=False,
+                include_routing=True,
+                include_legacy_prompt_memory=True,
+            )
+            mem_str = str(_shared.get("context") or "").strip()
+        except Exception:
+            memory = load_memory()
+            mem_str = format_memory_for_prompt(memory)
         sys_prompt = _load_system_prompt()
 
         now      = datetime.now()
@@ -2818,7 +2830,7 @@ class JarvisLive:
                     # the session it belongs to.
                     _orig_send = session.send_client_content
 
-                    async def _send_and_arm(*a, **kw):
+                    async def _send_and_arm(*a, _orig_send=_orig_send, **kw):
                         result = await _orig_send(*a, **kw)
                         self._arm_stall()
                         return result
