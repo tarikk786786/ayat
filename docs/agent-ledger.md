@@ -101,3 +101,6 @@ Append below. Never report a check as passing unless its output was observed.
 - ConversationPanel now sends the backend cancel signal on Stop/mic takeover/unmount, while still aborting its browser request and invalidating stale continuations.
 - Added tools/test_conversation_cancellation.py and included it in the Python quality workflow.
 - Limitation: blocking provider calls already in flight are not forcibly interrupted; cancellation is cooperative at safe boundaries. True streaming and device/browser E2E are not implemented/verified.
+
+
+- Follow-up hardening: cooperative cancellation now also stops an active MediaRecorder, releases microphone tracks, closes the capture AudioContext, cancels the VAD animation loop, and suppresses stale microphone permission/setup errors. This closes a capture-resource leak during interrupt/restart.
