@@ -29,9 +29,10 @@ Rollback point: `main` @ `3c52bfa`. Work branch pattern: `cursor/<name>-705a`.
 
 ## PHASE D — CAPABILITIES
 
-- Honest MCP statuses + client manager MVP (one stdio echo server test)
-- Skill test = real smoke invoke
-- Capability lifecycle state machine
+- [x] Honest MCP statuses + client manager MVP (stdio echo server test via `tools/mcp_echo_server.py`)
+- [ ] Skill test = real smoke invoke
+- [ ] Capability lifecycle state machine
+- [ ] HTTP MCP transport (stdio-only in Phase D MVP)
 
 ## PHASE E — INTELLIGENCE
 

@@ -1652,21 +1652,38 @@ class DashboardServer:
                 return JSONResponse(result, status_code=404)
             return result
 
+        def _reject_cross_site(req: Request) -> JSONResponse | None:
+            """Block cross-site state changes when Sec-Fetch-Site is present."""
+            site = (req.headers.get("sec-fetch-site") or "").strip().lower()
+            if site and site not in ("same-origin", "none"):
+                return JSONResponse(
+                    {"ok": False, "error": "Cross-site state-changing requests are blocked"},
+                    status_code=403,
+                )
+            return None
+
         @app.get("/api/mcp")
         async def api_mcp_list(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             from core.ayat_store import list_mcp_servers, normalize_mcp_statuses
+            from core.mcp import get_mcp_manager, mcp_sdk_available
             normalize_mcp_statuses()
+            mgr = get_mcp_manager()
+            servers = [mgr.live_overlay(s) for s in list_mcp_servers()]
             return {
-                "servers": list_mcp_servers(),
-                "note": "REGISTERED/INTERNAL statuses mean catalogue entries only. CONNECTED requires a real MCP protocol health check.",
+                "servers": servers,
+                "sdk_installed": mcp_sdk_available(),
+                "note": "REGISTERED/INTERNAL are catalogue labels. CONNECTED appears only after a successful initialize + tools/list handshake in this process.",
             }
 
         @app.post("/api/mcp")
         async def api_mcp_register(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
             body = await req.json()
             from core.ayat_store import register_mcp_server
             return register_mcp_server(
@@ -1681,9 +1698,73 @@ class DashboardServer:
         async def api_mcp_toggle(req: Request, server_id: str):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
             body = await req.json()
             from core.ayat_store import toggle_mcp_server
-            return toggle_mcp_server(server_id, bool(body.get("enabled", True)))
+            from core.mcp import get_mcp_manager
+            result = toggle_mcp_server(server_id, bool(body.get("enabled", True)))
+            if result.get("ok") and not result.get("enabled", True):
+                await get_mcp_manager().disconnect(server_id)
+            return result
+
+        @app.post("/api/mcp/{server_id}/connect")
+        async def api_mcp_connect(req: Request, server_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            from core.ayat_store import list_mcp_servers
+            from core.mcp import get_mcp_manager
+            server = next((s for s in list_mcp_servers() if s["id"] == server_id), None)
+            if server is None:
+                return JSONResponse({"ok": False, "error": "Server not found"}, status_code=404)
+            return await get_mcp_manager().connect(server)
+
+        @app.post("/api/mcp/{server_id}/disconnect")
+        async def api_mcp_disconnect(req: Request, server_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            from core.mcp import get_mcp_manager
+            return await get_mcp_manager().disconnect(server_id)
+
+        @app.get("/api/mcp/{server_id}/tools")
+        async def api_mcp_tools(req: Request, server_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.ayat_store import list_mcp_servers
+            from core.mcp import get_mcp_manager
+            server = next((s for s in list_mcp_servers() if s["id"] == server_id), None)
+            if server is None:
+                return JSONResponse({"ok": False, "error": "Server not found"}, status_code=404)
+            return await get_mcp_manager().list_tools(server)
+
+        @app.post("/api/mcp/{server_id}/call")
+        async def api_mcp_call(req: Request, server_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            from core.ayat_store import list_mcp_servers
+            from core.mcp import get_mcp_manager
+            server = next((s for s in list_mcp_servers() if s["id"] == server_id), None)
+            if server is None:
+                return JSONResponse({"ok": False, "error": "Server not found"}, status_code=404)
+            # Never trust a browser-supplied approval for destructive-looking tools
+            # unless the body explicitly sets approved true for THIS call.
+            return await get_mcp_manager().call_tool(
+                server,
+                str(body.get("tool") or body.get("tool_name") or ""),
+                body.get("arguments") if isinstance(body.get("arguments"), dict) else {},
+                approved=bool(body.get("approved", False)),
+            )
 
         @app.get("/api/automations")
         async def api_automations_list(req: Request):

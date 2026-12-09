@@ -2,9 +2,23 @@
 
 ## Current (honest)
 
-`core/ayat_store` seeds three MCP rows (`ACTIVE`/`READY`) including a pretend filesystem stdio command. APIs support list/register/toggle. **There is no MCP protocol client** (no initialize, tools/list, tools/call, session lifecycle).
+`core/ayat_store` seeds three MCP catalogue rows:
 
-GUI MCP page reads `config/mcp_servers.json` if present; otherwise shows disconnected.
+| Id | Transport | Default status |
+|---|---|---|
+| `mcp_ayat_core` | `internal` | `INTERNAL` (AYAT action bridge — not MCP protocol) |
+| `mcp_filesystem` | `stdio` | `REGISTERED` (disabled until user enables + connects) |
+| `mcp_github_discovery` | `http` | `REGISTERED` (Phase D client is stdio-only) |
+
+Phase D adds `core/mcp/client_manager.py` using the official Python MCP SDK:
+
+- `POST /api/mcp/{id}/connect` — initialize + tools/list; live status becomes `CONNECTED` only on success
+- `POST /api/mcp/{id}/disconnect` — clear process-local live state
+- `GET /api/mcp/{id}/tools` — re-handshake and return schemas
+- `POST /api/mcp/{id}/call` — invoke one tool; risk-looking names need `approved: true`
+- Echo fixture: `tools/mcp_echo_server.py`
+
+CONNECTED is process-local (overlay). SQLite keeps REGISTERED/INTERNAL/DISABLED/ERROR so a restart cannot claim a live link. Stdio processes are not kept resident between calls in Phase D.
 
 ## Target
 

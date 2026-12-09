@@ -58,6 +58,9 @@ uvicorn[standard]>=0.27,<1
 cryptography>=42,<50
 python-multipart>=0.0.9,<1
 qrcode[pil]>=7,<9
+# Model Context Protocol client/server SDK — used by core/mcp for stdio
+# handshake, tools/list and tools/call. Without it MCP stays catalogue-only.
+mcp>=1.9,<2
 
 # ── Plugin extras ─────────────────────────────────────────────────────────────
 # Plugins are downloaded one file at a time from the community, so their

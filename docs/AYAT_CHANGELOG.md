@@ -1,5 +1,19 @@
 # AYAT Changelog
 
+## Unreleased — Phase D MCP client MVP (2026-12-09, Asia/Calcutta)
+
+### Added
+- `core/mcp/client_manager.py` — official MCP SDK stdio handshake (`initialize` + `tools/list` + `tools/call`)
+- `tools/mcp_echo_server.py` — local echo fixture for protocol tests
+- Dashboard APIs: `/api/mcp/{id}/connect|disconnect|tools|call` with Sec-Fetch-Site guard on mutating routes
+- Suite gate: `tools/test_mcp_client_manager.py` (wired into `test_ayat_suite.py`)
+- Dependency: `mcp>=1.9,<2`
+
+### Honesty rules
+- Catalogue rows stay REGISTERED/INTERNAL until a real handshake succeeds in this process
+- CONNECTED is a live overlay, not a durable DB claim across restarts
+- Risk-looking tool names require explicit `approved: true` per call
+
 ## Unreleased — Phase Zero + Phase C (2026-12-09, Asia/Calcutta)
 
 ### Added (Phase Zero)
