@@ -85,3 +85,22 @@ def browser_backend_status() -> dict[str, Any]:
         },
         "playwright_mode": "channel=chrome|msedge (system browser preferred; unbundled Chromium)",
     }
+
+
+def webview2_status() -> dict[str, Any]:
+    """Return WebView2 runtime + host adapter availability summary."""
+    report = browser_backend_status()
+    wv2 = dict(report.get("webview2_runtime") or {})
+    wv2["backend"] = report.get("backend", "none")
+    wv2["status"] = report.get("status", wv2.get("status", "UNKNOWN"))
+    return wv2
+
+
+def playwright_automation_status() -> dict[str, Any]:
+    """Return Playwright automation readiness without launching a browser."""
+    has_pw = importlib.util.find_spec("playwright") is not None
+    return {
+        "installed": has_pw,
+        "status": "READY" if has_pw else "INSTALL_REQUIRED",
+        "mode": "system_browser_channel",
+    }

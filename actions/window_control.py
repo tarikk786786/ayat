@@ -387,6 +387,25 @@ def window_control(parameters: dict, player=None, **_ignored) -> str:
     if action not in _ACTIONS:
         return outcome.failed("window_control", f"there is no action {action or '(empty)'!r}",
                               valid_actions=", ".join(_ACTIONS))
+    t0 = time.monotonic()
+    approval_state = "allowed"
+    try:
+        from core import event_bus, permission_broker
+        acc = permission_broker.check_access("computer_control")
+        approval_state = str(acc.get("state") or "prompt")
+        if approval_state == "denied" and action != "list":
+            event_bus.publish(
+                "computer_use.window_blocked",
+                "window_control",
+                {"action": action, "app": app},
+                action=action,
+                status="BLOCKED",
+                approval_state="denied",
+                summary=f"Blocked window_control action={action} app={app}",
+            )
+            return outcome.failed("window_control", "blocked by permission_broker", app=app)
+    except Exception:
+        pass
     try:
         if action == "volume":
             return _app_volume(app, p.get("value"))
@@ -431,14 +450,24 @@ def window_control(parameters: dict, player=None, **_ignored) -> str:
             (done if ok else failed).append(said)
         who = _label(rows[0])
         if done and not failed:
-            return outcome.done("window_control", app=who, now=done[0], windows=len(done), verified=True)
-        if done:
-            return outcome.unverified("window_control", f"{len(done)} of {len(targets)} windows are "
+            res = outcome.done("window_control", app=who, now=done[0], windows=len(done), verified=True)
+            status_val = "COMPLETED"
+        elif done:
+            res = outcome.unverified("window_control", f"{len(done)} of {len(targets)} windows are "
                                       f"{done[0]}; the others did not change", app=who)
-        return outcome.failed("window_control", f"{who} is not {failed[0]} - the window did not "
-                              f"change" if failed[0] in ("minimized", "maximized", "restored",
-                              "brought to the front", "on the left half", "on the right half")
-                              else failed[0], app=who)
+            status_val = "UNVERIFIED"
+        else:
+            res = outcome.failed("window_control", f"{who} is not {failed[0]} - the window did not "
+                                  f"change" if failed[0] in ("minimized", "maximized", "restored",
+                                  "brought to the front", "on the left half", "on the right half")
+                                  else failed[0], app=who)
+            status_val = "FAILED"
+        try:
+            from core import event_bus
+            event_bus.publish("computer_use.window", "window_control", {"action": action, "app": who}, action=action, status=status_val, duration_ms=(time.monotonic() - t0) * 1000.0, approval_state=approval_state, summary=str(res)[:240])
+        except Exception:
+            pass
+        return res
     except Exception as e:                                          # noqa: BLE001
         return outcome.failed("window_control", f"{type(e).__name__}: {e}", app=app)
 
