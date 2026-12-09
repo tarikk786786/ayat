@@ -1678,6 +1678,155 @@ class DashboardServer:
             from core.connector_ecosystem import rollback_connector
             return rollback_connector(str(body.get("connector_id", "")))
 
+        # ── Integrations Gateway (Activepieces primary + modular providers) ───
+        @app.get("/api/integrations")
+        async def api_integrations_dashboard(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations.providers.registry import dashboard_bundle
+            return dashboard_bundle()
+
+        @app.get("/api/integrations/providers")
+        async def api_integrations_providers(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations.providers.registry import list_provider_meta, probe_all
+            return {"registry": list_provider_meta(), **probe_all()}
+
+        @app.get("/api/integrations/status")
+        async def api_integrations_status(req: Request, provider: str = "activepieces"):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations.providers.registry import probe_one
+            try:
+                return probe_one(provider or "activepieces")
+            except KeyError as e:
+                return JSONResponse({"ok": False, "error": str(e)}, status_code=404)
+
+        @app.post("/api/integrations/config")
+        async def api_integrations_config(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            provider = str(body.get("provider") or "activepieces").strip().lower()
+            if provider == "activepieces":
+                from core.integrations import gateway as integ
+                kwargs = {}
+                if "enabled" in body:
+                    kwargs["enabled"] = bool(body.get("enabled"))
+                if "base_url" in body:
+                    kwargs["base_url"] = str(body.get("base_url") or "")
+                if "mcp_path" in body:
+                    kwargs["mcp_path"] = str(body.get("mcp_path") or "")
+                if "project_id" in body:
+                    kwargs["project_id"] = str(body.get("project_id") or "")
+                if "api_key" in body and str(body.get("api_key") or "").strip():
+                    kwargs["api_key"] = str(body.get("api_key"))
+                if "webhook_secret" in body and str(body.get("webhook_secret") or "").strip():
+                    kwargs["webhook_secret"] = str(body.get("webhook_secret"))
+                if "allowed_pieces" in body and isinstance(body.get("allowed_pieces"), list):
+                    kwargs["allowed_pieces"] = body.get("allowed_pieces")
+                return integ.save_gateway_config(**kwargs)
+            from core.integrations.providers.registry import save_provider_config
+            kwargs = {}
+            for key in ("enabled", "base_url", "mcp_path", "mcp_url", "runtime_token", "secret_key", "api_key", "project_id"):
+                if key not in body:
+                    continue
+                if key == "enabled":
+                    kwargs["enabled"] = bool(body.get("enabled"))
+                elif key in ("api_key", "secret_key", "runtime_token"):
+                    if str(body.get(key) or "").strip():
+                        kwargs[key] = str(body.get(key))
+                else:
+                    kwargs[key] = str(body.get(key) or "")
+            try:
+                return save_provider_config(provider, **kwargs)
+            except KeyError as e:
+                return JSONResponse({"ok": False, "error": str(e)}, status_code=404)
+            except TypeError as e:
+                return JSONResponse({"ok": False, "error": f"bad_config_fields: {e}"}, status_code=400)
+
+        @app.post("/api/integrations/probe")
+        async def api_integrations_probe(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = {}
+            try:
+                body = await req.json()
+            except Exception:
+                body = {}
+            provider = str((body or {}).get("provider") or "").strip().lower()
+            from core.integrations.providers.registry import probe_all, probe_one
+            if provider:
+                try:
+                    return probe_one(provider)
+                except KeyError as e:
+                    return JSONResponse({"ok": False, "error": str(e)}, status_code=404)
+            return probe_all()
+
+        @app.post("/api/integrations/invoke")
+        async def api_integrations_invoke(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.integrations import gateway as integ
+            # Never trust a browser-supplied approval flag for sensitive dispatch.
+            result = integ.invoke_integration(
+                str(body.get("piece_id") or ""),
+                str(body.get("action") or ""),
+                body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                webhook_url=str(body.get("webhook_url") or ""),
+                approved=False,
+            )
+            if result.get("status") == "WAITING_APPROVAL":
+                return JSONResponse(result, status_code=202)
+            if not result.get("ok"):
+                return JSONResponse(result, status_code=400)
+            return result
+
+        @app.get("/api/integrations/approvals")
+        async def api_integrations_approvals(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations import gateway as integ
+            return {"approvals": integ.list_pending_approvals()}
+
+        @app.post("/api/integrations/approvals/{approval_id}")
+        async def api_integrations_resolve_approval(req: Request, approval_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.integrations import gateway as integ
+            approve = bool(body.get("approve"))
+            execute = bool(body.get("execute", True)) if approve else False
+            result = integ.resolve_approval(approval_id, approve=approve, execute=execute)
+            if not result.get("ok"):
+                return JSONResponse(result, status_code=400)
+            return result
+
+        @app.post("/api/integrations/webhook")
+        async def api_integrations_webhook(req: Request):
+            # Shared-secret auth (not session token) — for Activepieces → AYAT callbacks.
+            from core.integrations import gateway as integ
+            body = {}
+            try:
+                body = await req.json()
+            except Exception:
+                body = {}
+            secret = (
+                req.headers.get("x-ayat-webhook-secret")
+                or req.query_params.get("secret")
+                or ""
+            )
+            result = integ.receive_webhook(
+                body if isinstance(body, dict) else {},
+                provided_secret=str(secret),
+                headers={k: v for k, v in req.headers.items()},
+            )
+            if not result.get("ok"):
+                return JSONResponse(result, status_code=401)
+            return result
+
         @app.post("/api/terminal/run")
         async def api_terminal_run(req: Request):
             if not _auth(req):
