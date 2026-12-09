@@ -156,10 +156,12 @@ def synthesize_speech(
             pass
 
     # 3. Try Azure Neural TTS if key present
-    if os.getenv("AZURE_SPEECH_KEY") and os.getenv("AZURE_SPEECH_REGION"):
+    # Azure's configured fallback here is Urdu-specific. Do not route
+    # Hinglish into the Hindi-only Swara voice.
+    if lang == "Indian Urdu" and os.getenv("AZURE_SPEECH_KEY") and os.getenv("AZURE_SPEECH_REGION"):
         try:
             from providers.tts_azure import synthesize as azure_synth
-            voice_name = "ur-IN-GulNeural" if lang == "Indian Urdu" else "hi-IN-SwaraNeural"
+            voice_name = "ur-IN-GulNeural"
             audio = azure_synth(norm_text, voice=voice_name)
             if audio:
                 return {
