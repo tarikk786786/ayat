@@ -6,7 +6,7 @@
 
 ## Supported spoken-language contract
 
-AYAT's user-facing spoken conversation modes are **Hinglish and Urdu only**. Hindi-only, Odia-only and English-only are not product-supported voice modes. Internal models may detect additional scripts or languages for diagnostics, but that does not make them supported assistant languages. Hinglish must be tested as real code-mixed speech (Roman and mixed-script samples); Urdu must be tested in Urdu script and Roman Urdu. Do not claim a model supports either language until its licence, quality and runtime cost are verified on consented samples.
+AYAT's user-facing spoken conversation modes are **Hinglish and Urdu only**. Hindi-only, Odia-only and English-only are not product-supported voice modes. Internal models may detect additional scripts or languages for diagnostics, but that does not make them supported assistant languages. The runtime router now rejects unsupported-language TTS explicitly, and the Windows SAPI fallback may use only a female voice whose installed culture exactly matches the supported Hinglish-target (`hi-IN`) or Urdu (`ur-IN`) locale; it must never select an arbitrary system voice. Hinglish must be tested as real code-mixed speech (Roman and mixed-script samples); Urdu must be tested in Urdu script and Roman Urdu. Do not claim a model supports either language until its licence, quality and runtime cost are verified on consented samples.
 
 ## Architecture (actual)
 
@@ -49,7 +49,7 @@ OBSERVABILITY
 | Emotion (text cues) | Working | `emotion_engine` + layered façade |
 | Vocal emotion models | Deferred | Emotion2Vec+ / SenseVoice **not** claimed for Hindi/Urdu/Odia |
 | Environmental sound events | Deferred | OpenAudio / SenseVoice adapters registered only |
-| Urdu/Hinglish target TTS | PARTIAL / provider-dependent | VEXYL Urdu voice → optional provider fallbacks (`voice_pipeline`); Hinglish code-mix quality requires dedicated evaluation |
+| Urdu/Hinglish target TTS | PARTIAL / provider-dependent | Explicit runtime language gate; VEXYL Urdu/Hinglish target → optional provider fallbacks; unsupported language requests are refused rather than sent to an unrelated voice |
 | IndicF5 / Piper / Kokoro | Catalogued | IndicF5 in router catalog; Piper provider exists; not sole primary |
 | Barge-in | Partial | Web stop-on-mic; desktop interrupt UI; mid-speech voice barge-in disabled |
 | Personality profiles | Working (config) | `human_voice.personality` |
