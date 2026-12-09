@@ -91,8 +91,25 @@ def webview2_status() -> dict[str, Any]:
     """Return WebView2 runtime + host adapter availability summary."""
     report = browser_backend_status()
     wv2 = dict(report.get("webview2_runtime") or {})
-    wv2["backend"] = report.get("backend", "none")
-    wv2["status"] = report.get("status", wv2.get("status", "UNKNOWN"))
+    backend = str(report.get("backend") or "none")
+    status = str(report.get("status") or wv2.get("status") or "UNKNOWN")
+    ok = backend in ("qtwebview2", "pywebview")
+    engine = backend if ok else None
+    note = (
+        str(wv2.get("guidance") or "")
+        or (
+            "qtwebview2 ready for in-Qt WebView2 embed"
+            if backend == "qtwebview2"
+            else "pywebview fallback window available"
+            if backend == "pywebview"
+            else "Install qtwebview2 or WebView2 Runtime to embed browser in Qt"
+        )
+    )
+    wv2["backend"] = backend
+    wv2["status"] = status
+    wv2["ok"] = ok
+    wv2["engine"] = engine
+    wv2["note"] = note
     return wv2
 
 
@@ -100,7 +117,74 @@ def playwright_automation_status() -> dict[str, Any]:
     """Return Playwright automation readiness without launching a browser."""
     has_pw = importlib.util.find_spec("playwright") is not None
     return {
+        "ok": has_pw,
         "installed": has_pw,
         "status": "READY" if has_pw else "INSTALL_REQUIRED",
         "mode": "system_browser_channel",
+        "note": "Playwright automation driver ready" if has_pw else "Install playwright",
     }
+
+
+def try_create_qt_webview(parent=None, url: str = "https://example.com") -> dict[str, Any]:
+    """Attempt in-Qt WebView2/WKWebView embed via qtwebview2 without faking CONNECTED."""
+    st = webview2_status()
+    if not st.get("ok"):
+        return {
+            "ok": False,
+            "widget": None,
+            "status": st.get("status"),
+            "engine": st.get("engine"),
+            "note": st.get("note"),
+        }
+    if st.get("engine") != "qtwebview2":
+        return {
+            "ok": False,
+            "widget": None,
+            "status": st.get("status"),
+            "engine": st.get("engine"),
+            "note": (
+                "In-Qt embed prefers qtwebview2. "
+                + str(st.get("note") or "Use OPEN EXTERNAL until qtwebview2 is installed.")
+            ),
+        }
+    try:
+        import qtwebview2  # type: ignore
+
+        WidgetCls = getattr(qtwebview2, "QtWebViewWidget", None) or getattr(
+            qtwebview2, "QtWebView2Widget", None
+        )
+        if WidgetCls is None:
+            return {
+                "ok": False,
+                "widget": None,
+                "status": "API_MISMATCH",
+                "engine": "qtwebview2",
+                "note": "qtwebview2 imported but no QtWebViewWidget / QtWebView2Widget export found.",
+            }
+        try:
+            widget = WidgetCls(url=url, parent=parent)
+        except TypeError:
+            widget = WidgetCls(parent=parent)
+            for meth in ("navigate", "load", "setUrl", "set_url"):
+                fn = getattr(widget, meth, None)
+                if callable(fn):
+                    try:
+                        fn(url)
+                    except Exception:
+                        pass
+                    break
+        return {
+            "ok": True,
+            "widget": widget,
+            "status": "EMBEDDED",
+            "engine": "qtwebview2",
+            "note": "qtwebview2 widget created.",
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "widget": None,
+            "status": "EMBED_ERROR",
+            "engine": "qtwebview2",
+            "note": f"{type(exc).__name__}: {exc}",
+        }

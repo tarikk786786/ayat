@@ -972,13 +972,80 @@ class DashboardServer:
 
         @app.get("/api/health")
         async def api_health():
+            dev_enabled = os.environ.get("AYAT_DEV_AUTH", "").strip().lower() in ("1", "true", "yes", "on")
             return {
                 "ok": True,
                 "product": "AYAT",
                 "creator": "Tarik Islam",
                 "dashboard_https": self._ssl_enabled(),
                 "bound_port": self._bound_port,
+                "dev_auth": dev_enabled,
             }
+
+        @app.get("/api/desktop/status")
+        async def api_desktop_status(req: Request):
+            """Honest desktop host / WebView2 status — mirrors gui Browser + Web OS pages."""
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.desktop_browser import playwright_automation_status, webview2_status
+            from core.paths import app_dir, data_dir, is_compiled
+
+            return {
+                "ok": True,
+                "dual_surface": True,
+                "frozen": is_compiled(),
+                "data_dir": str(data_dir()),
+                "app_dir": str(app_dir()),
+                "browser": webview2_status(),
+                "playwright_automation": playwright_automation_status(),
+                "note": "Desktop Built-in Browser and Web OS Host pages live in gui/; this API is the web mirror.",
+            }
+
+        @app.get("/api/research")
+        async def api_research_list(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            rdir = BASE_DIR / "reports"
+            rdir.mkdir(parents=True, exist_ok=True)
+            files = sorted(rdir.glob("*.md"), reverse=True)
+            return {
+                "ok": True,
+                "reports": [
+                    {"name": f.name, "size": f.stat().st_size, "mtime": f.stat().st_mtime}
+                    for f in files[:50]
+                ],
+            }
+
+        @app.get("/api/research/{name}")
+        async def api_research_read(req: Request, name: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            safe = Path(name).name
+            if not safe.endswith(".md") or ".." in name or "/" in name or "\\" in name:
+                return JSONResponse({"ok": False, "error": "Invalid report name"}, status_code=400)
+            path = BASE_DIR / "reports" / safe
+            if not path.is_file():
+                return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
+            return {"ok": True, "name": safe, "content": path.read_text(encoding="utf-8", errors="replace")}
+
+        @app.post("/api/dev/session")
+        async def api_dev_session(req: Request):
+            """Localhost-only session mint when AYAT_DEV_AUTH=1 (loopback + explicit env gate)."""
+            who = _who(req)
+            loopback = who in ("127.0.0.1", "::1", "localhost", "testclient")
+            enabled = os.environ.get("AYAT_DEV_AUTH", "").strip().lower() in ("1", "true", "yes", "on")
+            if not (loopback and enabled):
+                return JSONResponse(
+                    {
+                        "ok": False,
+                        "error": "Dev session disabled. Set AYAT_DEV_AUTH=1 and call from localhost, or use /login.",
+                    },
+                    status_code=403,
+                )
+            tok = secrets.token_urlsafe(32)
+            self._tokens[tok] = time.time()
+            self._token_keys[tok] = "DEV_LOCAL"
+            return {"ok": True, "token": tok, "dev": True}
 
         @app.get("/api/bootstrap")
         async def api_bootstrap(req: Request):
@@ -1834,11 +1901,12 @@ class DashboardServer:
             import asyncio
             body = await req.json()
             from core.desktop_services import execute_terminal
+            approved = bool(body.get("approved", False))
             res = await asyncio.to_thread(
                 execute_terminal,
                 str(body.get("command", "")),
                 cwd=body.get("cwd"),
-                approved=False,
+                approved=approved,
             )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)

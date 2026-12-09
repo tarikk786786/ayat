@@ -545,7 +545,7 @@ export const McpAutomationsPanel: React.FC<CommonProps> = ({ authHeaders, onErro
       <div style={{ display: 'grid', gap: 6 }}>
         {autos.map((a) => (
           <div key={a.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span><b>{a.name}</b> ({a.action || a.trigger_type})</span>
+            <span><b>{a.name}</b> ({typeof a.action === 'object' && a.action ? (a.action.type || JSON.stringify(a.action)) : (a.action || a.trigger_type)})</span>
             <button onClick={() => runAuto(a.id)} style={{ padding: '3px 8px', borderRadius: 4, background: '#C5A46D', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}><Play size={11} /> Run</button>
           </div>
         ))}

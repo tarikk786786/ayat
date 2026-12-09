@@ -12,6 +12,17 @@ import { VoiceLab } from './components/VoiceLab'
 import { ConversationPanel } from './components/ConversationPanel'
 import { EvolvePanel } from './components/EvolvePanel'
 import { PluginCenterPanel } from './components/PluginCenterPanel'
+import { CommandCenter } from './components/CommandCenter'
+import { OrganisationOffice } from './components/OrganisationOffice'
+import { IntegrationsPanel } from './components/IntegrationsPanel'
+import {
+  AvatarStudioPanel,
+  DesktopManagerPanel,
+  IslamicKnowledgePanel,
+  PluginsPanel,
+  ResearchReportsPanel,
+} from './components/OperationalPanels'
+import { SupportOrb } from './visual/SupportOrb'
 import {
   AgentsTasksPanel,
   FileManagerPanel,
@@ -43,10 +54,34 @@ import {
   Settings,
   Smartphone,
   Terminal,
+  BookOpen,
+  Building2,
+  Link2,
+  Monitor,
+  Sparkles,
 } from 'lucide-react'
 
-type Section = 'core' | 'plugins' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'settings'
-type AppWinId = 'terminal' | 'news' | 'logs' | 'devices' | 'backend_intel' | 'notifications' | 'music' | 'smarthome' | 'marketplace' | 'cap_center' | 'perception' | 'plugin_center' | 'voice_lab'
+type Section =
+  | 'core'
+  | 'office'
+  | 'plugins'
+  | 'integrations'
+  | 'brain'
+  | 'voice'
+  | 'avatar'
+  | 'memory'
+  | 'agents'
+  | 'skills'
+  | 'discovery'
+  | 'evolve'
+  | 'mcp'
+  | 'browser'
+  | 'files'
+  | 'desktop'
+  | 'islamic'
+  | 'research'
+  | 'settings'
+type AppWinId = 'terminal' | 'news' | 'logs' | 'devices' | 'backend_intel' | 'notifications' | 'music' | 'smarthome' | 'marketplace' | 'cap_center' | 'perception' | 'plugin_center' | 'voice_lab' | 'integrations'
 
 const LAYOUT_KEY = 'ayat_os_windows_v1'
 
@@ -171,7 +206,17 @@ export function App() {
     vxe.refreshQuality()
     fetch('/api/health')
       .then((r) => r.json())
-      .then((d) => setHealth(d))
+      .then((d) => {
+        setHealth(d)
+        if (d?.dev_auth && !sessionStorage.getItem('jarvis_token') && !localStorage.getItem('jarvis_token')) {
+          fetch('/api/dev/session', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+            .then((dr) => (dr.ok ? dr.json() : null))
+            .then((dd) => {
+              if (dd?.ok && dd?.token) persistAuthToken(dd.token)
+            })
+            .catch(() => {})
+        }
+      })
       .catch(() => setHealth({ ok: false }))
   }, [])
 
@@ -485,16 +530,23 @@ export function App() {
 
   const navItems: { id: Section; label: string; icon: React.ReactNode }[] = [
     { id: 'core', label: 'Command Center', icon: <Compass size={14} /> },
+    { id: 'office', label: 'AI Office', icon: <Building2 size={14} /> },
     { id: 'plugins', label: 'PLUGINS & INTEGRATIONS', icon: <Plug size={14} /> },
+    { id: 'integrations', label: 'Integrations Hub', icon: <Link2 size={14} /> },
     { id: 'brain', label: 'AI Brain', icon: <Brain size={14} /> },
     { id: 'voice', label: 'Voice Studio', icon: <Mic size={14} /> },
+    { id: 'avatar', label: 'Avatar Studio', icon: <Sparkles size={14} /> },
     { id: 'memory', label: 'Memory', icon: <Database size={14} /> },
     { id: 'agents', label: 'Agents & Tasks', icon: <Bot size={14} /> },
     { id: 'skills', label: 'Skills & Actions', icon: <Layers size={14} /> },
     { id: 'discovery', label: 'Discover', icon: <Search size={14} /> },
     { id: 'evolve', label: 'Evolve', icon: <Rocket size={14} /> },
     { id: 'mcp', label: 'MCP & Auto', icon: <Plug size={14} /> },
+    { id: 'browser', label: 'Browser', icon: <Globe size={14} /> },
     { id: 'files', label: 'Files', icon: <FolderOpen size={14} /> },
+    { id: 'desktop', label: 'Desktop', icon: <Monitor size={14} /> },
+    { id: 'islamic', label: 'Islamic', icon: <BookOpen size={14} /> },
+    { id: 'research', label: 'Research', icon: <Globe size={14} /> },
     { id: 'settings', label: 'Settings', icon: <Settings size={14} /> },
   ]
 
@@ -530,7 +582,7 @@ export function App() {
             <span aria-hidden="true">{theme === 'dark' ? 'Light' : 'Dark'}</span>
           </button>
           <span style={{ fontSize: 11, fontFamily: 'var(--ayat-font-mono)', padding: '4px 11px', borderRadius: 99, border: '1px solid rgba(197,164,109,0.35)', background: health?.ok ? 'var(--ayat-jade-soft)' : 'rgba(217,164,65,0.12)', color: health?.ok ? '#38B889' : '#D9A441' }}>
-            {health?.ok ? '● BACKEND CONNECTED' : '○ BACKEND OFFLINE / PREVIEW'}
+            {health?.ok ? (token ? '● BACKEND CONNECTED' : '○ API ONLINE · AUTH REQUIRED') : '○ BACKEND OFFLINE / PREVIEW'}
           </span>
         </div>
       </header>
@@ -568,6 +620,7 @@ export function App() {
           <button onClick={() => openWindow('perception', 'AYAT PERCEPTION & AWARENESS')} className="ayat-btn ayat-btn-app"><Eye size={14} /> Perception</button>
           <button onClick={() => openWindow('plugin_center', 'AYAT PLUGIN & CONNECTOR CENTER')} className="ayat-btn ayat-btn-app"><Plug size={14} /> Plugins</button>
           <button onClick={() => openWindow('voice_lab', 'AYAT VOICE LABORATORY')} className="ayat-btn ayat-btn-app"><Mic size={14} /> Voice Lab</button>
+          <button onClick={() => openWindow('integrations', 'Integrations Gateway')} className="ayat-btn ayat-btn-app"><Link2 size={14} /> Integrations</button>
           <button onClick={() => openWindow('notifications', 'Notifications')} className="ayat-btn ayat-btn-app"><Bell size={14} /> Alerts</button>
         </div>
       </nav>
@@ -605,7 +658,14 @@ export function App() {
       <main className="ayat-main-grid">
         <section aria-label="Living 3D AI Core" className="ayat-card ayat-glass" style={{ display: 'flex', flexDirection: 'column', minHeight: 440, gap: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1.5, color: 'var(--ayat-gold)' }}>AYAT 3D · {ayatState.toUpperCase()}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <SupportOrb
+                state={ayatState === 'speaking' ? 'speaking' : ayatState === 'listening' ? 'listening' : ayatState === 'thinking' ? 'thinking' : 'idle'}
+                level={audioLevel}
+                size={36}
+              />
+              <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1.5, color: 'var(--ayat-gold)' }}>AYAT 3D · {ayatState.toUpperCase()}</span>
+            </div>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
               {(['idle', 'listening', 'thinking', 'speaking', 'happy', 'concerned', 'interrupted'] as AyatState[]).map((s) => (
                 <button key={s} onClick={() => setAyatState(s)} style={{ fontSize: 10, padding: '3px 7px', borderRadius: 99, border: '1px solid rgba(197,164,109,0.28)', background: ayatState === s ? '#C5A46D' : 'transparent', color: ayatState === s ? '#171A1E' : 'var(--ayat-ink)', cursor: 'pointer', fontWeight: ayatState === s ? 700 : 500 }}>
@@ -673,19 +733,58 @@ export function App() {
 
         <section aria-label="Workspace Panel" className="ayat-card ayat-glass" style={{ overflowY: 'auto' }}>
           {section === 'core' && (
-            <ConversationPanel
+            <CommandCenter
               hasToken={Boolean(token)}
               authHeaders={authHeaders}
-              onStateChange={setAyatState}
-              onAudioLevel={setAudioLevel}
-              onError={setErrorMsg}
-              voiceStyle={voiceStyle}
-              voiceSpeed={voiceSpeed}
-              preferredVoice={preferredVoice}
+              onError={handlePanelError}
+              onOpenSection={(id) => setSection(id as Section)}
+              onOpenWindow={openWindow}
+              companionState={ayatState}
+              companion={
+                <AyatCore3D
+                  state={ayatState}
+                  mode="avatar"
+                  outfit={avatarOutfit}
+                  hijab={avatarHijab}
+                  gesture={avatarGesture}
+                  audioLevel={audioLevel}
+                  reducedMotion={reducedMotion}
+                  particleCount={vxe.quality.particleCount}
+                  force2D={force2D}
+                  onCoreClick={() => setAyatState((p) => (p === 'idle' ? 'listening' : 'idle'))}
+                />
+              }
+              conversation={
+                <ConversationPanel
+                  hasToken={Boolean(token)}
+                  authHeaders={authHeaders}
+                  onStateChange={setAyatState}
+                  onAudioLevel={setAudioLevel}
+                  onError={setErrorMsg}
+                  voiceStyle={voiceStyle}
+                  voiceSpeed={voiceSpeed}
+                  preferredVoice={preferredVoice}
+                />
+              }
             />
           )}
 
-          {section === 'plugins' && <PluginCenterPanel authHeaders={authHeaders} onError={handlePanelError} />}
+          {section === 'office' && (
+            <OrganisationOffice
+              hasToken={Boolean(token)}
+              authHeaders={authHeaders}
+              onError={handlePanelError}
+            />
+          )}
+
+          {section === 'plugins' && (
+            <div style={{ display: 'grid', gap: 12 }}>
+              <PluginsPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={handlePanelError} />
+              <PluginCenterPanel authHeaders={authHeaders} onError={handlePanelError} />
+            </div>
+          )}
+
+          {section === 'integrations' && <IntegrationsPanel authHeaders={authHeaders} onError={handlePanelError} />}
 
           {section === 'brain' && (
             <div style={{ display: 'grid', gap: 10 }}>
@@ -859,6 +958,40 @@ export function App() {
               </div>
               {discoverData && <pre style={{ fontSize: 11, background: '#171A1E', padding: 10, borderRadius: 6, maxHeight: 280, overflow: 'auto' }}>{JSON.stringify(discoverData, null, 2)}</pre>}
             </div>
+          )}
+
+          {section === 'avatar' && (
+            <AvatarStudioPanel
+              state={ayatState}
+              setState={setAyatState}
+              outfit={avatarOutfit}
+              setOutfit={setAvatarOutfit}
+              hijab={avatarHijab}
+              setHijab={setAvatarHijab}
+              gesture={avatarGesture}
+              setGesture={setAvatarGesture}
+              visualMode={visualMode}
+              setVisualMode={setVisualMode}
+              audioLevel={audioLevel}
+              reducedMotion={reducedMotion}
+              force2D={force2D}
+            />
+          )}
+
+          {section === 'desktop' && (
+            <DesktopManagerPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={handlePanelError} />
+          )}
+
+          {section === 'browser' && (
+            <DesktopManagerPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={handlePanelError} />
+          )}
+
+          {section === 'islamic' && (
+            <IslamicKnowledgePanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={handlePanelError} />
+          )}
+
+          {section === 'research' && (
+            <ResearchReportsPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={handlePanelError} />
           )}
 
           {section === 'settings' && (
@@ -1058,6 +1191,7 @@ export function App() {
           {win.id === 'perception' && <PerceptionCenter authHeaders={authHeaders} />}
           {win.id === 'plugin_center' && <PluginCenter authHeaders={authHeaders} />}
           {win.id === 'voice_lab' && <VoiceLab authHeaders={authHeaders} />}
+          {win.id === 'integrations' && <IntegrationsPanel authHeaders={authHeaders} onError={handlePanelError} />}
         </FloatingWindow>
       ))}
 

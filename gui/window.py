@@ -122,10 +122,12 @@ class MainWindow(QMainWindow):
     _quiz_sig       = pyqtSignal(str, object, object)  # (topic, questions, grader)
     _quiz_hide_sig  = pyqtSignal()
     _review_sig     = pyqtSignal(str, str, object, object)  # document review payload
+    _web_os_sig     = pyqtSignal(str)  # local dashboard / Web OS base URL (thread-safe)
 
     def __init__(self, face_path: str):
         super().__init__()
         self._face_path = face_path
+        self._web_os_url: str = ""
 
         # Load customization from config
         _cfg = _read_full_config()
@@ -444,6 +446,7 @@ class MainWindow(QMainWindow):
         self._quiz_sig.connect(self._show_quiz)
         self._quiz_hide_sig.connect(self._hide_quiz)
         self._review_sig.connect(self._show_review)
+        self._web_os_sig.connect(self._apply_web_os_url)
         self._cam_stop = threading.Event()
 
         # Camera preview overlay (child of central widget, positioned in resizeEvent)
@@ -1336,18 +1339,35 @@ class MainWindow(QMainWindow):
         self._nav_btns: dict[str, QPushButton] = {}
         items = [
             ("home", "HOME"),
+            ("command", "COMMAND"),
+            ("office", "AI OFFICE"),
             ("brain", "AI BRAIN"),
             ("voice", "VOICE"),
             ("avatar", "AVATAR"),
             ("skills", "SKILLS"),
+            ("plugins", "PLUGINS"),
             ("mcp", "MCP"),
             ("agents", "AGENTS & TASKS"),
             ("memory", "MEMORY"),
             ("islamic", "ISLAMIC"),
-            ("browser", "BROWSER"),
             ("research", "RESEARCH"),
+            ("discover", "DISCOVER"),
             ("system", "SYSTEM"),
+            ("perception", "PERCEPTION"),
+            ("news", "NEWS"),
+            ("logs", "LOGS"),
+            ("devices", "DEVICES"),
+            ("music", "MUSIC"),
+            ("smarthome", "SMART HOME"),
+            ("evolve", "EVOLVE"),
+            ("terminal", "TERMINAL"),
+            ("files", "FILES"),
+            ("capabilities", "CAPABILITIES"),
+            ("marketplace", "API MARKET"),
+            ("alerts", "ALERTS"),
             ("desktop", "DESKTOP"),
+            ("browser", "BROWSER"),
+            ("webos", "WEB OS"),
             ("heal", "SELF-HEAL"),
             ("security", "SECURITY"),
             ("settings", "SETTINGS"),
@@ -1384,23 +1404,47 @@ class MainWindow(QMainWindow):
 
     def _init_os_pages(self) -> None:
         from gui.pages import (
-            AIBrainPage, AgentTaskPage, AvatarStudioPage, BrowserPage, DesktopManagerPage,
-            IslamicKnowledgePage, MCPCenterPage, MemoryPage, ResearchPage,
-            SecurityPage, SelfHealingPage, SettingsPage, SkillCenterPage,
-            SystemMonitorPage, VoiceStudioPage,
+            AIBrainPage, AgentTaskPage, AvatarStudioPage, BrowserPage,
+            CommandCenterPage, DesktopManagerPage, IslamicKnowledgePage,
+            MCPCenterPage, MemoryPage, OrganisationOfficePage, PluginsPage,
+            ResearchPage, SecurityPage, SelfHealingPage,
+            SettingsPage, SkillCenterPage, SystemMonitorPage, VoiceStudioPage,
+            WebOSPage,
+        )
+        from gui.ops_pages import (
+            AlertsPage, ApiMarketPage, CapabilitiesPage, DevicesPage, DiscoverPage,
+            EvolvePage, FilesPage, LogsPage, MusicPage, NewsPage, PerceptionPage,
+            SmartHomePage, TerminalPage,
         )
         mapping = {
             "brain": AIBrainPage(self),
             "voice": VoiceStudioPage(self),
             "avatar": AvatarStudioPage(self),
             "skills": SkillCenterPage(self),
+            "plugins": PluginsPage(self),
             "mcp": MCPCenterPage(self),
             "agents": AgentTaskPage(self),
+            "office": OrganisationOfficePage(self),
             "memory": MemoryPage(self),
             "islamic": IslamicKnowledgePage(self),
             "browser": BrowserPage(self),
+            "webos": WebOSPage(self),
             "research": ResearchPage(self),
+            "discover": DiscoverPage(self),
             "system": SystemMonitorPage(self),
+            "command": CommandCenterPage(self),
+            "perception": PerceptionPage(self),
+            "news": NewsPage(self),
+            "logs": LogsPage(self),
+            "devices": DevicesPage(self),
+            "music": MusicPage(self),
+            "smarthome": SmartHomePage(self),
+            "evolve": EvolvePage(self),
+            "terminal": TerminalPage(self),
+            "files": FilesPage(self),
+            "capabilities": CapabilitiesPage(self),
+            "marketplace": ApiMarketPage(self),
+            "alerts": AlertsPage(self),
             "desktop": DesktopManagerPage(self),
             "heal": SelfHealingPage(self),
             "security": SecurityPage(self),
@@ -3379,6 +3423,9 @@ class MainWindow(QMainWindow):
         self._log.append_log(f"You: {txt}")
         if self.on_text_command:
             threading.Thread(target=self.on_text_command, args=(txt,), daemon=True).start()
+
+    def _apply_web_os_url(self, url: str) -> None:
+        self._web_os_url = str(url or "").rstrip("/")
 
     def _apply_state(self, state: str):
         self.hud.state    = state

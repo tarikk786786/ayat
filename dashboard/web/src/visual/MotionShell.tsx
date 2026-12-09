@@ -23,3 +23,13 @@ export const StaggerGrid: React.FC<{
     {children}
   </div>
 )
+
+export const StaggerItem: React.FC<{
+  children: React.ReactNode
+  className?: string
+  style?: React.CSSProperties
+}> = ({ children, className, style }) => (
+  <div className={className} style={style}>
+    {children}
+  </div>
+)

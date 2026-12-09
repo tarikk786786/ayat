@@ -551,7 +551,7 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
       className="ayat-vxe-stage"
       data-ayat-vxe="companion"
       data-ayat-state={state}
-      data-ayat-mode={mode}
+      data-ayat-mode={mode === 'avatar' ? 'humanoid' : mode}
       data-ayat-reduced-motion={reducedMotion ? 'true' : 'false'}
       style={{ background: mode === 'core' ? '#000000' : 'transparent' }}
     >
