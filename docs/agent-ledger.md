@@ -1,0 +1,106 @@
+# AYAT shared coding-agent activity ledger
+
+Append one factual entry for every meaningful coding-agent work session. This file is the durable handoff index; Git commits and PR diffs remain the source of truth for exact code.
+
+## Active work at initialization
+
+### 2026-12-09 — AYAT stabilization and agent interoperability
+- Agent: ChatGPT GitHub coding workflow
+- Branch: `fix/ayat-mainline-stabilization-20261209`
+- PR: [#6 — AYAT stabilization: automation safety + lightweight reactive 3D](https://github.com/tarikk786786/ayat/pull/6)
+- Base: `main` (inspect current merge base before continuing)
+- Scope already present on this branch: automation payload validation/regression test, lightweight 3D/reduced-motion optimizations, reactive state styling and GitHub Actions quality workflow.
+- This handoff addition: shared cross-agent rules, portable tool-specific entry points, change ledger and PR template.
+- Verification status: repository edits were made through GitHub API; local Python tests, npm build and physical Windows audio/hardware checks have not been run by this workflow.
+- Next action: inspect latest branch diff and run CI/local tests before marking PR ready. Do not merge without successful verification.
+
+## New entries
+
+Append below. Never report a check as passing unless its output was observed.
+
+
+### 2026-12-09 — Shared multi-agent repository interoperability
+- Agent/tool: ChatGPT GitHub coding workflow
+- Branch: `fix/ayat-mainline-stabilization-20261209`
+- PR: [#6](https://github.com/tarikk786786/ayat/pull/6) (open, draft, not merged)
+- Base branch: `main`; base tree SHA observed at start: `1771e7a7151ea34ec264b8c90c91afba502deeda`
+- Implementation head before this ledger append: `02dc26bd0ded0c94064e4a533896c84ee862a421`
+- Changes: replaced conflicting root agent rules with one shared contract; added cross-agent handoff protocol and shared ledger; added Antigravity/Gemini, Claude Code and Cursor entry points; added a PR template; aligned the project bible with the spoken-language requirement.
+- Changed paths: `AGENTS.md`, `ANTIGRAVITY_START_HERE.md`, `CLAUDE.md`, `GEMINI.md`, `.cursor/rules/ayat-project.mdc`, `.github/PULL_REQUEST_TEMPLATE.md`, `docs/AGENT_HANDOFF_PROTOCOL.md`, `docs/agent-ledger.md`, `docs/AYAT_PROJECT_BIBLE.md`.
+- Verification: GitHub branch tree and PR metadata inspected; GitHub Actions quality workflow observed queued/in progress for the latest push. Local test commands and Windows microphone/speaker tests: `NOT RUN`.
+- Known limits: agents can share committed/pushed work, PR diffs and ledger entries; they cannot automatically see another workstation's uncommitted edits or private runtime state.
+- Next action: wait for the latest quality workflow, inspect job results, run local validation if a checkout is available, and keep PR #6 draft until all required checks are green.
+
+
+### 2026-12-09 — Open-source research, requirements alignment and VXE animation upgrade
+- Agent/tool: ChatGPT GitHub coding workflow
+- Branch: `fix/ayat-mainline-stabilization-20261209`
+- PR: [#6](https://github.com/tarikk786786/ayat/pull/6) (open, draft, not merged)
+- Base: `main`; branch head before this ledger append: `c450885544890dbf82700dcb55c4e8af1937a1c9`
+- Research: reviewed GitHub candidates across local/streaming voice, WebRTC/barge-in, avatar visemes, GPU VFX, durable agent harnesses, memory/evals and Urdu/Hinglish ASR/TTS. Added a source-linked adoption/rejection map in `docs/AYAT_OPEN_SOURCE_UPGRADE_RESEARCH.md`.
+- Runtime changes: added state-driven VXE aura/orbit effects, listening meter, 2D fallback state effects and runtime reduced-motion behavior; hardened visual quality detection for SSR/test environments.
+- Voice contract: added supported spoken-language list (Hinglish + Urdu), updated benchmark scope and regression assertions; aligned requirements and voice documentation. Additional-language heuristics are not advertised as AYAT supported modes.
+- Changed paths include: `dashboard/web/src/components/AyatCore3D.tsx`, `dashboard/web/src/styles/ayat.css`, `dashboard/web/src/visual/quality.ts`, `core/human_voice/pipeline.py`, `core/human_voice/benchmark.py`, `tools/test_human_voice_intelligence.py`, `docs/AYAT_OPEN_SOURCE_UPGRADE_RESEARCH.md`, `docs/AYAT_HUMAN_VOICE_INTELLIGENCE.md`, `docs/AYAT_REQUIREMENTS_LEDGER.md`, `docs/AYAT_FRONTEND_EFFECTS_REGISTER.md`, `docs/AYAT_VISUAL_EXPERIENCE_ENGINE.md`, `docs/AYAT_CURRENT_FEATURE_MATRIX.md`, `AGENTS.md`, `ANTIGRAVITY_START_HERE.md`, `GEMINI.md`, `CLAUDE.md`.
+- Verification: Python compile job passed on earlier code-containing workflow run `e775c7cf4821bb3c16bc146753a83df11d956601`; latest complete frontend build has not yet been observed. Human-voice functional tests, browser visual regression and Windows mic/speaker tests: `NOT RUN`.
+- Adoption decisions: no new runtime dependencies installed. High-memory local S2S, WebRTC transport, rig/viseme packages and WebGPU effects remain optional research candidates until measured and tested.
+- Known gaps: current jaw animation is still an approximation, no true timed viseme pipeline; full-duplex voice barge-in remains partial; the UI visual graph must be wired to real ORIN/task events.
+- Next action: inspect latest CI run, run human-voice regression suite and frontend build, then capture browser screenshots/performance on Windows before making PR ready.
+
+
+## 2026-12-09 — Voice interruption cancellation boundary
+
+- Audited the conversation panel and found that Stop/mic activation only stopped local playback; pending chat and TTS fetches could still resolve and speak after interruption.
+- Added separate AbortControllers for chat and speech synthesis requests. Stop and microphone activation now cancel pending client requests plus local playback; component cleanup aborts pending requests.
+- Updated microphone and composer copy to state Hinglish / Urdu interaction scope.
+- Added `docs/AYAT_VOICE_BARGE_IN_AUDIT.md` to record behavior and limitations.
+- Important limitation: browser AbortController does not prove cancellation of server-side LLM/TTS work. Full-duplex streaming, provider cancellation propagation, and Windows device E2E remain unverified.
+- Verification: GitHub Actions run for the code commit was in progress at audit time; re-check the latest run before making a pass claim. Hardware tests remain NOT RUN.
+
+
+## 2026-12-09 — Enforce spoken-language support at runtime
+
+- Found a mismatch: the user-facing contract says Hinglish and Urdu only, while the legacy router and synthesis ladder could still route Hindi-only / English-only utterances to VEXYL, Sarvam, Azure, Gemini fallback labels, or an arbitrary Windows SAPI female voice.
+- Added an explicit supported_spoken_language gate in core/voice_router.py. Unsupported Hindi-only and English-only requests now return UNSUPPORTED_SPOKEN_LANGUAGE and do not select a fallback voice.
+- Added the same guard at the start of core/voice_pipeline.synthesize_speech; no unsupported utterance reaches TTS or Windows SAPI.
+- Restricted Windows SAPI fallback to an installed female voice whose locale exactly matches the target hi-IN (Hinglish target) or ur-IN (Urdu). Removed the arbitrary any-female-voice fallback.
+- Kept explicitly selected VEXYL voices only when the preferred voice matches the detected supported mode; a mismatched preference cannot override language routing.
+- Updated ASR prompt, diagnostics, human-voice documentation, and added tools/test_voice_language_contract.py.
+- Added the dependency-free contract test to .github/workflows/ayat-quality.yml. The existing full voice integration/browser/hardware tests remain separate and have not been claimed as passing.
+- CI for the latest follow-up commit must complete before marking this work verified.
+
+
+## 2026-12-09 — Keep AYAT API responsive during model and TTS work
+
+- Audited dashboard voice endpoints and found synchronous chat and TTS calls were executed directly inside async FastAPI handlers, potentially blocking the ASGI event loop during provider/network/model work.
+- Moved chat_turn and synthesize_speech into asyncio.to_thread calls. This keeps the event loop responsive for new requests and microphone/transcription traffic while those synchronous calls run.
+- This is not hard cancellation: aborting the browser request still does not forcibly terminate the worker thread or remote provider operation. That limitation is recorded in AYAT_VOICE_BARGE_IN_AUDIT.md.
+- CI for the latest commit must complete; Windows mic/speaker E2E and provider cancellation remain unverified.
+
+
+## 2026-12-09 — Prevent Hinglish from reaching Hindi-only Azure TTS
+
+- Follow-up inspection found the synthesis ladder could still select Azure hi-IN-SwaraNeural for a Hinglish utterance whenever Azure credentials were configured, even though the router correctly marked Azure as Urdu-only for this product contract.
+- Restricted this Azure fallback branch to Indian Urdu only. Hinglish now uses its supported VEXYL/Sarvam path, a locale-matched hi-IN Windows voice if installed, or a truthful no-engine result; it is no longer sent to the Hindi-only Azure voice.
+- CI for the final branch head must complete before claiming verification.
+
+## 2026-12-09 — Guard stale voice turns and transcription races
+
+- Audited the existing browser flow: MediaRecorder captures one utterance, server-side ASR returns a transcript, /api/chat produces a reply, and /api/voice/synthesize returns audio for browser playback. This is not continuous streaming/full-duplex voice.
+- Added a monotonic turn-generation guard in ConversationPanel. A Stop action or new mic session invalidates all pending continuations; stale chat/transcription/TTS results cannot start playback or overwrite the newer UI state.
+- Added an AbortController for the transcription request, aborted it on Stop, component unmount, and when a new typed turn supersedes it.
+- Added stale getUserMedia result cleanup, active-recording stop on interrupt, and generation-guarded delayed state resets/audio-ended callbacks.
+- Changes are on fix/ayat-mainline-stabilization-20261209; PR #6 remains open/draft and main remains unchanged.
+- Verification: the new head triggers GitHub Actions run #100; it was queued when checked. No Windows mic/speaker E2E or real provider hard-cancellation test was run. Do not claim those are verified.
+- Remaining work: inspect final CI result, add browser-level race tests if the existing frontend test harness supports them, then design cooperative server/provider cancellation and true streaming separately.
+
+
+## 2026-12-09 — Propagate cooperative chat cancellation
+
+- Added authenticated /api/chat/cancel with a per-turn threading.Event registry; turn IDs are validated and registry entries are removed in a finally block.
+- Passed cancellation state into chat_turn and the provider fallback path. Work checks cancellation before processing, between provider attempts, after provider responses, and before assistant persistence.
+- ConversationPanel now sends the backend cancel signal on Stop/mic takeover/unmount, while still aborting its browser request and invalidating stale continuations.
+- Added tools/test_conversation_cancellation.py and included it in the Python quality workflow.
+- Limitation: blocking provider calls already in flight are not forcibly interrupted; cancellation is cooperative at safe boundaries. True streaming and device/browser E2E are not implemented/verified.
+
+
+- Follow-up hardening: cooperative cancellation now also stops an active MediaRecorder, releases microphone tracks, closes the capture AudioContext, cancels the VAD animation loop, and suppresses stale microphone permission/setup errors. This closes a capture-resource leak during interrupt/restart.

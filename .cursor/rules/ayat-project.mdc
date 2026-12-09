@@ -1,0 +1,6 @@
+---
+description: AYAT repository-wide rules and safe cross-agent workflow
+alwaysApply: true
+---
+
+Read `/AGENTS.md` and `/docs/AGENT_HANDOFF_PROTOCOL.md` before editing. They are authoritative for all agents. Inspect the remote, open PRs, recent diffs and `/docs/agent-ledger.md` before changing files. Preserve other agents' work, use a dedicated branch, run relevant tests, append a ledger entry and open a PR. Do not auto-merge or claim unrun checks passed.
