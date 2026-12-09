@@ -92,3 +92,12 @@ Append below. Never report a check as passing unless its output was observed.
 - Changes are on fix/ayat-mainline-stabilization-20261209; PR #6 remains open/draft and main remains unchanged.
 - Verification: the new head triggers GitHub Actions run #100; it was queued when checked. No Windows mic/speaker E2E or real provider hard-cancellation test was run. Do not claim those are verified.
 - Remaining work: inspect final CI result, add browser-level race tests if the existing frontend test harness supports them, then design cooperative server/provider cancellation and true streaming separately.
+
+
+## 2026-12-09 — Propagate cooperative chat cancellation
+
+- Added authenticated /api/chat/cancel with a per-turn threading.Event registry; turn IDs are validated and registry entries are removed in a finally block.
+- Passed cancellation state into chat_turn and the provider fallback path. Work checks cancellation before processing, between provider attempts, after provider responses, and before assistant persistence.
+- ConversationPanel now sends the backend cancel signal on Stop/mic takeover/unmount, while still aborting its browser request and invalidating stale continuations.
+- Added tools/test_conversation_cancellation.py and included it in the Python quality workflow.
+- Limitation: blocking provider calls already in flight are not forcibly interrupted; cancellation is cooperative at safe boundaries. True streaming and device/browser E2E are not implemented/verified.
