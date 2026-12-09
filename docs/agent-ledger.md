@@ -104,3 +104,27 @@ Append below. Never report a check as passing unless its output was observed.
 
 
 - Follow-up hardening: cooperative cancellation now also stops an active MediaRecorder, releases microphone tracks, closes the capture AudioContext, cancels the VAD animation loop, and suppresses stale microphone permission/setup errors. This closes a capture-resource leak during interrupt/restart.
+
+
+## 2026-12-09 — Complete AYAT × Mark-LVIII M0–M14 Unification
+
+- Agent/tool: Antigravity
+- Branch: `integration/ayat-mark-lviii-jarvis` (branched from `cursor/phase-zero-to-e-sync` at `d27cfd6`)
+- Source commits integrated/recovered: `tarikk786786/ayat` (`pr/6`, `cursor/reference-integration-map-007b`, `cursor/activepieces-integrations-gateway-705a`, `feat/agentic-os-frontend-skill`, `pr/5`, `pr/2`, `pr/1`, `ayat/main`) unified on `Mark-LVIII`.
+- Summary of milestones completed (`M0`–`M14`):
+  - **M0–M1**: Recovered all multi-agent rules, architecture specs, inventories, and integration maps (`docs/AYAT_MARK_VIII_MASTER_ARCHITECTURE.md`, `docs/AYAT_RECOVERED_WORK_INVENTORY.md`, `docs/UNIFIED_FEATURE_MATRIX.md`, `docs/UNIFIED_MODULE_MAP.md`, `docs/AYAT_INTEGRATION_MAPPING.md`).
+  - **M2 (`c455ec8`)**: Migration 9, Part L `core/event_bus.py` with secret redaction & connection cleanup, SQLite-persisted `core/permission_broker.py`, `core/ayat_store.py` payload validation.
+  - **M3 (`2cdbb21`)**: Unified 8-brain / 20-provider routing (`lmstudio`, `llamacpp`, `vllm`, `qwen`, Claude), `EXTENDED_TASK_ROUTING`, `local_first`/`offline_only`, context budget trimming, usage tracking, and cooperative `/api/chat/cancel`.
+  - **M4 (`25d7be1`)**: Enforced Hinglish + Urdu spoken-language contract (`core/voice_router.py`, `core/voice_pipeline.py`), strict `hi-IN`/`ur-IN` SAPI female locale check, Edge/OpenAI TTS adapters, and turn-generation + AbortController barge-in cancellation.
+  - **M5 (`d0aafee`)**: Integrated VXE reactive stage, `AyatCore3D.tsx`, `ModestCompanionPortrait.tsx`, `SupportOrb.tsx`, zero-dep `MotionShell.tsx`, desktop `gui/companion_portrait.py` + `support_orb.py`, and `core/emotion_engine.py`.
+  - **M6 (`c312acb`)**: Migration 10 + 9-layer `core/memory_facade.py` with TF-IDF semantic retrieval, conflict/duplicate checks, Fernet encryption, export, and purge.
+  - **M7 (`4ba8615`)**: Recovered `core/plugin_catalog.py`, `plugins/companion_checkin.py`, `plugins/jarvis_status.py`, `agent_presence_board()`, `/api/plugins*`, and fixed `FastMCPDeprecationWarning`.
+  - **M8 (`ee6dc79`)**: Wired `permission_broker` + `event_bus` auditing across `actions/computer_control.py`, `actions/window_control.py`, `actions/browser_control.py`, `core/desktop_services.py`, and `core/desktop_browser.py`.
+  - **M9 (`b121aac`)**: Recovered `core/integrations/*`, Activepieces/Composio/Nango/OpenConnector registry, `deploy/`, `IntegrationsPanel.tsx`, `plugins/activepieces_gateway.py`, and 9 `/api/integrations*` routes.
+  - **M10–M11 (`89dd092`)**: Added AST dependency/orphan/broken-import scanner + 3-mode self-improvement gate (`core/self_engineering.py`), weekly research digest (`core/evolve/reporting.py`), and API endpoints.
+  - **M12 (`4170d92`)**: Unified PyQt6 HUD (`CommandCenterPage`, `OrganisationOfficePage`, `PluginsPage`, `WebOSPage`, 13 `gui/ops_pages.py` pages), Web OS (`CommandCenter`, `OrganisationOffice`, `OperationalPanels`, `SupportOrb`, `/api/desktop/status`, `/api/dev/session`, `/api/research*`), fixed React object child crash in `OsWorkspaces.tsx`, and recovered `packaging/` + `.github/workflows/windows-exe.yml`.
+  - **M13–M14**: Completed `docs/TEST_AND_VERIFICATION_MATRIX.md`, `docs/MIGRATION_AND_ROLLBACK.md`, `docs/CHANGELOG.md`, and final verification sweeps.
+- Verification observed on this Windows 11 host:
+  - `compileall` (0 errors), `npm --prefix dashboard/web run build` (2191 modules, 0 TS errors), `verify_push_ready.py` (`READY: verified for push`), `test_ayat_suite.py` (18/18), and 36 recovered/new verification & Playwright E2E scripts (`0 console/page errors`).
+  - Honest gaps recorded: `test_window_control.py` failed 3/21 checks (background foreground lock + single-monitor virtual bounds); host lacks `hi-IN`/`ur-IN` SAPI voice packs / VEXYL / Edge TTS so Hinglish TTS returns `NO_TTS_ENGINE`; PyInstaller Windows EXE smoke build (`packaging/build_windows.ps1`) was checked statically via `test_packaging_spec.py` but not built/launched interactively.
+- Next action: Optionally push `integration/ayat-mark-lviii-jarvis` to an authorized personal remote and run `.github/workflows/windows-exe.yml` + interactive hardware mic/speaker QA.

@@ -394,7 +394,7 @@ export const CommandCenter: React.FC<Props> = ({
           <div className="ayat-cc-cell-h">
             <Activity size={14} /> Recent activity
             <button type="button" className="ayat-linkish" onClick={() => onOpenWindow('logs', 'Logs & Activity Center')}>
-              Logs
+              Open Logs
             </button>
           </div>
           {!logs.length ? (
