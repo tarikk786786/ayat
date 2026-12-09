@@ -1,0 +1,51 @@
+# Build AYAT Windows onedir EXE on GitHub-hosted Windows runners.
+# Does not replace local WebView2 smoke — upload the artifact and run AYAT.exe on a desktop with WebView2 Runtime.
+
+name: windows-exe
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'packaging/**'
+      - 'main.py'
+      - 'gui/**'
+      - 'dashboard/static/os/**'
+      - '.github/workflows/windows-exe.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Python deps
+        run: |
+          python -m pip install --upgrade pip
+          if (Test-Path requirements.txt) { pip install -r requirements.txt }
+          pip install pyinstaller
+          pip install qtwebview2 || echo "qtwebview2 optional at build time"
+
+      - name: Build Web OS
+        working-directory: dashboard/web
+        run: |
+          npm ci
+          npm run build
+
+      - name: PyInstaller onedir
+        run: python -m PyInstaller packaging/ayat.spec --noconfirm
+
+      - name: Upload AYAT onedir
+        uses: actions/upload-artifact@v4
+        with:
+          name: AYAT-windows-onedir
+          path: dist/AYAT
+          if-no-files-found: error

@@ -208,6 +208,26 @@ Evidence via GitHub API `GET /repos/{owner}/{repo}` this session. Licence = API 
 
 
 
+
+## 9. Conversation-history companion / UI appendix (recovered links)
+
+These repos appeared in AYAT research/chat history beyond the original mandatory six + avatar leftovers. Status from GitHub API this pass where noted; otherwise **STUDY** until SPDX confirmed. AYAT does **not** replace its PyQt6 shell with Electron/Live2D-only stacks.
+
+| Repo | URL | Licence (API) | Decision | AYAT use |
+|---|---|---|---|---|
+| Open-LLM-VTuber | https://github.com/Open-LLM-VTuber/Open-LLM-VTuber | **NOASSERTION** / Other | **STUDY** voice+Live2D UX; do not vendor without licence clarity | Voice barge-in / avatar loop patterns vs ConversationPanel |
+| CapriCompanion | https://github.com/ACE07X/CapriCompanion | **MIT** | **STUDY** Windows local companion + approval-gated PC actions | EXE packaging / approval UX vs Terminal approved path |
+| companion-desktop | https://github.com/companion-lab/companion-desktop | **MIT** | **STUDY** VRM overlay + plugins/MCP | Overlay ideas vs gui Browser/Web OS Host — keep PyQt6 |
+| React Bits / Magic UI / Motion Primitives | (see §8) | MIT / Commons Clause on Bits | **ADAPT selected** (already) | MotionShell / ayat.css polish |
+| CopilotKit / React Flow / React Grid Layout | (see §8) | MIT | **STUDY** / selective | Agent graphs / workspace widgets — not required for CC v1 |
+| Live2D stack (pixi-live2d-display, CubismWebSamples, PPet, …) | various | mixed | **STUDY**; AYAT humanoid path is SVG/Three-VRM, not Live2D-default | Optional later surface |
+| UI kits (shadcn, Lobe UI, Assistant UI, Open WebUI, …) | various | mixed | **STUDY**; AYAT keeps bespoke emerald/champagne glass | Chat/layout patterns only |
+| Chart/desktop libs (recharts, xterm.js, dnd-kit, …) | various | mostly MIT | **STUDY** / adopt when a screen needs them | Terminal already custom; avoid drive-by deps |
+| FRIDAY-Voice-Assistant | https://github.com/Simanto101/FRIDAY-Voice-Assistant | **API inaccessible this session** | **STUDY** when grant available | Voice+avatar viz reference |
+
+**Rule:** History recovery does not force integration. Prefer MIT/Apache patterns; reject AGPL/unclear licence for vendoring; never swap AYAT backend for AIRI/Open-LLM-VTuber wholesale.
+
+
 ## Verification log (2026-12-09 Asia/Calcutta)
 
 Commands run on agent host (pass):

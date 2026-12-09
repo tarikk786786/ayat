@@ -16,3 +16,7 @@
 1. Build on Windows → `dist/AYAT/AYAT.exe`
 2. Double-click EXE (starts Qt shell + local dashboard; does **not** open Chrome as the shell)
 3. Optional: place redistributable `ayat.vrm` under `dashboard/static/os/avatars/`
+
+## CI
+
+GitHub Actions workflow `.github/workflows/windows-exe.yml` builds the onedir artifact on `windows-latest`. Download the artifact and run `AYAT.exe` on a machine with WebView2 Runtime to complete EXE-5 smoke.

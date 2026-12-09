@@ -31,7 +31,9 @@ def req1_reference_map() -> None:
     ):
         assert needle.lower() in text.lower(), needle
     assert "Verification log" in text or "verification log" in text.lower()
-    _ok("1 reference map covers mandatory repos")
+    assert "Conversation-history companion" in text or "Open-LLM-VTuber" in text
+    assert "CapriCompanion" in text or "companion-desktop" in text
+    _ok("1 reference map covers mandatory repos + history appendix")
 
 
 def req2_command_center() -> None:
