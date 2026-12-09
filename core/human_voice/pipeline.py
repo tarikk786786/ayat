@@ -134,9 +134,10 @@ def list_capability_map() -> dict[str, Any]:
             "microphone_input", "wake_word_optional", "vad_partial", "asr_whisper",
             "language_heuristic", "noise_browser_constraints",
         ],
+        "supported_spoken_languages": ["Hinglish", "Urdu"],
         "understanding": [
-            "intent_via_llm_or_local_companion", "hinglish_urdu_hindi_odia_heuristic",
-            "emotion_text_layers", "conversation_memory_partial",
+            "intent_via_llm_or_local_companion", "hinglish_urdu_code_switching",
+            "urdu_script_and_roman_urdu_cues", "emotion_text_layers", "conversation_memory_partial",
         ],
         "speaking": [
             "vexyl_sarvam_azure_sapi_ladder", "prosody_controls", "interrupt_partial",
