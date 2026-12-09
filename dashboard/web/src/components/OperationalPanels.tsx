@@ -1,0 +1,516 @@
+import React, { useCallback, useEffect, useState } from 'react'
+import { useAutoAnimate } from '@formkit/auto-animate/react'
+import { Brain, Eye, FlaskConical, Globe, Layers, RefreshCw, Search } from 'lucide-react'
+import { SupportOrb } from '../visual/SupportOrb'
+
+interface CommonProps {
+  authHeaders: () => HeadersInit
+  onError: (msg: string) => void
+  hasToken?: boolean
+}
+
+type Load = 'idle' | 'loading' | 'ready' | 'error' | 'auth'
+
+function Banner({ load, note }: { load: Load; note: string }) {
+  if (!note) return null
+  return (
+    <div
+      className={`ayat-cc-banner ${load === 'error' ? 'err' : 'warn'}`}
+      role="status"
+    >
+      {note}
+    </div>
+  )
+}
+
+export const BrainPanel: React.FC<CommonProps & { onOpenProviders?: () => void }> = ({
+  authHeaders,
+  onError,
+  hasToken,
+}) => {
+  const [load, setLoad] = useState<Load>('idle')
+  const [note, setNote] = useState('')
+  const [brain, setBrain] = useState<any>(null)
+  const [models, setModels] = useState<any>(null)
+  const [listRef] = useAutoAnimate()
+
+  const refresh = useCallback(async () => {
+    if (!hasToken) {
+      setLoad('auth')
+      setNote('Authenticate to load live brain / provider status.')
+      return
+    }
+    setLoad('loading')
+    setNote('')
+    try {
+      const [r1, r2] = await Promise.all([
+        fetch('/api/brain/status', { headers: authHeaders() }),
+        fetch('/api/models', { headers: authHeaders() }),
+      ])
+      if (r1.status === 401) {
+        setLoad('auth')
+        setNote('Unauthorized — paste bearer token in Settings or sign in via /login.')
+        return
+      }
+      if (!r1.ok) throw new Error(`Brain HTTP ${r1.status}`)
+      setBrain(await r1.json())
+      if (r2.ok) setModels(await r2.json())
+      setLoad('ready')
+    } catch (e: any) {
+      setLoad('error')
+      setNote(e.message)
+      onError(e.message)
+    }
+  }, [authHeaders, hasToken, onError])
+
+  useEffect(() => {
+    refresh()
+  }, [refresh])
+
+  return (
+    <div className="ayat-op">
+      <div className="ayat-cc-toolbar">
+        <div>
+          <h2 className="ayat-cc-title">
+            <Brain size={16} style={{ marginRight: 8, verticalAlign: -2 }} />
+            AI Brain &amp; providers
+          </h2>
+          <p className="ayat-cc-sub">Live orchestrator roles and configured providers — not demo tiles.</p>
+        </div>
+        <button type="button" className="ayat-btn" onClick={refresh}>
+          <RefreshCw size={14} /> Refresh
+        </button>
+      </div>
+      <Banner load={load} note={note || (load === 'loading' ? 'Loading brain status…' : '')} />
+      <div ref={listRef} className="ayat-cc-stack">
+        {(brain?.roles || []).map((r: any) => (
+          <div key={r.key || r.title} className="ayat-cc-row">
+            <div>
+              <div className="ayat-cc-row-title">{r.title || r.key}</div>
+              <div className="ayat-cc-row-meta">
+                {r.model} · {r.purpose}
+              </div>
+            </div>
+            <span style={{ color: r.state === 'READY' ? '#38B889' : '#D9A441', fontWeight: 700 }}>
+              {r.state || 'UNKNOWN'}
+            </span>
+          </div>
+        ))}
+        {load === 'ready' && !(brain?.roles || []).length && (
+          <p className="ayat-cc-empty">Brain returned no roles — check orchestrator configuration.</p>
+        )}
+      </div>
+      {models?.providers && (
+        <div style={{ marginTop: 14 }} className="ayat-cc-stack">
+          <div className="ayat-cc-cell-h">Providers</div>
+          {(models.providers || []).map((p: any) => (
+            <div key={p.name} className="ayat-cc-row">
+              <div className="ayat-cc-row-title">{p.name}</div>
+              <span style={{ color: p.configured ? '#38B889' : '#D9A441' }}>
+                {p.configured ? 'CONFIGURED' : 'UNCONFIGURED'}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export const SkillsPanel: React.FC<CommonProps & { hasToken?: boolean }> = ({
+  authHeaders,
+  onError,
+  hasToken,
+}) => {
+  const [load, setLoad] = useState<Load>('idle')
+  const [note, setNote] = useState('')
+  const [skills, setSkills] = useState<any[]>([])
+  const [name, setName] = useState('')
+  const [purpose, setPurpose] = useState('')
+  const [busy, setBusy] = useState('')
+  const [listRef] = useAutoAnimate()
+
+  const refresh = useCallback(async () => {
+    if (!hasToken) {
+      setLoad('auth')
+      setNote('Authenticate to inspect the skill registry.')
+      return
+    }
+    setLoad('loading')
+    try {
+      const r = await fetch('/api/skills', { headers: authHeaders() })
+      if (r.status === 401) {
+        setLoad('auth')
+        setNote('Unauthorized.')
+        return
+      }
+      if (!r.ok) throw new Error(`Skills HTTP ${r.status}`)
+      const d = await r.json()
+      setSkills(d.skills || [])
+      setLoad('ready')
+      setNote('')
+    } catch (e: any) {
+      setLoad('error')
+      setNote(e.message)
+      onError(e.message)
+    }
+  }, [authHeaders, hasToken, onError])
+
+  useEffect(() => {
+    refresh()
+  }, [refresh])
+
+  const createSkill = async () => {
+    if (!name.trim()) return
+    setBusy('create')
+    try {
+      const r = await fetch('/api/skills/create', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ name, purpose }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d.error || `Create HTTP ${r.status}`)
+      setName('')
+      setPurpose('')
+      await refresh()
+    } catch (e: any) {
+      onError(e.message)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const testSkill = async (slug: string) => {
+    setBusy(slug)
+    try {
+      const r = await fetch(`/api/skills/${encodeURIComponent(slug)}/test`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({}),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d.error || `Test HTTP ${r.status}`)
+      setNote(`Smoke ${slug}: ${d.status || d.result?.status || JSON.stringify(d).slice(0, 120)}`)
+      await refresh()
+    } catch (e: any) {
+      onError(e.message)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  return (
+    <div className="ayat-op">
+      <div className="ayat-cc-toolbar">
+        <div>
+          <h2 className="ayat-cc-title">
+            <Layers size={16} style={{ marginRight: 8, verticalAlign: -2 }} />
+            Skills &amp; actions
+          </h2>
+          <p className="ayat-cc-sub">Registry + honest smoke tests — never claims execution without a probe.</p>
+        </div>
+        <button type="button" className="ayat-btn" onClick={refresh}>
+          <RefreshCw size={14} /> Refresh
+        </button>
+      </div>
+      <Banner load={load} note={note || (load === 'loading' ? 'Loading skills…' : '')} />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Skill name"
+          style={{ width: 140, padding: 8, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}
+        />
+        <input
+          value={purpose}
+          onChange={(e) => setPurpose(e.target.value)}
+          placeholder="Purpose"
+          style={{ flex: 1, minWidth: 160, padding: 8, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}
+        />
+        <button type="button" className="ayat-btn ayat-btn-active" disabled={busy === 'create'} onClick={createSkill}>
+          {busy === 'create' ? 'Creating…' : 'Create'}
+        </button>
+      </div>
+      <div ref={listRef} className="ayat-cc-stack" style={{ maxHeight: 420, overflow: 'auto' }}>
+        {skills.filter((s) => s.name !== '_error').map((s) => (
+          <div key={s.name || s.slug} className="ayat-cc-row">
+            <div>
+              <div className="ayat-cc-row-title">
+                {s.name}{' '}
+                <span style={{ color: '#38B889', fontSize: 11 }}>({s.status || s.state || 'registered'})</span>
+              </div>
+              <div className="ayat-cc-row-meta">{s.purpose || s.description || ''}</div>
+            </div>
+            <button
+              type="button"
+              className="ayat-btn"
+              disabled={busy === (s.slug || s.name)}
+              onClick={() => testSkill(s.slug || s.name)}
+            >
+              <FlaskConical size={12} /> {busy === (s.slug || s.name) ? 'Testing…' : 'Test'}
+            </button>
+          </div>
+        ))}
+        {load === 'ready' && !skills.length && <p className="ayat-cc-empty">No skills under skills/.</p>}
+      </div>
+    </div>
+  )
+}
+
+export const DiscoverPanel: React.FC<CommonProps & { hasToken?: boolean }> = ({
+  authHeaders,
+  onError,
+  hasToken,
+}) => {
+  const [q, setQ] = useState('')
+  const [load, setLoad] = useState<Load>('idle')
+  const [note, setNote] = useState('')
+  const [data, setData] = useState<any>(null)
+
+  const run = async () => {
+    if (!q.trim()) return
+    if (!hasToken) {
+      setLoad('auth')
+      setNote('Authenticate before discovery.')
+      return
+    }
+    setLoad('loading')
+    setNote('Searching GitHub / capability sources…')
+    try {
+      const r = await fetch(`/api/discover?q=${encodeURIComponent(q)}&remote=true`, { headers: authHeaders() })
+      if (r.status === 401) {
+        setLoad('auth')
+        setNote('Unauthorized.')
+        return
+      }
+      if (!r.ok) throw new Error(`Discover HTTP ${r.status}`)
+      setData(await r.json())
+      setLoad('ready')
+      setNote('')
+    } catch (e: any) {
+      setLoad('error')
+      setNote(e.message)
+      onError(e.message)
+    }
+  }
+
+  return (
+    <div className="ayat-op">
+      <div className="ayat-cc-toolbar">
+        <div>
+          <h2 className="ayat-cc-title">
+            <Search size={16} style={{ marginRight: 8, verticalAlign: -2 }} />
+            Discover
+          </h2>
+          <p className="ayat-cc-sub">Multi-source capability discovery against live APIs.</p>
+        </div>
+      </div>
+      <Banner load={load} note={note} />
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && run()}
+          placeholder="Search GitHub, PyPI, npm, Hugging Face…"
+          style={{ flex: 1, padding: 8, borderRadius: 6, border: '1px solid rgba(197,164,109,0.3)', background: '#171A1E', color: '#F7F2E7' }}
+        />
+        <button type="button" className="ayat-btn ayat-btn-active" onClick={run} disabled={load === 'loading'}>
+          {load === 'loading' ? 'Searching…' : 'Discover'}
+        </button>
+      </div>
+      {load === 'ready' && data && (
+        <pre className="ayat-cc-pre" style={{ maxHeight: 360 }}>
+          {JSON.stringify(data, null, 2)}
+        </pre>
+      )}
+      {load === 'idle' && <p className="ayat-cc-empty">Enter a query to discover capabilities.</p>}
+    </div>
+  )
+}
+
+export const PerceptionPanel: React.FC<CommonProps & { hasToken?: boolean }> = ({
+  authHeaders,
+  onError,
+  hasToken,
+}) => {
+  const [load, setLoad] = useState<Load>('idle')
+  const [note, setNote] = useState('')
+  const [cam, setCam] = useState<any>(null)
+  const [audio, setAudio] = useState<any>(null)
+  const [obs, setObs] = useState<any>(null)
+
+  const refresh = useCallback(async () => {
+    if (!hasToken) {
+      setLoad('auth')
+      setNote('Authenticate for perception / observability snapshots.')
+      return
+    }
+    setLoad('loading')
+    try {
+      const hdr = authHeaders()
+      const [a, o] = await Promise.all([
+        fetch('/api/audio/status', { headers: hdr }).catch(() => null),
+        fetch('/api/observability/system', { headers: hdr }).catch(() => null),
+      ])
+      if (a && a.status === 401) {
+        setLoad('auth')
+        setNote('Unauthorized.')
+        return
+      }
+      if (a && a.ok) setAudio(await a.json())
+      else setAudio({ ok: false, note: a ? `audio HTTP ${a.status}` : 'audio endpoint unavailable' })
+      if (o && o.ok) setObs(await o.json())
+      setCam({
+        ok: false,
+        note: 'Camera stream is owned by the desktop HUD (Qt). Web Perception reports device/API honesty only — no fake LIVE feed.',
+      })
+      setLoad('ready')
+      setNote('')
+    } catch (e: any) {
+      setLoad('error')
+      setNote(e.message)
+      onError(e.message)
+    }
+  }, [authHeaders, hasToken, onError])
+
+  useEffect(() => {
+    refresh()
+  }, [refresh])
+
+  return (
+    <div className="ayat-op">
+      <div className="ayat-cc-toolbar">
+        <div>
+          <h2 className="ayat-cc-title">
+            <Eye size={16} style={{ marginRight: 8, verticalAlign: -2 }} />
+            Perception
+          </h2>
+          <p className="ayat-cc-sub">Camera / mic / system senses — honest unavailable states when sensors are not web-bound.</p>
+        </div>
+        <button type="button" className="ayat-btn" onClick={refresh}>
+          <RefreshCw size={14} /> Refresh
+        </button>
+      </div>
+      <Banner load={load} note={note || (load === 'loading' ? 'Probing sensors…' : '')} />
+      <div className="ayat-cc-stack">
+        <div className="ayat-cc-row">
+          <div>
+            <div className="ayat-cc-row-title">Camera</div>
+            <div className="ayat-cc-row-meta">{cam?.note || '—'}</div>
+          </div>
+          <span style={{ color: '#D9A441' }}>DESKTOP-OWNED</span>
+        </div>
+        <div className="ayat-cc-row">
+          <div>
+            <div className="ayat-cc-row-title">Audio devices</div>
+            <div className="ayat-cc-row-meta">
+              {audio
+                ? `inputs ${audio.inputs?.length ?? audio.audio_devices?.inputs?.length ?? '—'} · outputs ${audio.outputs?.length ?? audio.audio_devices?.outputs?.length ?? '—'}`
+                : '—'}
+            </div>
+          </div>
+          <span style={{ color: audio?.ok === false ? '#D9A441' : '#38B889' }}>
+            {audio?.ok === false ? 'PARTIAL' : load === 'ready' ? 'PROBED' : '…'}
+          </span>
+        </div>
+        {obs && (
+          <pre className="ayat-cc-pre" style={{ maxHeight: 220 }}>
+            {JSON.stringify(obs, null, 2).slice(0, 1800)}
+          </pre>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export const BrowserPanel: React.FC<CommonProps & { hasToken?: boolean }> = ({
+  authHeaders,
+  onError,
+  hasToken,
+}) => {
+  const [url, setUrl] = useState('https://example.com')
+  const [load, setLoad] = useState<Load>('idle')
+  const [desktop, setDesktop] = useState<any>(null)
+  const [note, setNote] = useState('')
+
+  const refresh = useCallback(async () => {
+    if (!hasToken) {
+      setLoad('auth')
+      setNote('Authenticate to read desktop browser engine status.')
+      return
+    }
+    setLoad('loading')
+    try {
+      const r = await fetch('/api/desktop/status', { headers: authHeaders() })
+      if (r.status === 401) {
+        setLoad('auth')
+        setNote('Unauthorized.')
+        return
+      }
+      if (!r.ok) throw new Error(`Desktop status HTTP ${r.status}`)
+      setDesktop(await r.json())
+      setLoad('ready')
+      setNote('')
+    } catch (e: any) {
+      setLoad('error')
+      setNote(e.message)
+      onError(e.message)
+    }
+  }, [authHeaders, hasToken, onError])
+
+  useEffect(() => {
+    refresh()
+  }, [refresh])
+
+  const openExternal = () => {
+    const u = url.includes('://') ? url : `https://${url}`
+    window.open(u, '_blank', 'noopener,noreferrer')
+  }
+
+  return (
+    <div className="ayat-op">
+      <div className="ayat-cc-toolbar">
+        <div>
+          <h2 className="ayat-cc-title">
+            <Globe size={16} style={{ marginRight: 8, verticalAlign: -2 }} />
+            Browser
+          </h2>
+          <p className="ayat-cc-sub">
+            Web OS mirrors desktop WebView2 honesty. Embedded browser lives in the EXE Built-in Browser page — Playwright stays automation-only.
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <SupportOrb state={desktop?.browser?.ok ? 'listening' : 'idle'} size={48} label="Browser engine" />
+          <button type="button" className="ayat-btn" onClick={refresh}>
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </div>
+      </div>
+      <Banner load={load} note={note} />
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        <input
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          style={{ flex: 1, padding: 8, borderRadius: 6, border: '1px solid rgba(197,164,109,0.3)', background: '#171A1E', color: '#F7F2E7' }}
+        />
+        <button type="button" className="ayat-btn ayat-btn-active" onClick={openExternal}>
+          Open external
+        </button>
+      </div>
+      <div className="ayat-cc-stack">
+        <div className="ayat-cc-row">
+          <div className="ayat-cc-row-title">Engine</div>
+          <span style={{ color: desktop?.browser?.ok ? '#38B889' : '#D9A441' }}>
+            {desktop?.browser?.status || 'UNKNOWN'} · {desktop?.browser?.engine || 'none'}
+          </span>
+        </div>
+        <p className="ayat-cc-empty">{desktop?.browser?.note || desktop?.note || '—'}</p>
+        <div className="ayat-cc-row">
+          <div className="ayat-cc-row-title">Playwright automation</div>
+          <span>{desktop?.playwright_automation?.status || '—'}</span>
+        </div>
+      </div>
+    </div>
+  )
+}

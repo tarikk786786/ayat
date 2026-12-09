@@ -136,8 +136,16 @@ export const VoiceStudioPanel: React.FC<
       const d = await r.json()
       setSynthResult(d)
       if (d.ok && d.audio_b64) {
-        const a = new Audio(`data:audio/wav;base64,${d.audio_b64}`)
+        const fmt = String(d.format || 'wav').toLowerCase()
+        const mime = fmt.includes('mp3') || fmt.includes('mpeg')
+          ? 'audio/mpeg'
+          : fmt.includes('ogg')
+            ? 'audio/ogg'
+            : 'audio/wav'
+        const a = new Audio(`data:${mime};base64,${d.audio_b64}`)
         await a.play()
+      } else {
+        onError(d.error || 'No audio returned — install edge-tts or set OPENAI_API_KEY')
       }
     } catch (e: any) {
       onError(e.message)
@@ -193,7 +201,10 @@ export const VoiceStudioPanel: React.FC<
         <label style={{ fontSize: 11, color: '#C7C0B0' }}>
           Voice Profile
           <select value={preferredVoice} onChange={(e) => setPreferredVoice(e.target.value)} style={{ width: '100%', marginTop: 4, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}>
-            <option value="">Auto (Divya / Zainab)</option>
+            <option value="">Auto (human neural ladder)</option>
+            <option value="edge">Edge Neural Swara / Neerja (free)</option>
+            <option value="nova">OpenAI Nova (ChatGPT voice)</option>
+            <option value="shimmer">OpenAI Shimmer</option>
             <option value="vexyl_divya">VEXYL Divya (Hindi/Hinglish)</option>
             <option value="vexyl_zainab">VEXYL Zainab (Urdu)</option>
             <option value="simran">Sarvam Simran</option>
@@ -265,13 +276,15 @@ export const VoiceStudioPanel: React.FC<
           <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>
             <b style={{ color: '#C5A46D' }}>STT &amp; VAD</b>
             <div>Faster-Whisper: {diag.stt_engines?.faster_whisper?.installed ? 'INSTALLED' : 'NOT INSTALLED'}</div>
-            <div>Silero VAD: {diag.stt_engines?.silero_vad?.installed ? 'PACKAGE PRESENT' : 'NOT INSTALLED'} · enable with AYAT_SILERO_VAD=1</div>
-            <div>Web mic: MediaRecorder → server Whisper</div>
+            <div>OpenAI Whisper API: {diag.stt_engines?.openai_whisper_api?.configured ? 'CONFIGURED' : 'NO KEY'}</div>
+            <div>Silero VAD: {diag.stt_engines?.silero_vad?.installed ? 'PACKAGE PRESENT' : 'NOT INSTALLED'}</div>
+            <div>Listen: Web Speech (live) → Whisper / OpenAI</div>
           </div>
           <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>
-            <b style={{ color: '#C5A46D' }}>Audio Hardware</b>
-            <div>Inputs: {diag.audio_devices?.inputs?.length || 0} · Outputs: {diag.audio_devices?.outputs?.length || 0}</div>
-            <div>Windows SAPI: {diag.windows_sapi?.available ? 'AVAILABLE' : 'N/A'}</div>
+            <b style={{ color: '#C5A46D' }}>Human Neural TTS</b>
+            <div>Edge TTS: <span style={{ color: diag.neural_tts?.edge_tts?.installed ? '#38B889' : '#D9A441' }}>{diag.neural_tts?.edge_tts?.installed ? 'READY' : 'INSTALL edge-tts'}</span></div>
+            <div>OpenAI TTS: {diag.neural_tts?.openai_tts?.configured ? 'READY' : 'NO KEY'}</div>
+            <div>SAPI: last-resort only ({diag.windows_sapi?.available ? 'available' : 'n/a'})</div>
           </div>
         </div>
       )}

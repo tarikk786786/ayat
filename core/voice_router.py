@@ -28,6 +28,8 @@ class VoiceProfile:
 VOICE_CATALOG: tuple[VoiceProfile, ...] = (
     VoiceProfile("vexyl_divya", "VEXYL-TTS (Indic-Parler)", "Divya", ("Hinglish", "Hindi", "Indian English"), False, True, "Primary self-hosted Hindi/Hinglish female voice (warm / default)"),
     VoiceProfile("vexyl_zainab", "VEXYL-TTS (Indic-Parler)", "Zainab", ("Indian Urdu",), True, True, "Primary self-hosted Urdu female voice (warm / default)"),
+    VoiceProfile("edge", "Microsoft Edge Neural TTS", "hi-IN-SwaraNeural", ("Hinglish", "Hindi", "Indian English", "Indian Urdu"), True, False, "Free human neural TTS via edge-tts — preferred over Windows SAPI"),
+    VoiceProfile("nova", "OpenAI TTS", "nova", ("Hinglish", "Hindi", "Indian English", "Indian Urdu"), True, False, "ChatGPT-class neural speech (OPENAI_API_KEY) — gpt-4o-mini-tts / tts-1-hd"),
     VoiceProfile("simran", "Sarvam Bulbul V4 Flash", "simran_enhi_companion", ("Hinglish", "Hindi", "Indian English"), False, False, "Cloud Hinglish companion fallback (SARVAM_API_KEY)"),
     VoiceProfile("ishita", "Sarvam Bulbul V4 Flash", "ishita_enhi_companion", ("Hinglish", "Hindi", "Indian English"), False, False, "Alternative Hinglish companion voice (API key required)"),
     VoiceProfile("gul", "Microsoft Azure Neural TTS", "ur-IN-GulNeural", ("Indian Urdu",), True, False, "Primary Indian Urdu female voice (500K chars/mo F0 free tier)"),

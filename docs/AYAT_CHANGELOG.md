@@ -1,5 +1,19 @@
 # AYAT Changelog
 
+## Unreleased — Human listen / speak fix (web + EXE) (2026-12-09, Asia/Calcutta)
+
+### Fixed
+- Speak path no longer dies on Sarvam/Azure dict payloads or silent VEXYL offline → robotic SAPI-only
+- Dashboard audio playback now respects `mp3`/`wav` MIME from `/api/voice/synthesize`
+- Desktop Voice page preview uses the same neural ladder as WebView (not pyttsx3)
+
+### Added
+- `providers/tts_edge.py` — free Microsoft Edge neural Indian female voices (`hi-IN-SwaraNeural`, …)
+- `providers/tts_openai.py` — OpenAI/ChatGPT-class TTS (`nova`/`shimmer`) + Whisper API STT fallback
+- Conversation mic: Chrome/Edge **Web Speech** live listen + MediaRecorder → Whisper/OpenAI backup
+- Speak ladder: VEXYL → Sarvam → Azure → OpenAI → **Edge neural** → SAPI last resort
+- `edge-tts` in `requirements.txt`; suite `tools/test_human_neural_voice.py`
+
 ## Unreleased — Premium motion (web + EXE) (2026-12-09, Asia/Calcutta)
 
 ### Added

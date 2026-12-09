@@ -61,6 +61,22 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, onError }) =>
   const selectedAgent = agents.find((a) => a.id === selected) || null
   const agentTasks = tasks.filter((t) => String(t.agent_id).toUpperCase() === String(selected || '').toUpperCase())
 
+  const kanban = useMemo(() => {
+    const cols: { id: string; title: string; match: (s: string) => boolean }[] = [
+      { id: 'todo', title: 'Queued', match: (s) => !s || s.includes('PEND') || s.includes('QUEUED') || s === 'IDLE' || s.includes('CREATED') },
+      { id: 'run', title: 'Working', match: (s) => s.includes('RUN') || s.includes('ACTIVE') || s.includes('PROGRESS') },
+      { id: 'wait', title: 'Waiting / Approval', match: (s) => s.includes('WAIT') || s.includes('APPROVAL') || s.includes('BLOCK') },
+      { id: 'done', title: 'Done', match: (s) => s.includes('DONE') || s.includes('COMPLETE') || s.includes('OK') || s.includes('SUCCESS') },
+    ]
+    const buckets: Record<string, any[]> = { todo: [], run: [], wait: [], done: [], other: [] }
+    for (const t of tasks) {
+      const s = String(t.status || '').toUpperCase()
+      const col = cols.find((c) => c.match(s))
+      buckets[col ? col.id : 'other'].push(t)
+    }
+    return { cols, buckets }
+  }, [tasks])
+
   const dispatch = async () => {
     if (!title.trim()) return
     setBusy(true)
@@ -283,6 +299,33 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, onError }) =>
           </div>
         </section>
       </div>
+
+      <section className="ayat-card ayat-glass" style={{ marginTop: 12 }}>
+        <div className="ayat-cc-cell-h">Organisation kanban</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+          {kanban.cols.map((col) => (
+            <div key={col.id} style={{ background: '#12151A', borderRadius: 8, padding: 8, border: '1px solid rgba(197,164,109,0.18)', minHeight: 120 }}>
+              <div style={{ fontSize: 11, color: '#C5A46D', fontWeight: 700, marginBottom: 8 }}>
+                {col.title} · {kanban.buckets[col.id].length}
+              </div>
+              <div style={{ display: 'grid', gap: 6 }}>
+                {kanban.buckets[col.id].slice(0, 8).map((t) => (
+                  <div key={t.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(197,164,109,0.15)' }}>
+                    <div style={{ fontSize: 12, fontWeight: 600 }}>{t.title}</div>
+                    <div style={{ fontSize: 10, color: '#8E9994' }}>{t.agent_id} · {t.status}</div>
+                    {String(t.status || '').toUpperCase().includes('APPROVAL') && (
+                      <button type="button" className="ayat-btn ayat-btn-active" style={{ marginTop: 6 }} onClick={() => approve(t.id)}>
+                        <Check size={11} /> Approve
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {!kanban.buckets[col.id].length && <p className="ayat-cc-empty">Empty</p>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }

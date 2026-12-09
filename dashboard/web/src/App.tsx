@@ -11,6 +11,13 @@ import { ConversationPanel } from './components/ConversationPanel'
 import { EvolvePanel } from './components/EvolvePanel'
 import { OrganisationOffice } from './components/OrganisationOffice'
 import {
+  BrainPanel,
+  BrowserPanel,
+  DiscoverPanel,
+  PerceptionPanel,
+  SkillsPanel,
+} from './components/OperationalPanels'
+import {
   AgentsTasksPanel,
   FileManagerPanel,
   McpAutomationsPanel,
@@ -42,7 +49,7 @@ import {
   Terminal,
 } from 'lucide-react'
 
-type Section = 'core' | 'office' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'settings'
+type Section = 'core' | 'office' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'browser' | 'perception' | 'settings'
 type AppWinId = 'terminal' | 'news' | 'logs' | 'devices' | 'backend_intel' | 'notifications' | 'music' | 'smarthome' | 'marketplace' | 'cap_center'
 
 const LAYOUT_KEY = 'ayat_os_windows_v1'
@@ -58,14 +65,7 @@ export function App() {
   const [reducedMotion, setReducedMotion] = useState<boolean>(false)
   const [force2D, setForce2D] = useState<boolean>(false)
   const [health, setHealth] = useState<{ ok: boolean; product?: string; creator?: string } | null>(null)
-  const [searchQ, setSearchQ] = useState('')
   const [token, setToken] = useState(() => sessionStorage.getItem('ayat_token') || sessionStorage.getItem('jarvis_token') || '')
-  const [brainData, setBrainData] = useState<any>(null)
-  const [modelsData, setModelsData] = useState<any>(null)
-  const [skillsData, setSkillsData] = useState<any>(null)
-  const [newSkillName, setNewSkillName] = useState('')
-  const [newSkillPurpose, setNewSkillPurpose] = useState('')
-  const [discoverData, setDiscoverData] = useState<any>(null)
   const [errorMsg, setErrorMsg] = useState('')
 
   // Voice settings shared with ConversationPanel
@@ -207,46 +207,6 @@ export function App() {
     setWindows((prev) => prev.map((w) => (w.id === id ? { ...w, z } : w)))
   }
 
-  const loadBrain = async () => {
-    setErrorMsg('')
-    try {
-      const [r1, r2] = await Promise.all([
-        fetch('/api/brain/status', { headers: authHeaders() }),
-        fetch('/api/models', { headers: authHeaders() }),
-      ])
-      if (!r1.ok) throw new Error(`HTTP ${r1.status} — sign in via /login or paste bearer token in Settings`)
-      setBrainData(await r1.json())
-      if (r2.ok) setModelsData(await r2.json())
-    } catch (e: any) {
-      setErrorMsg(e.message)
-    }
-  }
-
-  const loadSkills = async () => {
-    setErrorMsg('')
-    try {
-      const r = await fetch('/api/skills', { headers: authHeaders() })
-      if (!r.ok) throw new Error(`HTTP ${r.status} — authentication required`)
-      setSkillsData(await r.json())
-    } catch (e: any) {
-      setErrorMsg(e.message)
-    }
-  }
-
-  const createNewSkill = async () => {
-    if (!newSkillName.trim() || !newSkillPurpose.trim()) return
-    const r = await fetch('/api/skills/create', {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ name: newSkillName, purpose: newSkillPurpose }),
-    })
-    if (r.ok) {
-      setNewSkillName('')
-      setNewSkillPurpose('')
-      loadSkills()
-    }
-  }
-
   const runTerminal = async () => {
     if (!termCmd.trim()) return
     setAyatState('executing')
@@ -322,21 +282,6 @@ export function App() {
     if (r.ok) loadDevices()
   }
 
-  const runDiscovery = async () => {
-    if (!searchQ.trim()) return
-    setAyatState('executing')
-    setErrorMsg('')
-    try {
-      const r = await fetch(`/api/discover?q=${encodeURIComponent(searchQ)}&remote=true`, { headers: authHeaders() })
-      if (!r.ok) throw new Error(`HTTP ${r.status} — authentication required`)
-      setDiscoverData(await r.json())
-      setAyatState('completed')
-    } catch (e: any) {
-      setErrorMsg(e.message)
-      setAyatState('error')
-    }
-  }
-
   const navGroups: { label: string; items: { id: Section; label: string; icon: React.ReactNode }[] }[] = [
     {
       label: 'Home',
@@ -366,6 +311,8 @@ export function App() {
     {
       label: 'System',
       items: [
+        { id: 'browser', label: 'Browser', icon: <Globe size={14} /> },
+        { id: 'perception', label: 'Perception', icon: <Compass size={14} /> },
         { id: 'files', label: 'Files', icon: <FolderOpen size={14} /> },
         { id: 'settings', label: 'Settings', icon: <Settings size={14} /> },
       ],
@@ -417,8 +364,6 @@ export function App() {
                 key={it.id}
                 onClick={() => {
                   setSection(it.id)
-                  if (it.id === 'brain') loadBrain()
-                  if (it.id === 'skills') loadSkills()
                 }}
                 className={`ayat-btn ${section === it.id ? 'ayat-btn-active' : ''}`}
               >
@@ -487,8 +432,6 @@ export function App() {
               onError={setErrorMsg}
               onOpenSection={(id) => {
                 setSection(id as Section)
-                if (id === 'brain') loadBrain()
-                if (id === 'skills') loadSkills()
               }}
               onOpenWindow={openWindow}
               companion={
@@ -537,27 +480,7 @@ export function App() {
           {section === 'office' && <OrganisationOffice authHeaders={authHeaders} onError={setErrorMsg} />}
 
           {section === 'brain' && (
-            <div style={{ display: 'grid', gap: 10 }}>
-              <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>8-Brain Cognitive Orchestrator &amp; Providers</h2>
-              {!brainData ? <p style={{ fontSize: 12, color: '#8E9994' }}>Click AI Brain after authenticating to load live brain status.</p> : (
-                <div style={{ display: 'grid', gap: 8 }}>
-                  {(brainData.roles || []).map((r: any) => (
-                    <div key={r.key} style={{ padding: 10, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(197,164,109,0.2)', display: 'flex', justifyContent: 'space-between' }}>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>{r.title}</div>
-                        <div style={{ fontSize: 11, color: '#8E9994' }}>{r.model} · {r.purpose}</div>
-                      </div>
-                      <span style={{ fontSize: 11, color: r.state === 'READY' ? '#38B889' : '#D9A441' }}>{r.state}</span>
-                    </div>
-                  ))}
-                  {modelsData?.providers && (
-                    <div style={{ marginTop: 6, fontSize: 11, color: '#C7C0B0' }}>
-                      <b>Providers:</b> {(modelsData.providers || []).map((p: any) => `${p.name} (${p.configured ? 'Configured' : 'Unconfigured'})`).join(' · ')}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            <BrainPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
           )}
 
           {section === 'voice' && (
@@ -578,39 +501,17 @@ export function App() {
           {section === 'evolve' && <EvolvePanel authHeaders={authHeaders} onError={setErrorMsg} />}
           {section === 'mcp' && <McpAutomationsPanel authHeaders={authHeaders} onError={setErrorMsg} />}
           {section === 'files' && <FileManagerPanel authHeaders={authHeaders} onError={setErrorMsg} />}
-
           {section === 'skills' && (
-            <div style={{ display: 'grid', gap: 10 }}>
-              <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Skill Registry &amp; Sandbox Factory</h2>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <input value={newSkillName} onChange={(e) => setNewSkillName(e.target.value)} placeholder="Skill name..." style={{ width: 140, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
-                <input value={newSkillPurpose} onChange={(e) => setNewSkillPurpose(e.target.value)} placeholder="Purpose..." style={{ flex: 1, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
-                <button onClick={createNewSkill} style={{ padding: '6px 12px', borderRadius: 6, background: '#38B889', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Create Skill</button>
-              </div>
-              {!skillsData ? <p style={{ fontSize: 12, color: '#8E9994' }}>Authenticate to inspect registered skills.</p> : (
-                <div style={{ display: 'grid', gap: 8, maxHeight: 290, overflowY: 'auto' }}>
-                  {(skillsData.skills || []).map((s: any) => (
-                    <div key={s.name} style={{ padding: 10, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(197,164,109,0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>{s.name} <span style={{ color: '#38B889', fontSize: 11 }}>({s.status})</span></div>
-                        <div style={{ fontSize: 11, color: '#8E9994' }}>{s.purpose}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <SkillsPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
           )}
-
           {section === 'discovery' && (
-            <div>
-              <h2 style={{ margin: '0 0 10px', color: '#C5A46D', fontSize: 16 }}>Multi-Source Capability Discovery</h2>
-              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                <input value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Search GitHub, PyPI, npm, Hugging Face..." style={{ flex: 1, padding: 8, borderRadius: 6, border: '1px solid rgba(197,164,109,0.3)', background: '#171A1E', color: '#F7F2E7' }} />
-                <button onClick={runDiscovery} style={{ padding: '8px 14px', borderRadius: 6, border: 'none', background: '#C5A46D', color: '#171A1E', fontWeight: 700, cursor: 'pointer' }}>Discover</button>
-              </div>
-              {discoverData && <pre style={{ fontSize: 11, background: '#171A1E', padding: 10, borderRadius: 6, maxHeight: 280, overflow: 'auto' }}>{JSON.stringify(discoverData, null, 2)}</pre>}
-            </div>
+            <DiscoverPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
+          )}
+          {section === 'browser' && (
+            <BrowserPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
+          )}
+          {section === 'perception' && (
+            <PerceptionPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
           )}
 
           {section === 'settings' && (

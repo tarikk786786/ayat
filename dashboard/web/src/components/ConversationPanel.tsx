@@ -38,9 +38,19 @@ export const ConversationPanel: React.FC<Props> = ({
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const mediaStreamRef = useRef<MediaStream | null>(null)
   const audioContextRef = useRef<AudioContext | null>(null)
+  const recognitionRef = useRef<any>(null)
   const micRafRef = useRef<number | null>(null)
   const audioChunksRef = useRef<Blob[]>([])
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const webSpeechFinalRef = useRef('')
+
+  const audioMimeFromFormat = (fmt?: string) => {
+    const f = String(fmt || 'wav').toLowerCase()
+    if (f.includes('mp3') || f.includes('mpeg')) return 'audio/mpeg'
+    if (f.includes('ogg')) return 'audio/ogg'
+    if (f.includes('webm')) return 'audio/webm'
+    return 'audio/wav'
+  }
 
   const loadConversations = async () => {
     try {
@@ -122,11 +132,16 @@ export const ConversationPanel: React.FC<Props> = ({
       }
       const d = await r.json()
       if (!d.ok || !d.audio_b64) {
+        onError(d.error || 'Voice engine produced no audio. Install edge-tts or set OPENAI_API_KEY.')
         onStateChange('idle')
         return
       }
-      const audio = new Audio(`data:audio/wav;base64,${d.audio_b64}`)
+      const audio = new Audio(`data:${audioMimeFromFormat(d.format)};base64,${d.audio_b64}`)
       audioRef.current = audio
+      if (d.fallback && d.note) {
+        // Soft note only — do not block playback.
+        console.info('[AYAT voice]', d.engine, d.note)
+      }
 
       // Real-time WebAudio analyser for lip-sync amplitude
       try {
@@ -207,6 +222,7 @@ export const ConversationPanel: React.FC<Props> = ({
 
   const toggleMic = async () => {
     if (micActive) {
+      try { recognitionRef.current?.stop?.() } catch {}
       const recorder = mediaRecorderRef.current
       if (recorder && recorder.state !== 'inactive') recorder.stop()
       return
@@ -214,8 +230,218 @@ export const ConversationPanel: React.FC<Props> = ({
 
     // Barge-in: stop AYAT speaking immediately when Tarik activates mic.
     stopAudioPlayback()
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      onError('This browser cannot capture microphone audio for multilingual recognition. Use the AYAT dashboard in current Chrome or Edge over HTTPS/localhost.')
+    onError('')
+    webSpeechFinalRef.current = ''
+
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    const canWebSpeech = typeof SpeechRec === 'function'
+    const canMedia = Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== 'undefined'
+    if (!canWebSpeech && !canMedia) {
+      onError('This browser cannot capture microphone audio. Use Chrome or Edge (AYAT.exe WebView2) over HTTPS/localhost.')
+      return
+    }
+
+    const finishWithTranscript = async (transcript: string, engineNote: string) => {
+      const text = transcript.trim()
+      if (!text) return false
+      setLiveTranscript(`${engineNote}: ${text}`)
+      setMicActive(false)
+      onAudioLevel(0)
+      await sendMessage(text)
+      setLiveTranscript('')
+      return true
+    }
+
+    // Fast path: Chrome/Edge Web Speech (Google / system speech services) — works
+    // even when local Whisper is missing. MediaRecorder+server is the backup.
+    if (canWebSpeech) {
+      try {
+        const recognition = new SpeechRec()
+        recognitionRef.current = recognition
+        recognition.continuous = false
+        recognition.interimResults = true
+        recognition.maxAlternatives = 3
+        // Prefer Hindi for Hinglish; fall back to Indian English on error.
+        recognition.lang = 'hi-IN'
+        let settled = false
+
+        const stopAll = () => {
+          try { recognition.stop() } catch {}
+          recognitionRef.current = null
+          if (micRafRef.current !== null) {
+            cancelAnimationFrame(micRafRef.current)
+            micRafRef.current = null
+          }
+          mediaStreamRef.current?.getTracks().forEach((t) => t.stop())
+          mediaStreamRef.current = null
+          audioContextRef.current?.close().catch(() => {})
+          audioContextRef.current = null
+          if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+            try { mediaRecorderRef.current.stop() } catch {}
+          }
+          mediaRecorderRef.current = null
+          setMicActive(false)
+          onAudioLevel(0)
+        }
+
+        recognition.onresult = (event: any) => {
+          let interim = ''
+          let finalText = webSpeechFinalRef.current
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const piece = event.results[i][0]?.transcript || ''
+            if (event.results[i].isFinal) finalText += `${piece} `
+            else interim += piece
+          }
+          webSpeechFinalRef.current = finalText
+          setLiveTranscript((finalText || interim || 'Listening…').trim())
+        }
+
+        recognition.onerror = (event: any) => {
+          // network / language / no-speech → fall through to MediaRecorder path
+          if (settled) return
+          if (event?.error === 'not-allowed') {
+            settled = true
+            stopAll()
+            onStateChange('idle')
+            onError('Microphone permission was denied. Allow microphone access for AYAT.')
+          }
+        }
+
+        recognition.onend = async () => {
+          if (settled) return
+          const text = webSpeechFinalRef.current.trim()
+          if (text) {
+            settled = true
+            stopAll()
+            await finishWithTranscript(text, 'Live listen')
+            return
+          }
+          // No Web Speech transcript — if MediaRecorder is still running it will
+          // submit the blob; otherwise report honestly.
+          if (!mediaRecorderRef.current || mediaRecorderRef.current.state === 'inactive') {
+            settled = true
+            stopAll()
+            onStateChange('idle')
+            onError('I could not hear a clear sentence. Tap the mic and speak a little closer.')
+          }
+        }
+
+        setMicActive(true)
+        setLiveTranscript('Listening… Hindi / Hinglish / Urdu / English')
+        onStateChange('listening')
+        recognition.start()
+
+        // Parallel level meter + MediaRecorder backup for Whisper/OpenAI STT
+        if (canMedia) {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                channelCount: 1,
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+              },
+            })
+            mediaStreamRef.current = stream
+            const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+              ? 'audio/webm;codecs=opus'
+              : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '')
+            const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+            mediaRecorderRef.current = recorder
+            audioChunksRef.current = []
+
+            const context = new AudioContext()
+            audioContextRef.current = context
+            await context.resume()
+            const source = context.createMediaStreamSource(stream)
+            const analyser = context.createAnalyser()
+            analyser.fftSize = 2048
+            source.connect(analyser)
+            const samples = new Uint8Array(analyser.fftSize)
+            let speechStartedAt = 0
+            let lastSpeechAt = 0
+            const recordingStartedAt = performance.now()
+
+            const transcribeBlob = async (blob: Blob) => {
+              if (settled) return
+              if (webSpeechFinalRef.current.trim()) return
+              if (blob.size < 1200) return
+              settled = true
+              stopAll()
+              setLiveTranscript('Recognising with server Whisper…')
+              onStateChange('thinking')
+              try {
+                const dataUrl = await new Promise<string>((resolve, reject) => {
+                  const reader = new FileReader()
+                  reader.onload = () => resolve(String(reader.result || ''))
+                  reader.onerror = () => reject(new Error('Could not read microphone recording'))
+                  reader.readAsDataURL(blob)
+                })
+                const response = await fetch('/api/voice/transcribe', {
+                  method: 'POST',
+                  headers: authHeaders(),
+                  body: JSON.stringify({ audio_b64: dataUrl, language: 'auto' }),
+                })
+                if (!response.ok) throw new Error(`Speech recognition HTTP ${response.status}`)
+                const result = await response.json()
+                const transcript = String(result.text || '').trim()
+                if (!result.ok || !transcript) {
+                  throw new Error(result.error || 'No clear speech detected.')
+                }
+                await finishWithTranscript(transcript, result.engine || 'Whisper')
+              } catch (error: any) {
+                onStateChange('idle')
+                onError(error?.message || 'Speech recognition failed. Please try again.')
+              }
+            }
+
+            recorder.ondataavailable = (event) => {
+              if (event.data && event.data.size > 0) audioChunksRef.current.push(event.data)
+            }
+            recorder.onstop = () => {
+              const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+              audioChunksRef.current = []
+              void transcribeBlob(blob)
+            }
+            recorder.start(250)
+
+            const monitor = () => {
+              if (!mediaRecorderRef.current || mediaRecorderRef.current.state !== 'recording') return
+              analyser.getByteTimeDomainData(samples)
+              let sum = 0
+              for (let i = 0; i < samples.length; i++) {
+                const v = (samples[i] - 128) / 128
+                sum += v * v
+              }
+              const rms = Math.sqrt(sum / samples.length)
+              onAudioLevel(Math.min(1, rms * 12))
+              const now = performance.now()
+              if (rms > 0.008) {
+                if (!speechStartedAt) speechStartedAt = now
+                lastSpeechAt = now
+              }
+              if ((speechStartedAt && now - lastSpeechAt > 1100 && now - speechStartedAt > 400) ||
+                  now - recordingStartedAt > 30000) {
+                try { recognition.stop() } catch {}
+                try { recorder.stop() } catch {}
+                return
+              }
+              micRafRef.current = requestAnimationFrame(monitor)
+            }
+            micRafRef.current = requestAnimationFrame(monitor)
+          } catch {
+            // Web Speech alone is enough if MediaRecorder path fails.
+          }
+        }
+        return
+      } catch (error: any) {
+        recognitionRef.current = null
+        // Fall through to MediaRecorder-only path.
+      }
+    }
+
+    if (!canMedia) {
+      onError('Microphone capture is unavailable in this WebView.')
       return
     }
 
@@ -333,9 +559,7 @@ export const ConversationPanel: React.FC<Props> = ({
           if (!speechStartedAt) speechStartedAt = now
           lastSpeechAt = now
         }
-        // End a turn only after speech has started and then remained quiet.
-        // A hard cap prevents a forgotten open microphone from recording forever.
-        if ((speechStartedAt && now - lastSpeechAt > 900 && now - speechStartedAt > 350) ||
+        if ((speechStartedAt && now - lastSpeechAt > 1100 && now - speechStartedAt > 400) ||
             now - recordingStartedAt > 30000) {
           recorder.stop()
           return

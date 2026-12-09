@@ -369,14 +369,55 @@ class VoiceStudioPage(_BasePage):
             self._test_lbl.setText(f"Mic test UNAVAILABLE: {e}")
 
     def _preview_voice(self):
+        """Play a human neural preview via the same ladder as the WebView dashboard."""
+        sample = "Assalamu Alaikum Tarik. Main AYAT hoon — aapki warm, caring companion."
         try:
-            import pyttsx3  # optional local preview
-            eng = pyttsx3.init()
-            eng.say("Hello, I am Ayat. Your world, understood.")
-            eng.runAndWait()
-            self._test_lbl.setText("Played local voice preview.")
-        except Exception:
-            self._test_lbl.setText("Voice preview uses active Gemini Live session (speak or type in Home).")
+            from core.voice_pipeline import synthesize_speech
+            res = synthesize_speech(sample, preferred_voice="edge", style="warm", emotion="affectionate", speed=1.0)
+            if not res.get("ok") or not res.get("audio_b64"):
+                self._test_lbl.setText(
+                    f"Voice preview failed: {res.get('error') or res.get('status') or 'NO_AUDIO'}. "
+                    "Install edge-tts or set OPENAI_API_KEY."
+                )
+                return
+            import base64
+            import io
+            audio = base64.b64decode(res["audio_b64"])
+            fmt = str(res.get("format") or "wav").lower()
+            try:
+                import sounddevice as sd
+                import numpy as np
+                if fmt in ("mp3", "mpeg"):
+                    try:
+                        import miniaudio
+                        decoded = miniaudio.decode(audio, output_format=miniaudio.SampleFormat.FLOAT32, nchannels=1)
+                        samples = np.array(decoded.samples, dtype=np.float32)
+                        sr = int(decoded.sample_rate)
+                    except Exception:
+                        # Write temp mp3 and let soundfile try; else report engine name only.
+                        import tempfile
+                        from pathlib import Path
+                        tmp = Path(tempfile.gettempdir()) / "ayat_voice_preview.mp3"
+                        tmp.write_bytes(audio)
+                        self._test_lbl.setText(
+                            f"Synthesized {res.get('engine')} / {res.get('speaker')} "
+                            f"({res.get('latency_ms')} ms) → {tmp} (install miniaudio to auto-play mp3)."
+                        )
+                        return
+                else:
+                    import soundfile as sf
+                    samples, sr = sf.read(io.BytesIO(audio), dtype="float32")
+                sd.play(samples, sr)
+                self._test_lbl.setText(
+                    f"Played {res.get('engine')} · {res.get('speaker')} · {res.get('latency_ms')} ms"
+                    + (f" · {res.get('note')}" if res.get('note') else "")
+                )
+            except Exception as play_err:
+                self._test_lbl.setText(
+                    f"Synthesized OK ({res.get('engine')}/{res.get('speaker')}) but playback failed: {play_err}"
+                )
+        except Exception as e:
+            self._test_lbl.setText(f"Voice preview UNAVAILABLE: {e}")
 
     def _toggle_wake(self):
         try:
