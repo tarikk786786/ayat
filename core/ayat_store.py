@@ -462,6 +462,17 @@ def run_automation(automation_id: str, db_path: Path = DB_PATH) -> dict[str, Any
         return {"ok": False, "id": automation_id, "status": "DISABLED", "error": "Automation is disabled"}
 
     action = auto.get("action") or {}
+    # Persisted automation payloads may be edited outside this API or left by
+    # older versions. Reject malformed JSON shapes instead of crashing the
+    # dashboard request with an AttributeError.
+    if not isinstance(action, dict):
+        return {
+            "ok": False,
+            "id": automation_id,
+            "status": "INVALID_ACTION",
+            "error": "Automation action must be a JSON object",
+        }
+
     action_type = str(action.get("type") or "notify").strip().lower()
     result: dict[str, Any] = {"action_type": action_type}
 
