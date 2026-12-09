@@ -491,3 +491,69 @@ def discover_provider_models(provider_id: str) -> dict[str, Any]:
         return {"ok": False, "provider": pid, "status": "FAILED", "models": [], "error": f"HTTP {r.status_code}"}
     except Exception as exc:
         return {"ok": False, "provider": pid, "status": "FAILED", "models": [], "error": type(exc).__name__}
+
+
+MODEL_CAPABILITY_PROFILES: dict[str, dict[str, Any]] = {
+    "gemini": {"tools": True, "streaming": True, "vision": True, "local": False, "cost_tier": "freemium_api"},
+    "openai": {"tools": True, "streaming": True, "vision": True, "local": False, "cost_tier": "paid_api"},
+    "anthropic": {"tools": True, "streaming": True, "vision": True, "local": False, "cost_tier": "paid_api"},
+    "openrouter": {"tools": True, "streaming": True, "vision": True, "local": False, "cost_tier": "mixed_api"},
+    "deepseek": {"tools": True, "streaming": True, "vision": False, "local": False, "cost_tier": "low_paid_api"},
+    "groq": {"tools": True, "streaming": True, "vision": False, "local": False, "cost_tier": "free_tier_api"},
+    "qwen": {"tools": True, "streaming": True, "vision": True, "local": False, "cost_tier": "api"},
+    "mistral": {"tools": True, "streaming": True, "vision": False, "local": False, "cost_tier": "api"},
+    "ollama": {"tools": True, "streaming": True, "vision": False, "local": True, "cost_tier": "free_local"},
+    "lmstudio": {"tools": True, "streaming": True, "vision": False, "local": True, "cost_tier": "free_local"},
+    "llamacpp": {"tools": True, "streaming": True, "vision": False, "local": True, "cost_tier": "free_local"},
+    "vllm": {"tools": True, "streaming": True, "vision": False, "local": True, "cost_tier": "free_local"},
+}
+
+
+def select_resilient_provider(
+    task_type: str = "chat",
+    *,
+    preferred: str = "",
+    local_first: bool = False,
+    offline_only: bool = False,
+    probe_fn: Any = None,
+) -> dict[str, Any]:
+    """Select first healthy eligible provider for a task, failing over & logging cooldowns."""
+    orch = get_orchestrator()
+    chain = orch.build_provider_chain(preferred=preferred, local_first=local_first, offline_only=offline_only)
+    failed_attempts: list[dict[str, str]] = []
+
+    for candidate in chain:
+        pid = candidate["id"]
+        if probe_fn is not None:
+            res = probe_fn(candidate)
+            ok = bool(isinstance(res, dict) and res.get("ok"))
+            err = str((res or {}).get("error") or (res or {}).get("status") or "probe_failed") if isinstance(res, dict) else "probe_failed"
+        else:
+            ok = True
+            err = ""
+        if ok:
+            orch.record_execution(pid, 0.0, True)
+            try:
+                from core import event_bus
+                event_bus.publish(
+                    "brain.provider_selected",
+                    "brain_orchestrator",
+                    {"task_type": task_type, "provider": pid, "fallbacks": len(failed_attempts)},
+                    provider=pid,
+                    action="select_resilient_provider",
+                    status="COMPLETED",
+                    summary=f"Selected provider {pid} for {task_type} ({len(failed_attempts)} fallback(s))",
+                )
+            except Exception:
+                pass
+            return {
+                "ok": True,
+                "provider": candidate,
+                "capabilities": MODEL_CAPABILITY_PROFILES.get(pid, {"local": candidate.get("local") == "1"}),
+                "failed_attempts": failed_attempts,
+            }
+        orch.mark_cooldown(pid, 60.0)
+        orch.record_execution(pid, 0.0, False, error=err)
+        failed_attempts.append({"provider": pid, "error": err})
+
+    return {"ok": False, "status": "NO_ELIGIBLE_PROVIDER", "provider": None, "failed_attempts": failed_attempts}

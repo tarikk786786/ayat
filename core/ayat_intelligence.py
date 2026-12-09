@@ -352,3 +352,70 @@ def register_intelligence_routes(app: FastAPI, auth_fn: Any) -> None:
             body = {}
         from core.self_engineering import diagnose_and_heal
         return diagnose_and_heal(auto_fix=bool((body or {}).get("auto_fix", False)))
+
+    @app.get("/api/autonomy/workflows")
+    async def api_autonomy_list(req: Request, status: str = "", limit: int = 30):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.autonomous_runtime import list_workflows, resource_guard
+        return {"ok": True, "workflows": list_workflows(limit=limit, status=status), "resources": resource_guard()}
+
+    @app.post("/api/autonomy/workflows")
+    async def api_autonomy_create(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        body = await req.json()
+        from core.autonomous_runtime import create_workflow
+        res = create_workflow(
+            str(body.get("objective") or ""),
+            mode=str(body.get("mode") or "supervised"),
+            priority=int(body.get("priority") or 5),
+            depends_on=str(body.get("depends_on") or ""),
+        )
+        return JSONResponse(res, status_code=200 if res.get("ok") else 400)
+
+    @app.post("/api/autonomy/workflows/{wf_id}/{op}")
+    async def api_autonomy_control(req: Request, wf_id: str, op: str):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.autonomous_runtime import cancel_workflow, pause_workflow, resume_workflow
+        ops = {"pause": pause_workflow, "resume": resume_workflow, "cancel": cancel_workflow}
+        fn = ops.get(op.lower())
+        if not fn:
+            return JSONResponse({"ok": False, "error": f"Unknown operation: {op}"}, status_code=400)
+        res = fn(wf_id)
+        return JSONResponse(res, status_code=200 if res.get("ok") else 400)
+
+    @app.get("/api/autonomy/resources")
+    async def api_autonomy_resources(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.autonomous_runtime import resource_guard
+        return resource_guard()
+
+    @app.get("/api/proactive/settings")
+    async def api_proactive_get(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.proactive import get_proactive_settings
+        return get_proactive_settings()
+
+    @app.post("/api/proactive/settings")
+    async def api_proactive_save(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        body = await req.json()
+        from core.proactive import save_proactive_settings
+        return save_proactive_settings(
+            enabled=body.get("enabled"),
+            paused=body.get("paused"),
+            quiet_hours=body.get("quiet_hours"),
+            allowed_categories=body.get("allowed_categories"),
+        )
+
+    @app.post("/api/proactive/check")
+    async def api_proactive_check(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.proactive import evaluate_proactive_signals
+        return evaluate_proactive_signals()

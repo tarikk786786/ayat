@@ -329,17 +329,28 @@ export const MemoryExplorerPanel: React.FC<CommonProps> = ({ authHeaders, onErro
 export const AgentsTasksPanel: React.FC<CommonProps> = ({ authHeaders, onError }) => {
   const [agents, setAgents] = useState<any[]>([])
   const [tasks, setTasks] = useState<any[]>([])
+  const [workflows, setWorkflows] = useState<any[]>([])
+  const [resources, setResources] = useState<any>(null)
+  const [wfObj, setWfObj] = useState('')
   const [title, setTitle] = useState('')
   const [agentId, setAgentId] = useState('ORIN')
   const [action, setAction] = useState('plan')
 
   const load = async () => {
     try {
-      const r = await fetch('/api/agents', { headers: authHeaders() })
+      const [r, rw] = await Promise.all([
+        fetch('/api/agents', { headers: authHeaders() }),
+        fetch('/api/autonomy/workflows', { headers: authHeaders() }),
+      ])
       if (!r.ok) throw new Error(`Agents HTTP ${r.status}`)
       const d = await r.json()
       setAgents(d.agents || [])
       setTasks(d.recent_tasks || [])
+      if (rw.ok) {
+        const dw = await rw.json()
+        setWorkflows(dw.workflows || [])
+        setResources(dw.resources || null)
+      }
     } catch (e: any) {
       onError(e.message)
     }
@@ -360,6 +371,24 @@ export const AgentsTasksPanel: React.FC<CommonProps> = ({ authHeaders, onError }
       setTitle('')
       load()
     }
+  }
+
+  const createWorkflow = async () => {
+    if (!wfObj.trim()) return
+    const r = await fetch('/api/autonomy/workflows', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ objective: wfObj, mode: 'supervised' }),
+    })
+    if (r.ok) {
+      setWfObj('')
+      load()
+    }
+  }
+
+  const controlWorkflow = async (id: string, op: 'pause' | 'resume' | 'cancel') => {
+    await fetch(`/api/autonomy/workflows/${encodeURIComponent(id)}/${op}`, { method: 'POST', headers: authHeaders() })
+    load()
   }
 
   const approve = async (id: string) => {
@@ -393,7 +422,7 @@ export const AgentsTasksPanel: React.FC<CommonProps> = ({ authHeaders, onError }
           </div>
         ))}
       </div>
-      <div style={{ display: 'grid', gap: 6, maxHeight: 180, overflowY: 'auto' }}>
+      <div style={{ display: 'grid', gap: 6, maxHeight: 160, overflowY: 'auto' }}>
         {tasks.map((t) => (
           <div key={t.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span><b>[{t.agent_id}]</b> {t.title} · <span style={{ color: t.status === 'WAITING_APPROVAL' ? '#D9A441' : '#38B889' }}>{t.status}</span></span>
@@ -402,6 +431,36 @@ export const AgentsTasksPanel: React.FC<CommonProps> = ({ authHeaders, onError }
                 <Check size={11} /> Approve
               </button>
             )}
+          </div>
+        ))}
+      </div>
+      <div style={{ borderTop: '1px solid rgba(197,164,109,0.2)', paddingTop: 10, display: 'grid', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
+          <b style={{ color: '#C5A46D' }}>Persistent Autonomous Workflows</b>
+          {resources && (
+            <span style={{ color: '#8E9994', fontSize: 11 }}>
+              CPU {resources.performance?.cpu_percent ?? '--'}% · Free RAM {resources.performance?.system_ram_available_gb ?? '--'} GB · Active {resources.running_workflows}/{resources.max_concurrent}
+            </span>
+          )}
+        </div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <input value={wfObj} onChange={(e) => setWfObj(e.target.value)} placeholder="Queue long-running objective..." style={{ flex: 1, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
+          <button onClick={createWorkflow} style={{ padding: '6px 12px', borderRadius: 6, background: '#38B889', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Queue Workflow</button>
+        </div>
+        {workflows.slice(0, 5).map((wf) => (
+          <div key={wf.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span><b>{wf.objective}</b> · {wf.status} (step {wf.current_step}/{(wf.steps || []).length})</span>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {wf.status !== 'PAUSED' && wf.status !== 'COMPLETED' && wf.status !== 'CANCELLED' && (
+                <button onClick={() => controlWorkflow(wf.id, 'pause')} style={{ padding: '2px 6px', borderRadius: 4, border: '1px solid #C5A46D', background: 'transparent', color: '#C5A46D', cursor: 'pointer' }}>Pause</button>
+              )}
+              {wf.status === 'PAUSED' && (
+                <button onClick={() => controlWorkflow(wf.id, 'resume')} style={{ padding: '2px 6px', borderRadius: 4, border: '1px solid #38B889', background: 'transparent', color: '#38B889', cursor: 'pointer' }}>Resume</button>
+              )}
+              {wf.status !== 'COMPLETED' && wf.status !== 'CANCELLED' && (
+                <button onClick={() => controlWorkflow(wf.id, 'cancel')} style={{ padding: '2px 6px', borderRadius: 4, border: '1px solid #D9534F', background: 'transparent', color: '#D9534F', cursor: 'pointer' }}>Cancel</button>
+              )}
+            </div>
           </div>
         ))}
       </div>

@@ -16,4 +16,6 @@ Detailed historical requirements: [docs/AYAT_REQUIREMENTS_LEDGER.md](docs/AYAT_R
 | **R9** | M9 | Activepieces + multi-provider external integration hub with fail-closed approvals | **DONE** | `b121aac`, `tools/test_activepieces_gateway.py`, `tools/test_integration_providers.py` |
 | **R10** | M10–M11 | Repository AST scanner, dead-import/security audit, 3-mode safety gate, performance snapshot & weekly research digest | **DONE** | `89dd092`, `tools/test_self_engineering_and_research.py` |
 | **R11** | M12 | Dual-surface 32-page PyQt6 desktop HUD, Web OS (`CommandCenter`, `OrganisationOffice`, `OperationalPanels`), and Windows EXE specs | **DONE (EXE Smoke Pending CI/Host)** | `4170d92`, `tools/test_desktop_startup.py`, `tools/test_ayat_complete_os.py` |
-| **R12** | M13–M14 | End-to-end verification, verification matrix, rollback guide, changelog, and agent ledger | **DONE** | `e389253` + final HEAD |
+| **R12** | M13–M14 | End-to-end verification, verification matrix, rollback guide, changelog, and agent ledger | **DONE** | `e389253`, `e359b99` |
+| **R13** | Prompt 3 | Zero missing FE/BE routes (92/92 matched), live `/ws <- event_bus`, unified `/api/logs`, incremental project index & self-heal | **DONE** | `cf520ec`, `tools/test_runtime_unification.py` |
+| **R14** | Prompt 4 | Persistent checkpointed `autonomous_workflows` (v11), `resource_guard()`, `stage_sandbox_patch_workflow()`, quiet-hours proactive engine, & Workflows A–F | **DONE** | `tools/test_prompt4_workflows.py` |

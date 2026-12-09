@@ -20,8 +20,8 @@ Deep reference: [docs/AYAT_MARK_VIII_MASTER_ARCHITECTURE.md](docs/AYAT_MARK_VIII
                      v                               v                                v
           [Voice & Companion]               [9-Layer Memory]             [ORIN / MCP / Integrations]
           core/voice_router.py              core/memory_facade.py        core/orin_control_plane.py
-          core/voice_pipeline.py            memory/memory_manager.py     core/mcp/ (FastMCP)
-          core/emotion_engine.py                                         core/integrations/*
+          core/voice_pipeline.py            memory/memory_manager.py     core/autonomous_runtime.py
+          core/emotion_engine.py                                         core/proactive.py / mcp/
           core/human_voice/                                              core/skill_registry.py
                                                                          core/plugin_catalog.py
                                                                          actions/* & plugins/*

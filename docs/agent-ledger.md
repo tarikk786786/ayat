@@ -140,3 +140,15 @@ Append below. Never report a check as passing unless its output was observed.
   - Added `core/project_index.py` (incremental `(mtime_ns, size)` persistent index under `memory/project_index.json`), added `diagnose_and_heal()`, `audit_unused_imports()`, `security_audit()`, `runtime_performance_snapshot()`, and `run_self_diagnostics()` to `core/self_engineering.py`, and exposed `/api/intelligence/security-audit`, `/api/intelligence/performance`, `/api/intelligence/diagnostics`, `/api/intelligence/project-index`, and `/api/intelligence/self-heal`.
   - Added `tools/test_desktop_startup.py` and `tools/test_runtime_unification.py`, and expanded `.github/workflows/ayat-quality.yml`.
 - Verification: `compileall`, `npm --prefix dashboard/web run build`, `verify_push_ready.py`, `test_runtime_unification.py`, `test_desktop_startup.py`, `test_self_engineering_and_research.py`, `test_web_3d_os.py`, and `test_ayat_complete_os.py` all passed with exit code 0.
+
+
+## 2026-12-09 — Prompt 4 Autonomous Workflows, Proactive Engine & Sandbox Self-Improvement
+
+- Agent/tool: Antigravity
+- Branch: `integration/ayat-mark-lviii-jarvis`
+- Changes:
+  - Added Migration 11 (`autonomous_workflows`) in `core/migrations.py` and `core/autonomous_runtime.py` (checkpoint save, dependency check, pause/resume/cancel across restarts, CPU/RAM/cost `resource_guard()`).
+  - Added `core/proactive.py` (configurable quiet-hours & pause-aware notifications evaluating real paused/failed tasks and research discoveries).
+  - Added `stage_sandbox_patch_workflow()` in `core/self_engineering.py` and `MODEL_CAPABILITY_PROFILES` + `select_resilient_provider()` in `core/brain_orchestrator.py`.
+  - Exposed `/api/autonomy/*` and `/api/proactive/*` in `core/ayat_intelligence.py`, wired workflow controls in `OsWorkspaces.tsx` (`AgentsTasksPanel`), and added `tools/test_prompt4_workflows.py` covering Workflows A–F.
+- Verification: `tools/test_prompt4_workflows.py` (Workflows A–F), `tools/test_brain_and_factory.py` (4/4), `tools/test_runtime_unification.py` (all 92 FE routes matched), and `tools/verify_push_ready.py` passed after commit.

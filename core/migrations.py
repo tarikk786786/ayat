@@ -244,6 +244,33 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
             """CREATE INDEX IF NOT EXISTS idx_semantic_layer ON semantic_memories(layer)""",
         ],
     ),
+    (
+        11,
+        "autonomous_workflows persistent checkpoints and resource budgets",
+        [
+            """CREATE TABLE IF NOT EXISTS autonomous_workflows (
+                id TEXT PRIMARY KEY,
+                objective TEXT NOT NULL,
+                mode TEXT NOT NULL DEFAULT 'supervised',
+                priority INTEGER NOT NULL DEFAULT 5,
+                status TEXT NOT NULL DEFAULT 'QUEUED',
+                depends_on TEXT NOT NULL DEFAULT '',
+                steps_json TEXT NOT NULL DEFAULT '[]',
+                checkpoint_json TEXT NOT NULL DEFAULT '{}',
+                current_step INTEGER NOT NULL DEFAULT 0,
+                retries INTEGER NOT NULL DEFAULT 0,
+                max_retries INTEGER NOT NULL DEFAULT 2,
+                timeout_sec REAL NOT NULL DEFAULT 120.0,
+                cost_budget_usd REAL NOT NULL DEFAULT 1.0,
+                spent_usd REAL NOT NULL DEFAULT 0.0,
+                orin_task_id TEXT NOT NULL DEFAULT '',
+                error TEXT NOT NULL DEFAULT '',
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            )""",
+            """CREATE INDEX IF NOT EXISTS idx_autonomy_status ON autonomous_workflows(status, priority)""",
+        ],
+    ),
 ]
 
 

@@ -61,3 +61,4 @@ jobs:
           python tools/test_packaging_spec.py
           python tools/test_self_engineering_and_research.py
           python tools/test_runtime_unification.py
+          python tools/test_prompt4_workflows.py

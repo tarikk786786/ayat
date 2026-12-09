@@ -19,4 +19,6 @@ Runs: secret-path scan, Python `compileall`, `tools/test_ayat_suite.py` (18 core
 - **9-Layer Memory Facade**: `.\.venv\Scripts\python.exe tools\test_memory_facade.py`
 - **FastMCP & Plugins**: `.\.venv\Scripts\python.exe tools\test_fastmcp_gateway.py` ; `tools\test_mcp_client_manager.py` ; `tools\test_plugin_catalog.py`
 - **Integrations Hub**: `.\.venv\Scripts\python.exe tools\test_activepieces_gateway.py` ; `tools\test_integration_providers.py`
+- **Runtime Unification & WebSocket Event Sync**: `.\.venv\Scripts\python.exe tools\test_runtime_unification.py`
+- **Autonomous Workflows A–F**: `.\.venv\Scripts\python.exe tools\test_prompt4_workflows.py`
 - **Full Playwright Web OS E2E**: `.\.venv\Scripts\python.exe tools\test_web_3d_os.py` ; `tools\test_ayat_complete_os.py` ; `tools\test_desktop_command_center.py`

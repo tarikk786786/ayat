@@ -483,3 +483,97 @@ def diagnose_and_heal(*, auto_fix: bool = False, root: Path | None = None) -> di
         "repairs_suggested": repairs_suggested,
         "requires_approval": requires_approval,
     }
+
+
+def stage_sandbox_patch_workflow(
+    title: str,
+    rel_path: str,
+    new_content: str,
+    *,
+    repo_dir: Path | None = None,
+    test_cmd: list[str] | None = None,
+) -> dict[str, Any]:
+    """Apply a proposed patch in an isolated temporary branch, capture diff & test result, and restore baseline.
+
+    Never mutates protected branches directly or leaves dirty unreviewed changes behind.
+    """
+    import shutil
+    import subprocess
+    import tempfile
+
+    src_repo = Path(repo_dir) if repo_dir is not None else app_dir()
+    if _PROTECTED_TARGET_RE.search(rel_path):
+        return {"ok": False, "status": "BLOCKED_PROTECTED_PATH", "error": f"Refused protected file: {rel_path}"}
+
+    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:36] or "patch"
+    branch_name = f"ayat-evolve/{slug}"
+
+    with tempfile.TemporaryDirectory() as tmp:
+        sandbox_dir = Path(tmp) / "sandbox_repo"
+        # Clone only git-tracked state or copy lightweight repo into temp sandbox
+        proc_clone = subprocess.run(
+            ["git", "clone", "--quiet", str(src_repo), str(sandbox_dir)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+        if proc_clone.returncode != 0:
+            shutil.copytree(
+                src_repo, sandbox_dir,
+                ignore=shutil.ignore_patterns(".venv", "node_modules", "__pycache__", "*.db"),
+                dirs_exist_ok=True,
+            )
+            subprocess.run(["git", "-C", str(sandbox_dir), "init", "-q"], check=False)
+            subprocess.run(["git", "-C", str(sandbox_dir), "add", "-A"], check=False)
+            subprocess.run(
+                ["git", "-C", str(sandbox_dir), "-c", "user.name=AYAT", "-c", "user.email=ayat@local", "commit", "-q", "-m", "baseline"],
+                check=False,
+            )
+
+        subprocess.run(["git", "-C", str(sandbox_dir), "checkout", "-q", "-b", branch_name], check=True)
+        target = (sandbox_dir / rel_path).resolve()
+        if not str(target).startswith(str(sandbox_dir.resolve())):
+            return {"ok": False, "status": "INVALID_PATH", "error": "Path escapes sandbox repository"}
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(new_content, encoding="utf-8")
+
+        diff = subprocess.check_output(
+            ["git", "-C", str(sandbox_dir), "diff"],
+            text=True, encoding="utf-8", errors="replace", timeout=10,
+        )
+        if not diff.strip():
+            # Include untracked new file diff
+            subprocess.run(["git", "-C", str(sandbox_dir), "add", rel_path], check=False)
+            diff = subprocess.check_output(
+                ["git", "-C", str(sandbox_dir), "diff", "--cached"],
+                text=True, encoding="utf-8", errors="replace", timeout=10,
+            )
+
+        import sys as _sys
+        cmd = test_cmd or [_sys.executable, "-m", "py_compile", str(target)]
+        if cmd[0] == "python":
+            cmd = [_sys.executable, *cmd[1:]]
+        test_res = subprocess.run(cmd, cwd=str(sandbox_dir), capture_output=True, text=True, timeout=30)
+        sec = security_audit(sandbox_dir)
+
+        commit_sha = ""
+        if test_res.returncode == 0 and sec.get("ok"):
+            subprocess.run(["git", "-C", str(sandbox_dir), "add", rel_path], check=False)
+            subprocess.run(
+                ["git", "-C", str(sandbox_dir), "-c", "user.name=AYAT", "-c", "user.email=ayat@local", "commit", "-q", "-m", title],
+                check=False,
+            )
+            commit_sha = subprocess.check_output(
+                ["git", "-C", str(sandbox_dir), "rev-parse", "--short", "HEAD"],
+                text=True, encoding="utf-8", errors="replace",
+            ).strip()
+
+        return {
+            "ok": test_res.returncode == 0 and bool(sec.get("ok")),
+            "branch": branch_name,
+            "commit": commit_sha,
+            "diff": diff[:4000],
+            "tests_passed": test_res.returncode == 0,
+            "test_output": (test_res.stdout + "\n" + test_res.stderr).strip()[:1000],
+            "security_ok": bool(sec.get("ok")),
+            "requires_approval_to_merge": True,
+            "rollback_guidance": f"git revert {commit_sha}" if commit_sha else "Discard isolated branch",
+        }
