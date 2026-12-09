@@ -14,6 +14,7 @@ import os
 import time
 from pathlib import Path
 from typing import Any
+import threading
 
 from core.ayat_store import add_message, get_messages
 from core.brain_orchestrator import get_orchestrator
@@ -76,6 +77,7 @@ def _try_llm_reply(
     task_type: str = "main_conversation",
     *,
     agent_id: str = "KIRA",
+    cancel_event: threading.Event | None = None,
 ) -> tuple[str | None, str, str]:
     """Attempt a real LLM call via configured providers. Returns (reply, model_used, provider_note)."""
     orch = get_orchestrator()
@@ -134,6 +136,8 @@ def _try_llm_reply(
             msgs.append({"role": h.get("role", "user"), "content": h.get("content", "")})
         msgs.append({"role": "user", "content": user_text})
         for prov_cfg in chain:
+            if cancel_event is not None and cancel_event.is_set():
+                return None, "cancelled", "cancelled"
             t0 = time.perf_counter()
             model_name = prov_cfg["model"]
             try:
@@ -144,6 +148,8 @@ def _try_llm_reply(
                     timeout=18.0,
                 )
                 ms = (time.perf_counter() - t0) * 1000.0
+                if cancel_event is not None and cancel_event.is_set():
+                    return None, "cancelled", "cancelled"
                 if r.status_code == 200:
                     txt = r.json()["choices"][0]["message"]["content"].strip()
                     orch.record_execution(f"{prov_cfg['id']}:{model_name}", ms, True)
@@ -166,7 +172,7 @@ def _try_llm_reply(
 
     # 2. Try Gemini text API if key looks like a standard AIza key
     gem_key = (cfg.get("gemini_api_key") or os.getenv("GEMINI_API_KEY") or "").strip()
-    if gem_key.startswith("AIza"):
+    if gem_key.startswith("AIza") and not (cancel_event is not None and cancel_event.is_set()):
         t0 = time.perf_counter()
         try:
             from core import gemini
@@ -174,6 +180,8 @@ def _try_llm_reply(
             full_prompt = f"{sys_prompt}\n\nRecent conversation:\n{conv_ctx}\n\nTarik: {user_text}\nAYAT:"
             reply = gemini.text(full_prompt, tier=gemini.FAST)
             ms = (time.perf_counter() - t0) * 1000.0
+            if cancel_event is not None and cancel_event.is_set():
+                return None, "cancelled", "cancelled"
             if reply:
                 orch.record_execution("gemini-2.5-flash", ms, True)
                 return reply.strip(), "gemini-2.5-flash", "gemini"
@@ -260,12 +268,15 @@ def chat_turn(
     conversation_id: str = "default",
     task_type: str = "main_conversation",
     agent_id: str = "KIRA",
+    cancel_event: threading.Event | None = None,
 ) -> dict[str, Any]:
     """Execute one full AYAT conversation turn, persisting messages and metrics."""
     t0 = time.perf_counter()
     clean_text = (user_text or "").strip()
     if not clean_text:
         return {"ok": False, "error": "Empty message"}
+    if cancel_event is not None and cancel_event.is_set():
+        return {"ok": False, "cancelled": True, "error": "Turn cancelled"}
 
     from core.human_voice.emotion_layers import analyze_emotion_layers
     from core.human_voice.language_intel import analyze_language
@@ -296,11 +307,16 @@ def chat_turn(
         f"{emotion}; intention={emo_layers.get('intention')}; {_personality_hint}",
         task_type=task_type,
         agent_id=agent_id or "KIRA",
+        cancel_event=cancel_event,
     )
+    if cancel_event is not None and cancel_event.is_set():
+        return {"ok": False, "cancelled": True, "error": "Turn cancelled"}
     is_fallback = reply is None
     if reply is None:
         reply = _local_companion_reply(clean_text, language, emotion)
 
+    if cancel_event is not None and cancel_event.is_set():
+        return {"ok": False, "cancelled": True, "error": "Turn cancelled"}
     voice_info = route_voice(reply)
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
