@@ -45,3 +45,13 @@ Append below. Never report a check as passing unless its output was observed.
 - Adoption decisions: no new runtime dependencies installed. High-memory local S2S, WebRTC transport, rig/viseme packages and WebGPU effects remain optional research candidates until measured and tested.
 - Known gaps: current jaw animation is still an approximation, no true timed viseme pipeline; full-duplex voice barge-in remains partial; the UI visual graph must be wired to real ORIN/task events.
 - Next action: inspect latest CI run, run human-voice regression suite and frontend build, then capture browser screenshots/performance on Windows before making PR ready.
+
+
+## 2026-12-09 — Voice interruption cancellation boundary
+
+- Audited the conversation panel and found that Stop/mic activation only stopped local playback; pending chat and TTS fetches could still resolve and speak after interruption.
+- Added separate AbortControllers for chat and speech synthesis requests. Stop and microphone activation now cancel pending client requests plus local playback; component cleanup aborts pending requests.
+- Updated microphone and composer copy to state Hinglish / Urdu interaction scope.
+- Added `docs/AYAT_VOICE_BARGE_IN_AUDIT.md` to record behavior and limitations.
+- Important limitation: browser AbortController does not prove cancellation of server-side LLM/TTS work. Full-duplex streaming, provider cancellation propagation, and Windows device E2E remain unverified.
+- Verification: GitHub Actions run for the code commit was in progress at audit time; re-check the latest run before making a pass claim. Hardware tests remain NOT RUN.
