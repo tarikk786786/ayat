@@ -1352,6 +1352,13 @@ class MainWindow(QMainWindow):
             ("islamic", "ISLAMIC"),
             ("research", "RESEARCH"),
             ("system", "SYSTEM"),
+            ("perception", "PERCEPTION"),
+            ("news", "NEWS"),
+            ("logs", "LOGS"),
+            ("devices", "DEVICES"),
+            ("music", "MUSIC"),
+            ("smarthome", "SMART HOME"),
+            ("evolve", "EVOLVE"),
             ("desktop", "DESKTOP"),
             ("browser", "BROWSER"),
             ("webos", "WEB OS"),
@@ -1398,6 +1405,10 @@ class MainWindow(QMainWindow):
             SettingsPage, SkillCenterPage, SystemMonitorPage, VoiceStudioPage,
             WebOSPage,
         )
+        from gui.ops_pages import (
+            DevicesPage, EvolvePage, LogsPage, MusicPage, NewsPage,
+            PerceptionPage, SmartHomePage,
+        )
         mapping = {
             "brain": AIBrainPage(self),
             "voice": VoiceStudioPage(self),
@@ -1412,6 +1423,13 @@ class MainWindow(QMainWindow):
             "research": ResearchPage(self),
             "system": SystemMonitorPage(self),
             "command": CommandCenterPage(self),
+            "perception": PerceptionPage(self),
+            "news": NewsPage(self),
+            "logs": LogsPage(self),
+            "devices": DevicesPage(self),
+            "music": MusicPage(self),
+            "smarthome": SmartHomePage(self),
+            "evolve": EvolvePage(self),
             "desktop": DesktopManagerPage(self),
             "browser": BrowserPage(self),
             "webos": WebOSPage(self),

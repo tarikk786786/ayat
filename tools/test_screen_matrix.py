@@ -30,9 +30,16 @@ def test_gui_office_plugins_pages():
     pages = (ROOT / "gui/pages.py").read_text(encoding="utf-8")
     assert "class OrganisationOfficePage" in pages
     assert "class PluginsPage" in pages
+    ops = (ROOT / "gui/ops_pages.py").read_text(encoding="utf-8")
+    for cls in (
+        "NewsPage", "LogsPage", "DevicesPage", "MusicPage",
+        "SmartHomePage", "PerceptionPage", "EvolvePage",
+    ):
+        assert f"class {cls}" in ops, cls
     win = (ROOT / "gui/window.py").read_text(encoding="utf-8")
-    assert '"office"' in win and '"plugins"' in win
-    print("PASS  gui Office + Plugins dual-surface")
+    for key in ('"office"', '"plugins"', '"news"', '"music"', '"smarthome"', '"evolve"', '"perception"'):
+        assert key in win, key
+    print("PASS  gui Office + Plugins + world ops dual-surface")
 
 
 def test_api_plugins_route_defined():

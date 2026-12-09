@@ -1,0 +1,336 @@
+"""gui/ops_pages.py — Dual-surface world/ops pages (News, Logs, Devices, Music, Smart Home, Perception, Evolve).
+
+Mirrors floating Web OS windows into the desktop EXE. Honest empty/UNAVAILABLE states only.
+Created by Tarik Islam.
+"""
+from __future__ import annotations
+
+from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import (
+    QComboBox, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget,
+)
+
+from gui.pages import _BasePage, _btn, _lbl
+from gui.widgets import DataRow, HoloPanel
+from gui.theme import C
+
+
+def _clear(box: QVBoxLayout) -> None:
+    while box.count():
+        it = box.takeAt(0)
+        w = it.widget()
+        if w:
+            w.deleteLater()
+
+
+class NewsPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__("NEWS CENTER", "Live RSS — dual-surface with Web OS News window", parent)
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._cat = QComboBox()
+        self._cat.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:4px;")
+        row = QHBoxLayout()
+        row.addWidget(_lbl("Category", 10, C.TEXT_MED))
+        row.addWidget(self._cat, 1)
+        self.body.addLayout(row)
+        self._box_panel = HoloPanel("HEADLINES", "core.desktop_services.fetch_news")
+        self._box = QVBoxLayout()
+        self._box_panel.body.addLayout(self._box)
+        self.body.addWidget(self._box_panel)
+        self.body.addStretch()
+        self._cat.currentTextChanged.connect(lambda _c: self.refresh())
+
+    def refresh(self) -> None:
+        _clear(self._box)
+        try:
+            from core.desktop_services import NEWS_FEEDS, fetch_news
+            cats = list(NEWS_FEEDS.keys())
+            if self._cat.count() == 0:
+                self._cat.addItems(cats or ["World"])
+            cat = self._cat.currentText() or "World"
+            res = fetch_news(category=cat, limit=12)
+            articles = res.get("articles") or res.get("items") or []
+            if not res.get("ok", True) and not articles:
+                self._box.addWidget(_lbl(f"News UNAVAILABLE: {res.get('error') or res.get('status')}", 11, C.AMB))
+                return
+            if not articles:
+                self._box.addWidget(_lbl("No headlines (empty feed or offline).", 11, C.TEXT_DIM))
+                return
+            for a in articles[:12]:
+                title = str(a.get("title") or a.get("headline") or "Untitled")
+                src = str(a.get("source") or a.get("publisher") or cat)
+                self._box.addWidget(DataRow(src[:28], title[:90]))
+        except Exception as exc:
+            self._box.addWidget(_lbl(f"News error: {type(exc).__name__}: {exc}", 11, C.AMB))
+
+
+class LogsPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__("LOGS & ACTIVITY", "desktop_services.list_events — honest severity", parent)
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._panel = HoloPanel("RECENT EVENTS", "limit 40")
+        self._box = QVBoxLayout()
+        self._panel.body.addLayout(self._box)
+        self.body.addWidget(self._panel)
+        self.body.addStretch()
+
+    def refresh(self) -> None:
+        _clear(self._box)
+        try:
+            from core.desktop_services import list_events
+            events = list_events(limit=40)
+            if not events:
+                self._box.addWidget(_lbl("No events logged yet.", 11, C.TEXT_DIM))
+                return
+            for e in events:
+                sev = str(e.get("severity") or e.get("status") or "INFO")
+                comp = str(e.get("component") or e.get("topic") or "?")
+                msg = str(e.get("message") or e.get("detail") or e.get("action") or "")
+                colour = "AMB" if sev.upper() in ("WARN", "WARNING") else ("RED" if sev.upper() in ("ERROR", "CRIT") else None)
+                self._box.addWidget(DataRow(f"{comp} · {sev}", msg[:100], colour))
+        except Exception as exc:
+            self._box.addWidget(_lbl(f"Logs UNAVAILABLE: {type(exc).__name__}: {exc}", 11, C.AMB))
+
+
+class DevicesPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__("MULTI-DEVICE HUB", "Phones / tablets registered with AYAT", parent)
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._name = QLineEdit("Tarik Android")
+        self._name.setStyleSheet(
+            f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;"
+        )
+        row = QHBoxLayout()
+        row.addWidget(self._name, 1)
+        row.addWidget(_btn("REGISTER", self._register, primary=True))
+        self.body.addLayout(row)
+        self._out = _lbl("", 11, C.TEXT_MED)
+        self.body.addWidget(self._out)
+        self._panel = HoloPanel("DEVICES", "desktop_services.list_devices")
+        self._box = QVBoxLayout()
+        self._panel.body.addLayout(self._box)
+        self.body.addWidget(self._panel)
+        self.body.addStretch()
+
+    def _register(self) -> None:
+        try:
+            from core.desktop_services import register_device
+            res = register_device(self._name.text().strip() or "Android Device", "Android")
+            self._out.setText(f"Registered: {res.get('id') or res.get('device_id') or res}")
+            self.refresh()
+        except Exception as exc:
+            self._out.setText(f"Register failed: {exc}")
+
+    def refresh(self) -> None:
+        _clear(self._box)
+        try:
+            from core.desktop_services import list_devices
+            devices = list_devices()
+            if not devices:
+                self._box.addWidget(_lbl("No devices registered.", 11, C.TEXT_DIM))
+                return
+            for d in devices:
+                self._box.addWidget(
+                    DataRow(
+                        str(d.get("name") or d.get("id") or "?"),
+                        f"{d.get('kind') or d.get('type') or 'device'} · {d.get('status') or 'registered'}",
+                    )
+                )
+        except Exception as exc:
+            self._box.addWidget(_lbl(f"Devices UNAVAILABLE: {exc}", 11, C.AMB))
+
+
+class MusicPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__("MUSIC STUDIO", "Free-first radio / local library — dual-surface", parent)
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._status = HoloPanel("PLAYBACK STATUS", "get_music_status")
+        self._status_box = QVBoxLayout()
+        self._status.body.addLayout(self._status_box)
+        self.body.addWidget(self._status)
+        self._fav = HoloPanel("FAVOURITES / LOCAL", "list_favorites · scan")
+        self._fav_box = QVBoxLayout()
+        self._fav.body.addLayout(self._fav_box)
+        self.body.addWidget(self._fav)
+        self.body.addStretch()
+
+    def refresh(self) -> None:
+        _clear(self._status_box)
+        _clear(self._fav_box)
+        try:
+            from core.music_studio import get_music_status, list_favorites, scan_local_library
+            st = get_music_status() or {}
+            self._status_box.addWidget(
+                DataRow("Playing", str(st.get("playing")), "GREEN" if st.get("playing") else None)
+            )
+            self._status_box.addWidget(DataRow("Volume", str(st.get("volume"))))
+            self._status_box.addWidget(DataRow("EQ", str(st.get("eq_preset") or "—")))
+            track = st.get("current_track") or {}
+            if isinstance(track, dict) and track:
+                self._status_box.addWidget(DataRow("Track", str(track.get("title") or track)[:80]))
+            else:
+                self._status_box.addWidget(_lbl("No current track (honest idle).", 11, C.TEXT_DIM))
+            for f in (list_favorites() or [])[:8]:
+                self._fav_box.addWidget(DataRow(str(f.get("source") or "fav"), str(f.get("title") or f)[:70]))
+            local = scan_local_library(limit=12) if callable(scan_local_library) else []
+            if isinstance(local, dict):
+                local = local.get("tracks") or local.get("items") or []
+            for t in (local or [])[:8]:
+                if isinstance(t, dict):
+                    self._fav_box.addWidget(DataRow("local", str(t.get("title") or t.get("path") or t)[:70]))
+            if self._fav_box.count() == 0:
+                self._fav_box.addWidget(_lbl("No favourites or local tracks yet.", 11, C.TEXT_DIM))
+        except Exception as exc:
+            self._status_box.addWidget(_lbl(f"Music UNAVAILABLE: {type(exc).__name__}: {exc}", 11, C.AMB))
+
+
+class SmartHomePage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__("SMART HOME & IoT", "Home Assistant when configured — never fake CONNECTED", parent)
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._hdr_right.addWidget(_btn("DISCOVER HA", self._discover))
+        self._status = HoloPanel("HUB STATUS", "get_smarthome_status")
+        self._status_box = QVBoxLayout()
+        self._status.body.addLayout(self._status_box)
+        self.body.addWidget(self._status)
+        self._devs = HoloPanel("DEVICES", "list_devices")
+        self._devs_box = QVBoxLayout()
+        self._devs.body.addLayout(self._devs_box)
+        self.body.addWidget(self._devs)
+        self.body.addStretch()
+
+    def _discover(self) -> None:
+        try:
+            from core.smart_home import discover_ha_devices
+            res = discover_ha_devices()
+            note = res.get("status") or res.get("error") or res.get("ok")
+            self._status_box.addWidget(_lbl(f"Discover: {note}", 11, C.TEXT_MED))
+            self.refresh()
+        except Exception as exc:
+            self._status_box.addWidget(_lbl(f"Discover failed: {exc}", 11, C.AMB))
+
+    def refresh(self) -> None:
+        _clear(self._status_box)
+        _clear(self._devs_box)
+        try:
+            from core.smart_home import get_smarthome_status, list_devices
+            st = get_smarthome_status() or {}
+            self._status_box.addWidget(DataRow("Hub", str(st.get("hub") or st.get("status") or "UNKNOWN")))
+            self._status_box.addWidget(
+                DataRow("HA configured", "YES" if st.get("ha_configured") or st.get("configured") else "NO")
+            )
+            if st.get("note") or st.get("honesty"):
+                self._status_box.addWidget(_lbl(str(st.get("note") or st.get("honesty")), 10, C.TEXT_DIM))
+            devices = list_devices()
+            if not devices:
+                self._devs_box.addWidget(_lbl("No paired devices (configure HA_URL + HA_TOKEN to discover).", 11, C.TEXT_DIM))
+                return
+            for d in devices[:20]:
+                self._devs_box.addWidget(
+                    DataRow(
+                        str(d.get("name") or d.get("entity_id") or "?"),
+                        f"{d.get('state') or '—'} · {d.get('room') or d.get('category') or ''}",
+                    )
+                )
+        except Exception as exc:
+            self._status_box.addWidget(_lbl(f"Smart Home UNAVAILABLE: {exc}", 11, C.AMB))
+
+
+class PerceptionPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__("PERCEPTION", "Cameras + audio devices — honest UNAVAILABLE", parent)
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._cam = HoloPanel("CAMERAS", "core.cameras.list_cameras")
+        self._cam_box = QVBoxLayout()
+        self._cam.body.addLayout(self._cam_box)
+        self.body.addWidget(self._cam)
+        self._aud = HoloPanel("AUDIO", "audio_intelligence.select_best_devices")
+        self._aud_box = QVBoxLayout()
+        self._aud.body.addLayout(self._aud_box)
+        self.body.addWidget(self._aud)
+        self.body.addStretch()
+
+    def refresh(self) -> None:
+        _clear(self._cam_box)
+        _clear(self._aud_box)
+        try:
+            from core.cameras import list_cameras
+            cams = list_cameras() or []
+            if not cams:
+                self._cam_box.addWidget(_lbl("No cameras detected.", 11, C.TEXT_DIM))
+            for c in cams:
+                self._cam_box.addWidget(
+                    DataRow(str(c.get("name") or c.get("index") or "?"), str(c.get("status") or c.get("backend") or "found"))
+                )
+        except Exception as exc:
+            self._cam_box.addWidget(_lbl(f"Cameras UNAVAILABLE: {exc}", 11, C.AMB))
+        try:
+            from core.audio_intelligence import select_best_devices
+            sel = select_best_devices() or {}
+            self._aud_box.addWidget(DataRow("Status", str(sel.get("status") or ("OK" if sel.get("ok") else "UNAVAILABLE"))))
+            self._aud_box.addWidget(DataRow("Input", str((sel.get("input") or {}).get("name") or "UNAVAILABLE")))
+            self._aud_box.addWidget(DataRow("Output", str((sel.get("output") or {}).get("name") or "UNAVAILABLE")))
+        except Exception as exc:
+            self._aud_box.addWidget(_lbl(f"Audio UNAVAILABLE: {exc}", 11, C.AMB))
+
+
+class EvolvePage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__("EVOLVE", "Discover · evaluate — no untrusted auto-install", parent)
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._hdr_right.addWidget(_btn("RUN L1 CYCLE", self._run_cycle, primary=True))
+        self._status = HoloPanel("SYSTEM STATUS", "evolve.pipeline.system_status")
+        self._status_box = QVBoxLayout()
+        self._status.body.addLayout(self._status_box)
+        self.body.addWidget(self._status)
+        self._cands = HoloPanel("CANDIDATES", "list_candidates")
+        self._cands_box = QVBoxLayout()
+        self._cands.body.addLayout(self._cands_box)
+        self.body.addWidget(self._cands)
+        self._note = _lbl("", 11, C.TEXT_MED)
+        self.body.addWidget(self._note)
+        self.body.addStretch()
+
+    def _run_cycle(self) -> None:
+        try:
+            from core.evolve.pipeline import run_level1_cycle
+            res = run_level1_cycle()
+            self._note.setText(
+                f"Cycle: {res.get('status') or res.get('ok')} · candidates sample "
+                f"{len(res.get('candidates_sample') or [])}"
+            )
+            self.refresh()
+        except Exception as exc:
+            self._note.setText(f"Cycle failed: {type(exc).__name__}: {exc}")
+
+    def refresh(self) -> None:
+        _clear(self._status_box)
+        _clear(self._cands_box)
+        try:
+            from core.evolve.pipeline import system_status
+            from core.evolve.store import list_candidates
+            st = system_status() or {}
+            self._status_box.addWidget(DataRow("Phase", str(st.get("phase"))))
+            self._status_box.addWidget(DataRow("Autonomy", str(st.get("autonomy_level"))))
+            c = st.get("candidates") or {}
+            self._status_box.addWidget(
+                DataRow("Candidates", f"all {c.get('all', 0)} · shortlisted {c.get('shortlisted', 0)}")
+            )
+            for h in (st.get("honesty") or [])[:3]:
+                self._status_box.addWidget(_lbl(f"· {h}", 10, C.TEXT_DIM))
+            rows = list_candidates(limit=15) or []
+            if not rows:
+                self._cands_box.addWidget(_lbl("No evolve candidates yet — run L1 cycle.", 11, C.TEXT_DIM))
+            for r in rows:
+                self._cands_box.addWidget(
+                    DataRow(str(r.get("status") or "?"), str(r.get("title") or r.get("name") or r.get("id"))[:80])
+                )
+        except Exception as exc:
+            self._status_box.addWidget(_lbl(f"Evolve UNAVAILABLE: {exc}", 11, C.AMB))

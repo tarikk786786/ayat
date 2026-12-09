@@ -102,6 +102,12 @@ function AyatRiggedAvatar({
     } else if (state === 'concerned') {
       targetPitch = 0.06
       targetRoll = 0.05
+    } else if (state === 'executing') {
+      targetYaw = Math.sin(t * 1.4) * 0.12
+      targetPitch = -0.04
+    } else if (state === 'completed') {
+      targetPitch = 0.05
+      targetYaw = 0.04
     }
     if (gesture === 'salaam') {
       targetPitch += 0.12
