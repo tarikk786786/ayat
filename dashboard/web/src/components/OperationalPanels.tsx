@@ -835,3 +835,168 @@ export const AvatarStudioPanel: React.FC<{
     </div>
   )
 }
+
+export const IslamicKnowledgePanel: React.FC<CommonProps> = ({ authHeaders, onError, hasToken }) => {
+  const [load, setLoad] = useState<Load>('idle')
+  const [note, setNote] = useState('')
+  const [data, setData] = useState<any>(null)
+  const [q, setQ] = useState('')
+  const [category, setCategory] = useState('All')
+  const [listRef] = useAutoAnimate()
+
+  const refresh = useCallback(async () => {
+    if (!hasToken) {
+      setLoad('auth')
+      setNote('Authenticate to load Islamic knowledge.')
+      return
+    }
+    setLoad('loading')
+    setNote('')
+    try {
+      const params = new URLSearchParams()
+      if (q.trim()) params.set('q', q.trim())
+      if (category && category !== 'All') params.set('category', category)
+      const r = await fetch(`/api/islamic?${params.toString()}`, { headers: authHeaders() })
+      if (r.status === 401) {
+        setLoad('auth')
+        setNote('Session expired — re-authenticate.')
+        return
+      }
+      if (!r.ok) throw new Error(`Islamic HTTP ${r.status}`)
+      setData(await r.json())
+      setLoad('ready')
+    } catch (e: any) {
+      setLoad('error')
+      setNote(e?.message || 'Failed to load Islamic knowledge')
+      onError(e?.message || 'Islamic knowledge failed')
+    }
+  }, [authHeaders, hasToken, onError, q, category])
+
+  useEffect(() => {
+    refresh()
+  }, [refresh])
+
+  const entries = data?.entries || []
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Islamic Knowledge</h2>
+        <button type="button" className="ayat-btn" onClick={refresh}><RefreshCw size={12} /> Refresh</button>
+      </div>
+      <Banner load={load} note={note} />
+      {data && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8, fontSize: 11 }}>
+          <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>
+            <b style={{ color: '#C5A46D' }}>Hijri</b>
+            <div>{data.hijri}</div>
+          </div>
+          <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>
+            <b style={{ color: '#C5A46D' }}>Qibla</b>
+            <div>{data.qibla?.bearing_deg}° · {data.qibla?.city}</div>
+          </div>
+          <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>
+            <b style={{ color: '#C5A46D' }}>Salah (estimate)</b>
+            <div>{Object.entries(data.salah || {}).filter(([k]) => k !== 'Sunrise').map(([k, v]) => `${k} ${v}`).join(' · ')}</div>
+          </div>
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <select value={category} onChange={(e) => setCategory(e.target.value)} style={{ padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}>
+          {['All', 'Quran', 'Hadith', 'Seerah', 'Tafsir', 'Duas', 'Adhkar'].map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search verified entries…" style={{ flex: 1, minWidth: 160, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
+      </div>
+      <div ref={listRef} style={{ display: 'grid', gap: 8 }}>
+        {load === 'ready' && !entries.length && <div style={{ color: '#8E9994', fontSize: 12 }}>No matching verified entries.</div>}
+        {entries.map((item: any, idx: number) => (
+          <div key={`${item.title}-${idx}`} style={{ padding: 10, borderRadius: 8, background: '#171A1E', border: '1px solid rgba(197,164,109,0.2)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              <b style={{ color: '#F7F2E7' }}>{item.title}</b>
+              <span style={{ color: '#C5A46D', fontSize: 11 }}>{item.category}</span>
+            </div>
+            <div style={{ color: '#A8D5C2', fontSize: 14, marginTop: 4 }}>{item.arabic}</div>
+            <div style={{ color: '#8E9994', fontSize: 12, marginTop: 4 }}>{item.translation}</div>
+            <div style={{ color: '#38B889', fontSize: 10, marginTop: 4 }}>Source: {item.source} · {item.grade}</div>
+          </div>
+        ))}
+      </div>
+      {data?.note && <div style={{ fontSize: 11, color: '#8E9994' }}>{data.note}</div>}
+    </div>
+  )
+}
+
+export const ResearchReportsPanel: React.FC<CommonProps> = ({ authHeaders, onError, hasToken }) => {
+  const [load, setLoad] = useState<Load>('idle')
+  const [note, setNote] = useState('')
+  const [reports, setReports] = useState<any[]>([])
+  const [content, setContent] = useState('')
+  const [active, setActive] = useState('')
+
+  const refresh = useCallback(async () => {
+    if (!hasToken) {
+      setLoad('auth')
+      setNote('Authenticate to list research reports.')
+      return
+    }
+    setLoad('loading')
+    setNote('')
+    try {
+      const r = await fetch('/api/research', { headers: authHeaders() })
+      if (r.status === 401) {
+        setLoad('auth')
+        setNote('Session expired — re-authenticate.')
+        return
+      }
+      if (!r.ok) throw new Error(`Research HTTP ${r.status}`)
+      const d = await r.json()
+      setReports(d.reports || [])
+      setLoad('ready')
+      if (!(d.reports || []).length) setNote('No saved research reports in reports/ yet.')
+    } catch (e: any) {
+      setLoad('error')
+      setNote(e?.message || 'Failed to list reports')
+      onError(e?.message || 'Research list failed')
+    }
+  }, [authHeaders, hasToken, onError])
+
+  useEffect(() => {
+    refresh()
+  }, [refresh])
+
+  const openReport = async (name: string) => {
+    try {
+      const r = await fetch(`/api/research/${encodeURIComponent(name)}`, { headers: authHeaders() })
+      if (!r.ok) throw new Error(`Open HTTP ${r.status}`)
+      const d = await r.json()
+      setActive(name)
+      setContent(d.content || '')
+    } catch (e: any) {
+      onError(e?.message || 'Failed to open report')
+    }
+  }
+
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Research &amp; Reports</h2>
+        <button type="button" className="ayat-btn" onClick={refresh}><RefreshCw size={12} /> Refresh</button>
+      </div>
+      <Banner load={load} note={note} />
+      <div style={{ display: 'grid', gap: 6 }}>
+        {reports.map((f) => (
+          <div key={f.name} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 12 }}>
+            <span style={{ color: active === f.name ? '#C5A46D' : '#F7F2E7' }}>{f.name}</span>
+            <button type="button" className="ayat-btn" onClick={() => openReport(f.name)}>Open</button>
+          </div>
+        ))}
+      </div>
+      {content && (
+        <pre style={{ margin: 0, padding: 12, borderRadius: 8, background: '#0E1210', color: '#F7F2E7', fontSize: 12, whiteSpace: 'pre-wrap', maxHeight: 360, overflow: 'auto' }}>
+          {content}
+        </pre>
+      )}
+    </div>
+  )
+}

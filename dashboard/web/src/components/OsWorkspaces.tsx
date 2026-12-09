@@ -278,7 +278,18 @@ export const VoiceStudioPanel: React.FC<
             <b style={{ color: '#C5A46D' }}>STT &amp; VAD</b>
             <div>Faster-Whisper: {diag.stt_engines?.faster_whisper?.installed ? 'INSTALLED' : 'NOT INSTALLED'}</div>
             <div>OpenAI Whisper API: {diag.stt_engines?.openai_whisper_api?.configured ? 'CONFIGURED' : 'NO KEY'}</div>
-            <div>Silero VAD: {diag.stt_engines?.silero_vad?.installed ? 'PACKAGE PRESENT' : 'NOT INSTALLED'}</div>
+            <div>
+              Silero VAD:{' '}
+              {diag.stt_engines?.silero_vad?.ready
+                ? 'LOADED'
+                : diag.stt_engines?.silero_vad?.installed
+                  ? 'OPTIONAL (lazy)'
+                  : 'NOT INSTALLED'}
+              {diag.stt_engines?.silero_vad?.probe_backend
+                ? ` · probe=${diag.stt_engines.silero_vad.probe_backend}`
+                : ''}
+            </div>
+            <div style={{ color: '#8E9994' }}>{diag.stt_engines?.silero_vad?.note || 'Energy fallback when Silero absent'}</div>
             <div>Listen: Web Speech (live) → Whisper / OpenAI</div>
           </div>
           <div style={{ padding: 8, borderRadius: 6, background: '#171A1E' }}>

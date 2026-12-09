@@ -16,8 +16,10 @@ import {
   BrowserPanel,
   DesktopManagerPanel,
   DiscoverPanel,
+  IslamicKnowledgePanel,
   PerceptionPanel,
   PluginsPanel,
+  ResearchReportsPanel,
   SkillsPanel,
 } from './components/OperationalPanels'
 import {
@@ -53,7 +55,7 @@ import {
   Terminal,
 } from 'lucide-react'
 
-type Section = 'core' | 'office' | 'brain' | 'voice' | 'avatar' | 'memory' | 'agents' | 'skills' | 'plugins' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'browser' | 'desktop' | 'perception' | 'settings'
+type Section = 'core' | 'office' | 'brain' | 'voice' | 'avatar' | 'memory' | 'agents' | 'skills' | 'plugins' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'browser' | 'desktop' | 'perception' | 'settings' | 'islamic' | 'research'
 type AppWinId = 'terminal' | 'news' | 'logs' | 'devices' | 'backend_intel' | 'notifications' | 'music' | 'smarthome' | 'marketplace' | 'cap_center'
 
 const LAYOUT_KEY = 'ayat_os_windows_v1'
@@ -332,6 +334,8 @@ export function App() {
         { id: 'avatar', label: 'Avatar Studio', icon: <Layers size={14} /> },
         { id: 'memory', label: 'Memory', icon: <Database size={14} /> },
         { id: 'agents', label: 'Agents & Tasks', icon: <Bot size={14} /> },
+        { id: 'islamic', label: 'Islamic', icon: <Compass size={14} /> },
+        { id: 'research', label: 'Research', icon: <Newspaper size={14} /> },
       ],
     },
     {
@@ -607,6 +611,12 @@ export function App() {
           )}
           {section === 'perception' && (
             <PerceptionPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
+          )}
+          {section === 'islamic' && (
+            <IslamicKnowledgePanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
+          )}
+          {section === 'research' && (
+            <ResearchReportsPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
           )}
 
           {section === 'settings' && (

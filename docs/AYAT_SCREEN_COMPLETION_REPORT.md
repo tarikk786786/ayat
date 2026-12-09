@@ -39,7 +39,8 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | 27 | Alerts | notifications win | `AlertsPage` | ayat_store notifications | **DONE** | Dual-surface |
 | 28 | Settings / Security | `SecurityBackupPanel` | Settings/Security | backup/auth | **DONE** | Bearer paste + backup |
 | 29 | Self-heal | — | `SelfHealingPage` | heal + voice/browser/plugin probes | **DONE** | Desktop diagnostics; honest UNAVAILABLE |
-| 30 | Islamic knowledge | chat/tools | `IslamicKnowledgePage` | islamic_knowledge | **DONE** | |
+| 30 | Islamic knowledge | `IslamicKnowledgePanel` | `IslamicKnowledgePage` | `/api/islamic` + islamic_knowledge | **DONE** | Dual-surface verified entries + qibla/hijri/salah |
+| 31 | Research & Reports | `ResearchReportsPanel` | `ResearchPage` | `/api/research` | **DONE** | Honest empty when `reports/` has no `.md` |
 
 ## Auth honesty
 

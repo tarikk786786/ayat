@@ -29,7 +29,10 @@ def test_web_sections_and_plugins_export():
     assert "export const PluginsPanel" in op
     assert "export const AvatarStudioPanel" in op
     assert "export const DesktopManagerPanel" in op
-    print("PASS  web cockpit sections + PluginsPanel + AvatarStudio + Desktop")
+    app = (ROOT / "dashboard/web/src/App.tsx").read_text(encoding="utf-8")
+    assert "IslamicKnowledgePanel" in app and "ResearchReportsPanel" in app
+    assert "'islamic'" in app and "'research'" in app
+    print("PASS  web cockpit sections + PluginsPanel + AvatarStudio + Desktop + Islamic/Research")
 
 
 def test_gui_office_plugins_pages():

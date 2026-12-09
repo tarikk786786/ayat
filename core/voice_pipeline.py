@@ -453,6 +453,27 @@ def transcribe_audio(audio_b64: str, language_hint: str = "auto") -> dict[str, A
                 pass
 
 
+def _silero_diag() -> dict[str, Any]:
+    """Honest Silero VAD status — package may be missing; energy fallback still works."""
+    try:
+        from core.human_voice import vad_silero
+        st = vad_silero.status()
+        # Probe a short silence frame so backend is reported without claiming speech.
+        import numpy as np
+        probe = vad_silero.is_speech(np.zeros(512, dtype=np.float32), sample_rate=16000)
+        st = {**st, "probe_backend": probe.get("backend"), "probe_speech": bool(probe.get("speech")), "license": "MIT"}
+        return st
+    except Exception as exc:
+        return {
+            "installed": False,
+            "ready": False,
+            "status": "optional",
+            "note": f"Silero adapter unavailable: {type(exc).__name__}: {exc}",
+            "license": "MIT",
+            "github": "https://github.com/snakers4/silero-vad",
+        }
+
+
 def voice_diagnostics() -> dict[str, Any]:
     """Return real capability, license, and hardware status for AYAT's voice stack."""
     from providers.tts_vexyl import health as vexyl_health
@@ -515,7 +536,7 @@ def voice_diagnostics() -> dict[str, Any]:
             "faster_whisper": {"installed": _has_mod("faster_whisper"), "license": "MIT"},
             "whisper": {"installed": _has_mod("whisper"), "license": "MIT"},
             "openai_whisper_api": {"configured": openai_ready, "license": "OpenAI API"},
-            "silero_vad": {"installed": _has_mod("silero_vad"), "license": "MIT"},
+            "silero_vad": _silero_diag(),
             "browser_media_recorder": {
                 "available": True,
                 "note": "Captures utterances → server Whisper / OpenAI Whisper",

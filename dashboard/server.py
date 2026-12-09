@@ -1551,6 +1551,71 @@ class DashboardServer:
             from core.voice_pipeline import voice_diagnostics
             return voice_diagnostics()
 
+        @app.get("/api/islamic")
+        async def api_islamic(req: Request, q: str = "", category: str = ""):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.islamic_knowledge import (
+                VERIFIED_ENTRIES,
+                approx_hijri_date,
+                approx_prayer_times,
+                qibla_bearing,
+            )
+            lat, lon, city = 28.6139, 77.2090, "Default (New Delhi)"
+            try:
+                from core.region import get_location
+                loc = get_location() or {}
+                if loc.get("lat") is not None and loc.get("lon") is not None:
+                    lat, lon = float(loc["lat"]), float(loc["lon"])
+                    city = str(loc.get("city") or "Local")
+            except Exception:
+                pass
+            cat = (category or "").strip()
+            query = (q or "").strip().lower()
+            entries = []
+            for item in VERIFIED_ENTRIES:
+                if cat and cat.lower() not in ("all", "all categories") and item.get("category", "").lower() != cat.lower():
+                    continue
+                blob = f"{item.get('title','')} {item.get('translation','')} {item.get('source','')} {item.get('grade','')}".lower()
+                if query and query not in blob:
+                    continue
+                entries.append(item)
+            return {
+                "ok": True,
+                "hijri": approx_hijri_date(),
+                "qibla": {"bearing_deg": round(qibla_bearing(lat, lon), 1), "city": city, "lat": lat, "lon": lon},
+                "salah": approx_prayer_times(lat, lon),
+                "entries": entries,
+                "note": "AYAT is an AI companion, not a Mufti. Verify complex fiqh with qualified scholars.",
+            }
+
+        @app.get("/api/research")
+        async def api_research_list(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            rdir = BASE_DIR / "reports"
+            rdir.mkdir(parents=True, exist_ok=True)
+            files = sorted(rdir.glob("*.md"), reverse=True)
+            return {
+                "ok": True,
+                "reports": [
+                    {"name": f.name, "size": f.stat().st_size, "mtime": f.stat().st_mtime}
+                    for f in files[:50]
+                ],
+            }
+
+        @app.get("/api/research/{name}")
+        async def api_research_read(req: Request, name: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            safe = Path(name).name
+            if not safe.endswith(".md") or ".." in name or "/" in name or "\\" in name:
+                return JSONResponse({"ok": False, "error": "Invalid report name"}, status_code=400)
+            path = BASE_DIR / "reports" / safe
+            if not path.is_file():
+                return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
+            return {"ok": True, "name": safe, "content": path.read_text(encoding="utf-8", errors="replace")}
+
         @app.get("/api/memory")
         async def api_memory_list(req: Request, q: str = ""):
             if not _auth(req):
