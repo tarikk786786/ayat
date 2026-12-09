@@ -27,16 +27,26 @@ from core.paths import data_dir
 BASE_DIR = data_dir()
 DB_PATH = BASE_DIR / "memory" / "ayat_os.db"
 
-# Specialist agents are control-plane metadata. TaskEngine currently ships
-# `general` + `researcher` profiles — map honestly; never invent workers.
+# Specialist agents are control-plane metadata. TaskEngine profiles live in
+# agents/*.md — map honestly; never invent workers that are not on disk.
 _AGENT_TO_PROFILE = {
     "NOVA": "researcher",
     "ORIN": "general",
-    "VESK": "general",
+    "VESK": "executor",
     "LUMA": "general",
-    "KIRA": "general",
-    "DASH": "general",
+    "KIRA": "companion",
+    "DASH": "monitor",
     "LOOP": "general",
+}
+
+_PROFILE_NOTES = {
+    "NOVA": "NOVA mapped to TaskEngine researcher profile",
+    "ORIN": "ORIN uses TaskEngine general profile",
+    "VESK": "VESK mapped to TaskEngine executor profile (desktop/file-oriented instructions)",
+    "LUMA": "LUMA has no vision-specialist TaskEngine profile yet; using general",
+    "KIRA": "KIRA mapped to TaskEngine companion profile",
+    "DASH": "DASH mapped to TaskEngine monitor profile",
+    "LOOP": "LOOP has no automation-specialist TaskEngine profile yet; using general",
 }
 
 
@@ -44,11 +54,22 @@ def task_engine_profile_for(agent_id: str) -> tuple[str, str]:
     """Return (profile_name, honesty_note)."""
     aid = (agent_id or "ORIN").strip().upper() or "ORIN"
     profile = _AGENT_TO_PROFILE.get(aid, "general")
-    if aid == "NOVA" and profile == "researcher":
-        return profile, "NOVA mapped to TaskEngine researcher profile"
-    if aid in _AGENT_TO_PROFILE and profile == "general" and aid != "ORIN":
-        return profile, f"{aid} has no dedicated TaskEngine profile yet; using general"
-    return profile, f"Using TaskEngine profile '{profile}'"
+    note = _PROFILE_NOTES.get(aid) or f"Using TaskEngine profile '{profile}'"
+    return profile, note
+
+
+def list_specialist_profile_map() -> list[dict[str, str]]:
+    """Dashboard/API view of ORIN agent → TaskEngine profile mapping."""
+    out = []
+    for agent, profile in _AGENT_TO_PROFILE.items():
+        out.append(
+            {
+                "agent_id": agent,
+                "task_engine_profile": profile,
+                "note": _PROFILE_NOTES.get(agent, ""),
+            }
+        )
+    return out
 
 
 def dispatch_to_task_engine(task_record: dict[str, Any], db_path: Path = DB_PATH) -> dict[str, Any]:

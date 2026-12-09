@@ -26,7 +26,13 @@ BASE_DIR = data_dir()
 from memory.config_manager import load_api_keys
 
 
-def _load_system_prompt(language: str, emotion: str) -> str:
+def _load_system_prompt(
+    language: str,
+    emotion: str,
+    *,
+    user_text: str = "",
+    agent_id: str = "KIRA",
+) -> str:
     prompt_file = BASE_DIR / "core" / "prompt.txt"
     base = ""
     if prompt_file.exists():
@@ -34,24 +40,50 @@ def _load_system_prompt(language: str, emotion: str) -> str:
             base = prompt_file.read_text(encoding="utf-8")[:2600]
         except Exception:
             base = ""
-    return (
-        f"{base}\n\n"
-        f"[LIVE CONTEXT]\n"
-        f"- User: Tarik Islam (address as Tarik, never Boss/Sir).\n"
-        f"- Detected language: {language}.\n"
-        f"- Detected emotion: {emotion}.\n"
-        f"- Be warm, gentle, natural, culturally respectful, and transparent that you are an AI companion."
-    )
+    shared = ""
+    try:
+        from core.prompt_context import build_shared_context
+
+        shared = str(
+            build_shared_context(
+                user_text=user_text,
+                agent_id=agent_id,
+                include_memory=True,
+                include_routing=True,
+            ).get("context")
+            or ""
+        ).strip()
+    except Exception:
+        shared = ""
+    parts = [
+        base,
+        "[LIVE CONTEXT]",
+        "- User: Tarik Islam (address as Tarik, never Boss/Sir).",
+        f"- Detected language: {language}.",
+        f"- Detected emotion: {emotion}.",
+        "- Be warm, gentle, natural, culturally respectful, and transparent that you are an AI companion.",
+    ]
+    if shared:
+        parts.extend(["", shared])
+    return "\n".join(p for p in parts if p is not None)
 
 
-def _try_llm_reply(user_text: str, history: list[dict[str, Any]], language: str, emotion: str, task_type: str = "main_conversation") -> tuple[str | None, str, str]:
+def _try_llm_reply(
+    user_text: str,
+    history: list[dict[str, Any]],
+    language: str,
+    emotion: str,
+    task_type: str = "main_conversation",
+    *,
+    agent_id: str = "KIRA",
+) -> tuple[str | None, str, str]:
     """Attempt a real LLM call via configured providers. Returns (reply, model_used, provider_note)."""
     orch = get_orchestrator()
     route = orch.route_task(task_type)
     # Prefer the orchestrator’s suggested model when a provider can honour it;
     # otherwise each provider keeps its configured default.
     selected_model = str(route.get("selected_model") or "").strip()
-    sys_prompt = _load_system_prompt(language, emotion)
+    sys_prompt = _load_system_prompt(language, emotion, user_text=user_text, agent_id=agent_id)
 
     # 1. Try configured OpenAI-compatible provider chain with automatic fallback
     #    (Groq -> OpenRouter -> NVIDIA NIM -> DeepSeek -> HuggingFace -> AIMLAPI -> OpenAI)
@@ -178,17 +210,13 @@ def _local_companion_reply(user_text: str, language: str, emotion: str) -> str:
         except Exception:
             pass
 
-    # Memory recall
+    # Memory recall — façade first (scored + provenance), then empty honest reply.
     if any(k in tl for k in ("remember", "yaad", "memory", "my name", "mera naam")):
         try:
-            from memory.memory_manager import load_memory
-            mem = load_memory()
-            facts = []
-            for cat, items in mem.items():
-                if isinstance(items, dict):
-                    for k, v in list(items.items())[:3]:
-                        if isinstance(v, dict) and v.get("value"):
-                            facts.append(f"{k}: {v['value']}")
+            from core.memory_facade import retrieve
+
+            hits = retrieve(user_text or "identity", domains=["personal", "project"], limit=4)
+            facts = [h.get("text", "") for h in hits if h.get("text")]
             if facts:
                 return f"Haan Tarik, mujhe aapki kuch baatein yaad hain — {'; '.join(facts[:4])}."
         except Exception:
@@ -231,6 +259,7 @@ def chat_turn(
     *,
     conversation_id: str = "default",
     task_type: str = "main_conversation",
+    agent_id: str = "KIRA",
 ) -> dict[str, Any]:
     """Execute one full AYAT conversation turn, persisting messages and metrics."""
     t0 = time.perf_counter()
@@ -266,6 +295,7 @@ def chat_turn(
         language,
         f"{emotion}; intention={emo_layers.get('intention')}; {_personality_hint}",
         task_type=task_type,
+        agent_id=agent_id or "KIRA",
     )
     is_fallback = reply is None
     if reply is None:
@@ -308,4 +338,5 @@ def chat_turn(
         "provider_mode": provider_mode,
         "fallback": is_fallback,
         "latency_ms": latency_ms,
+        "agent_id": agent_id or "KIRA",
     }

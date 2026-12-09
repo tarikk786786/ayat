@@ -22,8 +22,9 @@ from typing import Any
 
 import httpx
 
-from gui.theme import BASE_DIR
+from core.paths import data_dir
 
+BASE_DIR = data_dir()
 LOGS_DB = BASE_DIR / "memory" / "ayat_logs.db"
 
 _SECRET_RE = re.compile(
