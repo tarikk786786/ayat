@@ -184,6 +184,48 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
             )""",
         ],
     ),
+    (
+        9,
+        "0009_unified_events_and_permissions",
+        [
+            """CREATE TABLE IF NOT EXISTS unified_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id TEXT NOT NULL UNIQUE,
+                ts TEXT NOT NULL,
+                topic TEXT NOT NULL,
+                component TEXT NOT NULL,
+                action TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'ok',
+                duration_ms REAL NOT NULL DEFAULT 0.0,
+                provider TEXT NOT NULL DEFAULT '',
+                task_id TEXT NOT NULL DEFAULT '',
+                conversation_id TEXT NOT NULL DEFAULT '',
+                approval_state TEXT NOT NULL DEFAULT 'none',
+                error TEXT NOT NULL DEFAULT '',
+                summary TEXT NOT NULL DEFAULT '',
+                payload_json TEXT NOT NULL DEFAULT '{}'
+            )""",
+            """CREATE INDEX IF NOT EXISTS idx_unified_events_ts ON unified_events(id DESC)""",
+            """CREATE INDEX IF NOT EXISTS idx_unified_events_comp ON unified_events(component, status)""",
+            """CREATE TABLE IF NOT EXISTS permission_grants (
+                capability TEXT PRIMARY KEY,
+                state TEXT NOT NULL,
+                scope TEXT NOT NULL,
+                purpose TEXT NOT NULL DEFAULT '',
+                requester TEXT NOT NULL DEFAULT 'system',
+                updated_at TEXT NOT NULL
+            )""",
+            """CREATE TABLE IF NOT EXISTS permission_audit_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts TEXT NOT NULL,
+                capability TEXT NOT NULL,
+                action TEXT NOT NULL,
+                state TEXT NOT NULL,
+                actor TEXT NOT NULL DEFAULT 'system',
+                detail TEXT NOT NULL DEFAULT ''
+            )""",
+        ],
+    ),
 ]
 
 

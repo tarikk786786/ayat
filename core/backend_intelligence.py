@@ -22,7 +22,9 @@ from typing import Any
 import psutil
 
 from core.desktop_services import redact_secrets
-from gui.theme import BASE_DIR
+from core.paths import data_dir
+
+BASE_DIR = data_dir()
 
 try:
     from opentelemetry import trace as otel_trace
@@ -48,6 +50,18 @@ def record_trace(method: str, path: str, status_code: int, duration_ms: float, t
         comp = "desktop_services"
     elif path.startswith("/api/skills") or path.startswith("/api/discover"):
         comp = "skill_discovery"
+    elif path.startswith("/api/integrations") or path.startswith("/api/connectors"):
+        comp = "integrations"
+    elif path.startswith("/api/mcp"):
+        comp = "mcp"
+    elif path.startswith("/api/evolve"):
+        comp = "evolve"
+    elif path.startswith("/api/memory"):
+        comp = "memory"
+    elif path.startswith("/api/agents") or path.startswith("/api/tasks"):
+        comp = "agents_tasks"
+    elif path.startswith("/api/chat"):
+        comp = "conversation"
     elif path.startswith("/api/observability"):
         comp = "observability"
 
