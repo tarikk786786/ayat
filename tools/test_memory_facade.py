@@ -42,6 +42,24 @@ def test_shared_context_builder():
     assert "researcher" in ctx["context"]
     assert ctx["chars"] >= 0
 
+    live = build_shared_context(
+        agent_id="KIRA",
+        include_memory=False,
+        include_routing=True,
+        include_legacy_prompt_memory=True,
+    )
+    assert live["ok"] is True
+    assert "companion" in live["context"]
+    assert live["sources"]["orin_profile_map"] is True
+
+
+def test_web_conversation_injects_shared_context():
+    from core.conversation_engine import _load_system_prompt
+
+    prompt = _load_system_prompt("Hinglish", "calm", user_text="hello", agent_id="VESK")
+    assert "SPECIALIST ROUTING" in prompt
+    assert "executor" in prompt
+
 
 def test_specialist_profile_map_covers_agents():
     from core.orin_control_plane import list_specialist_profile_map
@@ -63,3 +81,5 @@ if __name__ == "__main__":
     print("PASS: shared context")
     test_specialist_profile_map_covers_agents()
     print("PASS: specialist map")
+    test_web_conversation_injects_shared_context()
+    print("PASS: web conversation shared context")

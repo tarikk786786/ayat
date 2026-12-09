@@ -10,9 +10,11 @@
 - APIs: `/api/memory/retrieve`, `/api/context/shared`, agents `profile_map`
 - Capability Center **Skills** tab with smoke **Test** + lifecycle state display
 - Suite: `tools/test_memory_facade.py`
+- Web `conversation_engine` injects shared routing+memory into the system prompt (default agent KIRA)
+- Desktop Live `_build_config` uses shared context with **legacy** `format_memory_for_prompt` preserved
 
 ### Merged
-- PR #3 landed on `main` (`becd843`). Draft PRs #1/#2 conflict with tip and are superseded functionally (close when token allows).
+- PR #3 landed on `main` (`becd843`). PRs #1/#2 conflict with tip and are superseded functionally (close when token allows).
 
 ## Unreleased — Phase D MCP client MVP (2026-12-09, Asia/Calcutta)
 

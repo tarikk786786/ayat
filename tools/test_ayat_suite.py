@@ -201,11 +201,13 @@ def test_memory_facade_and_routing():
         test_retrieve_personal_after_approved_write,
         test_shared_context_builder,
         test_specialist_profile_map_covers_agents,
+        test_web_conversation_injects_shared_context,
     )
     test_personal_write_requires_approval()
     test_retrieve_personal_after_approved_write()
     test_shared_context_builder()
     test_specialist_profile_map_covers_agents()
+    test_web_conversation_injects_shared_context()
 
 
 def test_human_voice_intelligence():
