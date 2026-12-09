@@ -413,7 +413,7 @@ def diagnose_and_heal(*, auto_fix: bool = False, root: Path | None = None) -> di
         if auto_fix:
             dd = ensure_data_dirs()
             mig = run_migrations()
-            repairs_applied.append(f"Verified writable data_dir ({dd}) and schema migrations (v{mig.get('version', '?')})")
+            repairs_applied.append(f"Verified writable data_dir ({dd}) and schema migrations (v{mig.get('current_version', '?')})")
             checks["storage_and_db"] = {"ok": True, "repaired": True, "migration": mig}
         else:
             checks["storage_and_db"] = {"ok": True, "repaired": False}

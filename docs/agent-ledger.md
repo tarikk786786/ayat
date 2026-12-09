@@ -152,3 +152,14 @@ Append below. Never report a check as passing unless its output was observed.
   - Added `stage_sandbox_patch_workflow()` in `core/self_engineering.py` and `MODEL_CAPABILITY_PROFILES` + `select_resilient_provider()` in `core/brain_orchestrator.py`.
   - Exposed `/api/autonomy/*` and `/api/proactive/*` in `core/ayat_intelligence.py`, wired workflow controls in `OsWorkspaces.tsx` (`AgentsTasksPanel`), and added `tools/test_prompt4_workflows.py` covering Workflows A–F.
 - Verification: `tools/test_prompt4_workflows.py` (Workflows A–F), `tools/test_brain_and_factory.py` (4/4), `tools/test_runtime_unification.py` (all 92 FE routes matched), and `tools/verify_push_ready.py` passed after commit.
+
+
+## 2026-12-09 — Prompt 5 Production-Ready System, Portable Core, Backups & 24/7 Reliability
+
+- Agent/tool: Antigravity
+- Branch: `integration/ayat-mark-lviii-jarvis`
+- Changes:
+  - Added `core/production_ops.py` (performance profiles `low_resource`/`balanced`/`high_performance`, `SingleInstanceGuard`, `rotate_logs()`, bounded-backoff `ServiceWatchdog`, `build_diagnostic_bundle()`), `core/hardware_hal.py` (honest HAL slots), and `core/updater.py` (controlled version/migration check + pre-update backup/rollback metadata).
+  - Upgraded `core/ayat_store.py` (`validate_backup()`, `restore_backup()` with `.pre_restore.bak` rollback, `prune_backups()`), exposed authenticated `/api/ops/*` routes in `core/ayat_intelligence.py`, added `scripts/setup_windows.ps1` and `.github/workflows/ayat-release.yml`, and updated `.github/workflows/ayat-quality.yml`.
+  - Created/updated Prompt 5 docs (`INSTALLATION.md`, `WINDOWS_SETUP.md`, `DEPLOYMENT.md`, `PORTABLE_ARCHITECTURE.md`, `DATABASE_BACKUP.md`, `UPDATE_AND_ROLLBACK.md`, `OPERATIONS.md`, `TROUBLESHOOTING.md`, `RELEASE_PROCESS.md`) and `tools/test_prompt5_production.py`.
+- Verification: `tools/test_prompt5_production.py`, `tools/test_prompt4_workflows.py`, `tools/test_runtime_unification.py`, `tools/test_desktop_startup.py`, `tools/test_self_engineering_and_research.py`, and `tools/verify_push_ready.py` all passed cleanly after the final commit.

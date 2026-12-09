@@ -419,3 +419,54 @@ def register_intelligence_routes(app: FastAPI, auth_fn: Any) -> None:
             return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
         from core.proactive import evaluate_proactive_signals
         return evaluate_proactive_signals()
+
+    @app.get("/api/ops/health")
+    async def api_ops_health(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.production_ops import ServiceWatchdog, get_performance_profile
+        from core.hardware_hal import probe_hardware_hal
+        return {
+            **ServiceWatchdog().tick(),
+            "profile": get_performance_profile(),
+            "hal": probe_hardware_hal(),
+        }
+
+    @app.get("/api/ops/diagnostic-bundle")
+    async def api_ops_diagnostic_bundle(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.production_ops import build_diagnostic_bundle
+        return build_diagnostic_bundle()
+
+    @app.get("/api/ops/profile")
+    async def api_ops_profile_get(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.production_ops import get_performance_profile
+        return get_performance_profile()
+
+    @app.post("/api/ops/profile")
+    async def api_ops_profile_set(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        body = await req.json()
+        from core.production_ops import set_performance_profile
+        res = set_performance_profile(str(body.get("profile") or ""))
+        return JSONResponse(res, status_code=200 if res.get("ok") else 400)
+
+    @app.post("/api/ops/backup/restore")
+    async def api_ops_backup_restore(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        body = await req.json()
+        from core.ayat_store import restore_backup
+        res = restore_backup(str(body.get("file") or ""))
+        return JSONResponse(res, status_code=200 if res.get("ok") else 400)
+
+    @app.get("/api/ops/update-check")
+    async def api_ops_update_check(req: Request, target_ref: str = ""):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.updater import check_for_updates
+        return check_for_updates(target_ref=target_ref)
