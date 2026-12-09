@@ -49,6 +49,9 @@ def req2_command_center() -> None:
     pages = (ROOT / "gui/pages.py").read_text(encoding="utf-8")
     assert "class CommandCenterPage" in pages
     assert "CompanionPortraitWidget" in pages
+    app = (ROOT / "dashboard/web/src/App.tsx").read_text(encoding="utf-8")
+    # Command Center companion slot must hard-lock humanoid (no particle hero).
+    assert 'mode="avatar"' in app or "mode='avatar'" in app
     _ok("2 Command Center multi-panel + dual-surface humanoid")
 
 
@@ -93,6 +96,8 @@ def req6_voice() -> None:
 def req7_windows_exe() -> None:
     assert (ROOT / "packaging/ayat.spec").is_file()
     assert (ROOT / "packaging/build_windows.ps1").is_file()
+    assert (ROOT / "packaging/smoke_windows.ps1").is_file()
+    assert (ROOT / ".github/workflows/windows-exe.yml").is_file()
     from core.desktop_browser import try_create_qt_webview, webview2_status
 
     st = webview2_status()
@@ -100,9 +105,9 @@ def req7_windows_exe() -> None:
     if sys.platform != "win32":
         assert st.get("status") == "UNSUPPORTED_OS"
         assert emb.get("ok") is False
-        _block("7 Windows EXE/WebView2 smoke — UNSUPPORTED_OS on this host (scaffold READY)")
+        _block("7 Windows EXE/WebView2 smoke — UNSUPPORTED_OS on this host (scaffold + CI + smoke script READY)")
         return False
-    _ok("7 Windows host — run packaging/build_windows.ps1 for EXE smoke")
+    _ok("7 Windows host — run packaging/build_windows.ps1 then smoke_windows.ps1")
     return True
 
 

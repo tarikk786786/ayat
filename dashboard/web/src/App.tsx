@@ -328,7 +328,7 @@ export function App() {
       label: 'Intelligence',
       items: [
         { id: 'brain', label: 'AI Brain', icon: <Brain size={14} /> },
-        { id: 'voice', label: 'Voice Studio', icon: <Mic size={14} /> },
+        { id: 'voice', label: 'Voice Studio / Lab', icon: <Mic size={14} /> },
         { id: 'avatar', label: 'Avatar Studio', icon: <Layers size={14} /> },
         { id: 'memory', label: 'Memory', icon: <Database size={14} /> },
         { id: 'agents', label: 'Agents & Tasks', icon: <Bot size={14} /> },
@@ -450,8 +450,13 @@ export function App() {
           <section aria-label="Companion strip" className="ayat-card ayat-glass" style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="ayat-companion-toolbar">
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.2, color: '#C5A46D' }}>AYAT · {ayatState.toUpperCase()}</span>
-              <button type="button" className="ayat-btn" onClick={() => setVisualMode((m) => (m === 'core' ? 'avatar' : 'core'))}>
-                {visualMode === 'core' ? 'Avatar' : 'Core'}
+              <button
+                type="button"
+                className="ayat-btn"
+                title="Support-only particle core — never the Command Center hero"
+                onClick={() => setVisualMode((m) => (m === 'core' ? 'avatar' : 'core'))}
+              >
+                {visualMode === 'core' ? '3D Avatar' : 'Support Core'}
               </button>
               <button type="button" className="ayat-btn" title={vxe.quality.reason} onClick={() => vxe.setPreferEco(!vxe.preferEco)}>
                 VXE {vxe.preferEco ? 'ECO' : vxe.quality.tier.toUpperCase()}
@@ -513,7 +518,7 @@ export function App() {
                   <div style={{ flex: 1, minHeight: 0 }}>
                     <AyatCore3D
                       state={ayatState}
-                      mode={visualMode === 'core' ? 'core' : 'avatar'}
+                      mode="avatar"
                       outfit={avatarOutfit}
                       hijab={avatarHijab}
                       gesture={avatarGesture}

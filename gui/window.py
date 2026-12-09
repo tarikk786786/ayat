@@ -1272,7 +1272,7 @@ class MainWindow(QMainWindow):
             entries = [
                 ("Home HUD (Live 3D Core & Chat)", lambda: self._switch_page("home")),
                 ("AI Brain & 8-Brain Orchestrator", lambda: self._switch_page("brain")),
-                ("Voice Studio (Simran / GulNeural / Aoede)", lambda: self._switch_page("voice")),
+                ("Voice Studio / Lab (Simran / GulNeural / Aoede)", lambda: self._switch_page("voice")),
                 ("Avatar Studio & Emotion Engine", lambda: self._switch_page("avatar")),
                 ("Switch to 3D Female Avatar", lambda: (self.hud.set_hud_style("face"), self._switch_page("home"))),
                 ("Switch to 3D Reactor Core", lambda: (self.hud.set_hud_style("core"), self._switch_page("home"))),
