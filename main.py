@@ -97,6 +97,7 @@ from core.echo                 import EchoGuard
 from core.viseme               import VisemeStream
 from core.wake_word            import (
     WakeWordDetector, is_ready as wake_is_ready, install_and_download as wake_install,
+    wake_phrase_label as wake_label,
 )
 
 # How long the assistant stays awake with no user speech before it auto-sleeps
@@ -827,7 +828,7 @@ class JarvisLive:
             detector.reset()        # nothing heard before sleeping may wake it again
         self.set_speaking(False)
         self.ui.set_state("SLEEPING")
-        self.ui.write_log(f"SYS: Sleeping — {reason}. Say 'Hey Ayat' to wake me.")
+        self.ui.write_log(f"SYS: Sleeping — {reason}. Say '{wake_label()}' to wake me.")
 
     async def _run_sleep_watch(self) -> None:
         """Auto-sleep after the configured silence window (wake-word mode only)."""

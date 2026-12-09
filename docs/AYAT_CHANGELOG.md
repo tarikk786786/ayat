@@ -1,5 +1,12 @@
 # AYAT Changelog
 
+## Unreleased — Continuous Always-Listening, Audible Female TTS & Barge-In Repair (`cursor/phase-zero-to-e-sync`, 2026-12-09, Asia/Calcutta)
+
+### Fixed & Added
+- Rebuilt browser Always Listening voice loop (`dashboard/web/src/components/ConversationPanel.tsx`) around persistent `MediaStream` + `AudioContext` VAD segmentation, automatic multi-turn resume without re-clicking the mic button, synchronous Web Audio `decodeAudioData` + `AudioBufferSourceNode` + `AnalyserNode` playback, echo cooldown (`320ms`), barge-in interruption, explicit TTS/mic error diagnostics strip, and separate Push-to-Talk mode.
+- Fixed TTS fallback dictionary unpacking (`providers.tts_sarvam.synthesize` / `providers.tts_azure.synthesize`), localhost `trust_env=False` proxy bypass in `providers/tts_vexyl.py`, `<250`-byte silence rejection + uncertainty metrics in `core/voice_pipeline.py`, and honest `wake_phrase_label()` reporting in `dashboard/server.py` (`/api/wake/status`) and `main.py`.
+- Added automated backend, real Windows audio hardware (`sounddevice` physical mic + speaker stream + SAPI `Microsoft Zira Desktop`), and Playwright multi-turn Always-Listening E2E suite in `tools/test_voice_always_listening.py`, wired into `tools/test_ayat_suite.py` (18/18).
+
 ## Unreleased — Dashboard Auth/WS/TLS Fix, Desktop EXE Paths & TestSprite QA (`cursor/phase-zero-to-e-sync`, 2026-12-09, Asia/Calcutta)
 
 ### Fixed & Added

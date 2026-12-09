@@ -330,6 +330,17 @@ def test_frozen_paths_and_browser_probe():
     test_desktop_browser_probe()
 
 
+def test_voice_always_listening_suite():
+    from tools.test_voice_always_listening import (
+        test_tts_dict_unpack_and_attempts_chain,
+        test_stt_silence_reject_and_confidence,
+        test_wake_word_honesty_and_endpoints,
+    )
+    test_tts_dict_unpack_and_attempts_chain()
+    test_stt_silence_reject_and_confidence()
+    test_wake_word_honesty_and_endpoints()
+
+
 if __name__ == "__main__":
     tests = [
         test_branding_audit,
@@ -349,6 +360,7 @@ if __name__ == "__main__":
         test_dashboard_security_and_session_gates,
         test_fastmcp_gateway_suite,
         test_frozen_paths_and_browser_probe,
+        test_voice_always_listening_suite,
     ]
     for fn in tests:
         fn()

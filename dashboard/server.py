@@ -1875,6 +1875,27 @@ class DashboardServer:
             from core.voice_pipeline import voice_diagnostics
             return voice_diagnostics()
 
+        @app.get("/api/wake/status")
+        async def api_wake_status(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.wake_word import (
+                _custom_model_candidates,
+                active_wake_model,
+                is_installed,
+                is_ready,
+                wake_phrase_label,
+            )
+            return {
+                "ok": True,
+                "installed": is_installed(),
+                "ready": is_ready(),
+                "model": active_wake_model(),
+                "label": wake_phrase_label(),
+                "custom_model_present": any(p.is_file() for p in _custom_model_candidates()),
+                "note": "Desktop openWakeWord shares one native mic stream in main.py; do not open competing browser+native streams simultaneously.",
+            }
+
         @app.get("/api/memory")
         async def api_memory_list(req: Request, q: str = ""):
             if not _auth(req):
