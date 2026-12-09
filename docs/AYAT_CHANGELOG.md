@@ -8,11 +8,17 @@
 - Dashboard APIs: `/api/mcp/{id}/connect|disconnect|tools|call` with Sec-Fetch-Site guard on mutating routes
 - Suite gate: `tools/test_mcp_client_manager.py` (wired into `test_ayat_suite.py`)
 - Dependency: `mcp>=1.9,<2`
+- `core/skill_smoke.py` + real `smoke_test_skill()` probe invoke (`SMOKE_PASSED` / `NO_RUNTIME`)
+- Fixture skill `skills/ayat_echo_smoke` (+ islamic/telemetry smoke probes)
+- `core/capability_lifecycle.py` evidence-backed state machine + `/api/capabilities/*`
+- Suite gates: skill smoke invoke + lifecycle tests
 
 ### Honesty rules
 - Catalogue rows stay REGISTERED/INTERNAL until a real handshake succeeds in this process
 - CONNECTED is a live overlay, not a durable DB claim across restarts
 - Risk-looking tool names require explicit `approved: true` per call
+- Skill Test never claims execution without an allowlisted smoke probe
+- `HEALTH_CHECKED` requires `smoke_ok` evidence from a real invoke
 
 ## Unreleased — Phase Zero + Phase C (2026-12-09, Asia/Calcutta)
 

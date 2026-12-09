@@ -170,14 +170,29 @@ def test_integration_honesty():
         test_automation_unsupported_does_not_fake_success,
         test_mcp_statuses_are_honest,
         test_orin_task_automation_awaits_approval_honestly,
+        test_skill_smoke_invoke_runs,
         test_skill_smoke_test_is_honest,
     )
     test_automation_notify_executes()
     test_automation_unsupported_does_not_fake_success()
     test_mcp_statuses_are_honest()
     test_skill_smoke_test_is_honest()
+    test_skill_smoke_invoke_runs()
     test_orin_task_automation_awaits_approval_honestly()
     test_agent_profile_mapping_is_honest()
+
+
+def test_capability_lifecycle():
+    from tools.test_capability_lifecycle import (
+        test_echo_skill_smoke_updates_lifecycle,
+        test_evidence_required,
+        test_health_checked_needs_smoke_ok,
+        test_illegal_transition_rejected,
+    )
+    test_illegal_transition_rejected()
+    test_evidence_required()
+    test_health_checked_needs_smoke_ok()
+    test_echo_skill_smoke_updates_lifecycle()
 
 
 def test_human_voice_intelligence():
@@ -237,6 +252,7 @@ if __name__ == "__main__":
         test_human_voice_intelligence,
         test_ayat_evolve,
         test_mcp_client_manager,
+        test_capability_lifecycle,
     ]
     for fn in tests:
         fn()

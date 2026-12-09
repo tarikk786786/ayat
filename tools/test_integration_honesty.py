@@ -65,14 +65,25 @@ def test_mcp_statuses_are_honest():
 
 
 def test_skill_smoke_test_is_honest():
-    from core.skill_registry import smoke_test_skill, list_skills
+    from core.skill_registry import smoke_test_skill
 
-    skills = list_skills()
-    assert skills, "expected at least one skill manifest"
-    slug = skills[0]["name"]
-    result = smoke_test_skill(slug)
+    # Skills without a smoke probe must not claim tool execution.
+    result = smoke_test_skill("test_cap", update_lifecycle=False)
     assert "checked" in result
     assert result["checked"]["executes_tools"] is False
+    assert result["status"] == "NO_RUNTIME"
+
+
+def test_skill_smoke_invoke_runs():
+    from core.skill_registry import smoke_test_skill
+
+    result = smoke_test_skill("ayat_echo_smoke")
+    assert result["ok"] is True, result
+    assert result["status"] == "SMOKE_PASSED"
+    assert result["checked"]["executes_tools"] is True
+    preview = str((result["checked"].get("smoke") or {}).get("result_preview") or "")
+    assert "Assalamu Alaikum" in preview
+    assert (result.get("lifecycle") or {}).get("state") == "HEALTH_CHECKED"
 
 
 def test_orin_task_automation_awaits_approval_honestly():
@@ -120,6 +131,8 @@ if __name__ == "__main__":
     print("PASS: MCP statuses honest")
     test_skill_smoke_test_is_honest()
     print("PASS: skill smoke test honest")
+    test_skill_smoke_invoke_runs()
+    print("PASS: skill smoke invoke runs")
     test_orin_task_automation_awaits_approval_honestly()
     print("PASS: orin_task awaits approval honestly")
     test_agent_profile_mapping_is_honest()

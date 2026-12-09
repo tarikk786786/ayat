@@ -1606,52 +1606,6 @@ class DashboardServer:
             dispatch = _dispatch_orin_task(task_record)
             return {"ok": True, "task_id": task_id, "status": "APPROVED", **dispatch}
 
-        @app.post("/api/skills/create")
-        async def api_skills_create(req: Request):
-            if not _auth(req):
-                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            body = await req.json()
-            from core.capability_factory import create_skill
-            return create_skill(
-                str(body.get("name", "")),
-                str(body.get("purpose", "")),
-                category=str(body.get("category", "Custom")),
-                permissions=body.get("permissions") or ["read"],
-                instructions=str(body.get("instructions", "")),
-            )
-
-        @app.post("/api/skills/{slug}/toggle")
-        async def api_skills_toggle(req: Request, slug: str):
-            if not _auth(req):
-                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            body = await req.json()
-            from core.capability_factory import set_skill_enabled
-            return set_skill_enabled(slug, bool(body.get("enabled", True)))
-
-        @app.post("/api/skills/{slug}/rollback")
-        async def api_skills_rollback(req: Request, slug: str):
-            if not _auth(req):
-                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.capability_factory import rollback_skill
-            return rollback_skill(slug)
-
-        @app.delete("/api/skills/{slug}")
-        async def api_skills_delete(req: Request, slug: str):
-            if not _auth(req):
-                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.capability_factory import delete_skill
-            return delete_skill(slug)
-
-        @app.post("/api/skills/{slug}/test")
-        async def api_skills_test(req: Request, slug: str):
-            if not _auth(req):
-                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.skill_registry import smoke_test_skill
-            result = smoke_test_skill(slug)
-            if result.get("status") == "NOT_FOUND":
-                return JSONResponse(result, status_code=404)
-            return result
-
         def _reject_cross_site(req: Request) -> JSONResponse | None:
             """Block cross-site state changes when Sec-Fetch-Site is present."""
             site = (req.headers.get("sec-fetch-site") or "").strip().lower()
@@ -1661,6 +1615,116 @@ class DashboardServer:
                     status_code=403,
                 )
             return None
+
+        @app.post("/api/skills/create")
+        async def api_skills_create(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            from core.capability_factory import create_skill
+            from core.capability_lifecycle import ensure_capability
+            result = create_skill(
+                str(body.get("name", "")),
+                str(body.get("purpose", "")),
+                category=str(body.get("category", "Custom")),
+                permissions=body.get("permissions") or ["read"],
+                instructions=str(body.get("instructions", "")),
+            )
+            if result.get("ok") and result.get("slug"):
+                ensure_capability(result["slug"], kind="skill", initial_state="INSTALLED")
+            return result
+
+        @app.post("/api/skills/{slug}/toggle")
+        async def api_skills_toggle(req: Request, slug: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            from core.capability_factory import set_skill_enabled
+            from core.capability_lifecycle import ensure_capability, get_capability, transition
+            result = set_skill_enabled(slug, bool(body.get("enabled", True)))
+            if result.get("ok"):
+                ensure_capability(slug, kind="skill", initial_state="INSTALLED")
+                current = get_capability(slug)
+                enabled = bool(result.get("enabled", True))
+                target = "ENABLED" if enabled else "DISABLED"
+                if current and current["state"] != target:
+                    # Prefer HEALTH_CHECKED → ENABLED; otherwise record best-effort.
+                    if enabled and current["state"] == "INSTALLED":
+                        life = {"ok": False, "error": "Enable requires HEALTH_CHECKED first (run /test)"}
+                    else:
+                        life = transition(
+                            slug,
+                            target,
+                            evidence={"ui_toggle": True, "enabled": enabled},
+                        )
+                    result["lifecycle"] = life
+            return result
+
+        @app.post("/api/skills/{slug}/rollback")
+        async def api_skills_rollback(req: Request, slug: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            from core.capability_factory import rollback_skill
+            return rollback_skill(slug)
+
+        @app.delete("/api/skills/{slug}")
+        async def api_skills_delete(req: Request, slug: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            from core.capability_factory import delete_skill
+            from core.capability_lifecycle import get_capability, transition
+            result = delete_skill(slug)
+            if result.get("ok") and get_capability(slug) is not None:
+                transition(slug, "UNINSTALLED", evidence={"deleted": True})
+            return result
+
+        @app.post("/api/skills/{slug}/test")
+        async def api_skills_test(req: Request, slug: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            from core.skill_registry import smoke_test_skill
+            result = smoke_test_skill(slug)
+            if result.get("status") == "NOT_FOUND":
+                return JSONResponse(result, status_code=404)
+            return result
+
+        @app.get("/api/capabilities/lifecycle")
+        async def api_capabilities_lifecycle(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.capability_lifecycle import STATES, list_capabilities
+            return {"capabilities": list_capabilities(), "states": list(STATES)}
+
+        @app.post("/api/capabilities/{slug}/transition")
+        async def api_capabilities_transition(req: Request, slug: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            from core.capability_lifecycle import ensure_capability, transition
+            ensure_capability(slug, kind=str(body.get("kind") or "skill"))
+            return transition(
+                slug,
+                str(body.get("state") or body.get("to") or ""),
+                evidence=body.get("evidence") if isinstance(body.get("evidence"), dict) else {},
+            )
 
         @app.get("/api/mcp")
         async def api_mcp_list(req: Request):

@@ -22,7 +22,7 @@
 |---|---|
 | Automations `/run` marked success without executing action | `run_automation()` executes `notify`, `obsidian`, `orin_task`; unsupported types fail |
 | MCP seeds claimed ACTIVE/READY | Seeds use REGISTERED/INTERNAL; `normalize_mcp_statuses()`; toggle never claims CONNECTED |
-| Skill `/test` only compared READY string | `smoke_test_skill()` checks deps + SKILL.md; explicitly `executes_tools: false` |
+| Skill `/test` only compared READY string | Phase D: allowlisted smoke probe invoke → `SMOKE_PASSED`; no probe → `NO_RUNTIME` / `executes_tools: false` |
 | Web mic used browser SpeechRecognition en-IN | Adopted MediaRecorder → `/api/voice/transcribe` Whisper path (PR #2) |
 | Whisper blocked FastAPI loop | `asyncio.to_thread(transcribe_audio, …)` |
 | Orphan `LivingCoreMesh` after ParticleOrb | Removed dead mesh + unused Sparkles import |

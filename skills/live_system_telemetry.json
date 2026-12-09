@@ -13,5 +13,10 @@
     "Windows",
     "macOS",
     "Linux"
-  ]
+  ],
+  "smoke": {
+    "module": "core.skill_smoke",
+    "callable": "probe_telemetry",
+    "kwargs": {}
+  }
 }
