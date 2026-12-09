@@ -140,11 +140,12 @@
     <div class="logo"><em>A</em>YAT</div>
     <div class="sub">Your world, understood. · Remote Access</div>
     <p id="reconnecting">Reconnecting…</p>
-    <p class="hint">Press <strong style="color:var(--text)">Remote Control</strong> in the AYAT desktop app to get a QR code or session key.</p>
+    <p class="hint">Open <strong style="color:var(--text)">Remote Control</strong> in the AYAT desktop app, then enter the active 8-character one-time pairing key. Each key expires after 10 minutes and can only be used once.</p>
     <div class="key-wrap">
-      <input class="key-input" id="key" type="text" maxlength="6"
-             autocomplete="off" autocorrect="off" spellcheck="false"
-             placeholder="· · · · · ·">
+      <input class="key-input" id="key" type="text" maxlength="8" inputmode="text"
+             aria-label="8-character one-time pairing key"
+             autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false"
+             placeholder="· · · · · · · ·">
     </div>
     <div class="err" id="err"></div>
     <button class="btn" onclick="doLogin()">CONNECT</button>
@@ -185,14 +186,18 @@
     inp.focus();
 
     inp.addEventListener('input', () => {
-      inp.value = inp.value.toUpperCase().replace(/[^A-Z2-9]/g, '');
-      if (inp.value.length === 6) doLogin();
+      inp.value = inp.value.toUpperCase().replace(/[^A-HJ-KM-NP-Z2-9]/g, '');
+      document.getElementById('err').textContent = '';
+      if (inp.value.length === 8) doLogin();
     });
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 
     async function doLogin() {
       const key = inp.value.trim();
-      if (key.length < 6) { shake(); return; }
+      if (key.length !== 8) {
+        document.getElementById('err').textContent = 'Enter all 8 characters from the active AYAT pairing key.';
+        shake(); return;
+      }
       let data;
       try {
         const r = await fetch('/login', {
@@ -213,7 +218,7 @@
       } else {
         inp.value = '';
         inp.focus();
-        document.getElementById('err').textContent = 'Invalid or expired key';
+        document.getElementById('err').textContent = data.error || 'Invalid or expired pairing key. Generate a new key in AYAT Remote Control.';
         shake();
       }
     }
