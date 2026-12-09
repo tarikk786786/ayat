@@ -97,7 +97,11 @@ def route_voice(text: str, preferred_id: str | None = None) -> dict[str, Any]:
     else:
         vexyl_ok = False
 
-    if vexyl_ok:
+    preferred_vexyl_matches_language = (
+        (lang == "Indian Urdu" and preferred_id == "vexyl_zainab") or
+        (lang == "Hinglish" and preferred_id == "vexyl_divya")
+    )
+    if vexyl_ok or preferred_vexyl_matches_language:
         pid = "vexyl_zainab" if lang == "Indian Urdu" else "vexyl_divya"
         chosen = next(v for v in VOICE_CATALOG if v.id == pid)
         status = "VEXYL READY" if vexyl_ok else "VEXYL OFFLINE (Start vexyl-tts server on port 8092)"
