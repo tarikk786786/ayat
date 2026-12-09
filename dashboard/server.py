@@ -52,6 +52,10 @@ PORT        = 8000      # HTTP, redirects to SECURE_PORT
 SECURE_PORT = 8001      # HTTPS, the dashboard itself
 MAX_UPLOAD_MB = 500
 
+# Cooperative cancellation for synchronous conversation workers.
+_CHAT_TURNS: dict[str, threading.Event] = {}
+_CHAT_TURNS_LOCK = threading.Lock()
+
 
 def _make_uploads_dir() -> Path:
     """Return (and create) the cross-platform uploads folder."""
@@ -1422,6 +1426,20 @@ class DashboardServer:
             _rate_buckets[key] = hist
             return True
 
+        @app.post("/api/chat/cancel")
+        async def api_chat_cancel(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            turn_id = str(body.get("turn_id", ""))
+            if not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", turn_id):
+                return JSONResponse({"ok": False, "error": "Invalid turn_id"}, status_code=400)
+            with _CHAT_TURNS_LOCK:
+                cancel_event = _CHAT_TURNS.get(turn_id)
+                if cancel_event is not None:
+                    cancel_event.set()
+            return {"ok": True, "cancel_requested": cancel_event is not None}
+
         @app.post("/api/chat")
         async def api_chat(req: Request):
             if not _auth(req):
@@ -1431,14 +1449,24 @@ class DashboardServer:
             body = await req.json()
             import asyncio
             from core.conversation_engine import chat_turn
-            # Keep synchronous model/provider work off the ASGI event loop.
-            # This lets disconnects and concurrent mic/API requests be serviced.
-            return await asyncio.to_thread(
-                chat_turn,
-                str(body.get("message", "")),
-                conversation_id=str(body.get("conversation_id", "default")),
-                task_type=str(body.get("task_type", "main_conversation")),
-            )
+            turn_id = str(body.get("turn_id", ""))
+            if not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", turn_id):
+                return JSONResponse({"ok": False, "error": "Invalid turn_id"}, status_code=400)
+            cancel_event = threading.Event()
+            with _CHAT_TURNS_LOCK:
+                _CHAT_TURNS[turn_id] = cancel_event
+            try:
+                # Synchronous provider work stays off the ASGI event loop.
+                return await asyncio.to_thread(
+                    chat_turn,
+                    str(body.get("message", "")),
+                    conversation_id=str(body.get("conversation_id", "default")),
+                    task_type=str(body.get("task_type", "main_conversation")),
+                    cancel_event=cancel_event,
+                )
+            finally:
+                with _CHAT_TURNS_LOCK:
+                    _CHAT_TURNS.pop(turn_id, None)
 
         @app.get("/api/conversations")
         async def api_conversations_list(req: Request, q: str = "", limit: int = 30):
