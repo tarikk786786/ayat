@@ -4,7 +4,7 @@ You are working inside the shared AYAT repository, not a fresh project.
 
 ## Mandatory first actions
 1. Read `AGENTS.md` and `docs/AGENT_HANDOFF_PROTOCOL.md`.
-2. Read `docs/AYAT_PROJECT_BIBLE.md`, `docs/AYAT_REQUIREMENTS_LEDGER.md`, `docs/AYAT_MASTER_ARCHITECTURE.md` and the relevant subsystem docs.
+2. Read `docs/AYAT_PROJECT_BIBLE.md`, `docs/AYAT_REQUIREMENTS_LEDGER.md`, `docs/AYAT_OPEN_SOURCE_UPGRADE_RESEARCH.md`, `docs/AYAT_MASTER_ARCHITECTURE.md` and the relevant subsystem docs.
 3. Read the relevant skills under `.agents/skills/*/SKILL.md`; use only skills relevant to the current task.
 4. Fetch the latest remote refs. Inspect `git status`, open PRs, recent commits, changed-file diffs and `docs/agent-ledger.md`.
 5. Map the actual runtime, callers, interfaces, tests and current implementation before proposing edits. Treat docs as guidance, verify against code.
