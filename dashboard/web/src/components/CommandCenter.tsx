@@ -62,6 +62,7 @@ export const CommandCenter: React.FC<Props> = ({
   const [mcp, setMcp] = useState<any[]>([])
   const [logs, setLogs] = useState<any[]>([])
   const [desktop, setDesktop] = useState<any>(null)
+  const [conversations, setConversations] = useState<any[]>([])
   const [note, setNote] = useState('')
   const [taskListRef] = useAutoAnimate()
   const [agentListRef] = useAutoAnimate()
@@ -85,6 +86,7 @@ export const CommandCenter: React.FC<Props> = ({
         '/api/mcp',
         '/api/logs?limit=12',
         '/api/desktop/status',
+        '/api/conversations?limit=8',
       ] as const
       const res = await Promise.all(urls.map((u) => fetch(u, { headers: h })))
       if (res.some((r) => r.status === 401)) {
@@ -92,7 +94,7 @@ export const CommandCenter: React.FC<Props> = ({
         setNote('Unauthorized — authenticate to load live panels.')
         return
       }
-      const [b, a, t, n, m, mc, l, d] = await Promise.all(
+      const [b, a, t, n, m, mc, l, d, c] = await Promise.all(
         res.map(async (r) => (r.ok ? r.json() : null)),
       )
       setBrain(b)
@@ -103,6 +105,7 @@ export const CommandCenter: React.FC<Props> = ({
       setMcp(mc?.servers || [])
       setLogs(l?.logs || l?.events || [])
       setDesktop(d)
+      setConversations(c?.conversations || [])
       setLoad('ready')
     } catch (e: any) {
       setLoad('error')
@@ -172,6 +175,26 @@ export const CommandCenter: React.FC<Props> = ({
         <StaggerItem className="ayat-cc-cell ayat-cc-hero-chat ayat-card ayat-glass">
           <div className="ayat-cc-cell-h">Conversation</div>
           {conversation}
+          <div className="ayat-cc-cell-h" style={{ marginTop: 10 }}>
+            Recent sessions
+          </div>
+          {!conversations.length ? (
+            <p className="ayat-cc-empty">No saved conversations yet — chat below to create one.</p>
+          ) : (
+            <div className="ayat-cc-stack">
+              {conversations.slice(0, 6).map((c) => (
+                <div key={c.id} className="ayat-cc-row">
+                  <div>
+                    <div className="ayat-cc-row-title">{c.title || c.id}</div>
+                    <div className="ayat-cc-row-meta">
+                      {c.language || 'Hinglish'}
+                      {c.summary ? ` · ${String(c.summary).slice(0, 48)}` : ''}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </StaggerItem>
 
         <StaggerItem className="ayat-cc-cell ayat-card ayat-glass">
