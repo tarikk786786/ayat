@@ -253,8 +253,8 @@ def transcribe_audio(audio_b64: str, language_hint: str = "auto") -> dict[str, A
                     beam_size=5,
                     temperature=0.0,
                     initial_prompt=(
-                        "Natural Indian conversation in Hindi, Hinglish, Urdu, "
-                        "or Indian English. Names and terms may include Tarik, "
+                        "Natural Indian Hinglish or Urdu conversation, including "
+                        "Roman Urdu and code-switched technical words. Names and terms may include Tarik, "
                         "Tariq, AYAT, AI, software, coding, and voice assistant. "
                         "Preserve the words actually spoken; do not translate."
                     ),
