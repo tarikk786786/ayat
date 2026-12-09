@@ -75,3 +75,10 @@ Append below. Never report a check as passing unless its output was observed.
 - Moved chat_turn and synthesize_speech into asyncio.to_thread calls. This keeps the event loop responsive for new requests and microphone/transcription traffic while those synchronous calls run.
 - This is not hard cancellation: aborting the browser request still does not forcibly terminate the worker thread or remote provider operation. That limitation is recorded in AYAT_VOICE_BARGE_IN_AUDIT.md.
 - CI for the latest commit must complete; Windows mic/speaker E2E and provider cancellation remain unverified.
+
+
+## 2026-12-09 — Prevent Hinglish from reaching Hindi-only Azure TTS
+
+- Follow-up inspection found the synthesis ladder could still select Azure hi-IN-SwaraNeural for a Hinglish utterance whenever Azure credentials were configured, even though the router correctly marked Azure as Urdu-only for this product contract.
+- Restricted this Azure fallback branch to Indian Urdu only. Hinglish now uses its supported VEXYL/Sarvam path, a locale-matched hi-IN Windows voice if installed, or a truthful no-engine result; it is no longer sent to the Hindi-only Azure voice.
+- CI for the final branch head must complete before claiming verification.
