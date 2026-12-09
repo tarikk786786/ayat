@@ -97,16 +97,267 @@ html, body {
 .ayat-main-grid {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 18px 20px;
   align-items: stretch;
   min-height: 0;
 }
 
+.ayat-main-grid.ayat-main-split {
+  grid-template-columns: minmax(260px, 0.42fr) minmax(0, 1.58fr);
+}
+
 .ayat-main-grid > section {
   min-width: 0;
+  min-height: 0;
+}
+
+.ayat-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-right: 8px;
+  margin-right: 4px;
+  border-right: 1px solid rgba(197, 164, 109, 0.22);
+}
+
+.ayat-nav-group-label {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ayat-muted);
+  padding: 0 4px;
+}
+
+.ayat-cc-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ayat-cc-title {
+  margin: 0;
+  color: var(--ayat-gold);
+  font-size: 18px;
+  font-family: var(--ayat-font-display);
+  letter-spacing: 0.04em;
+}
+
+.ayat-cc-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--ayat-muted);
+  max-width: 720px;
+}
+
+.ayat-cc-banner {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.ayat-cc-banner.warn {
+  background: rgba(217, 164, 65, 0.12);
+  border: 1px solid rgba(217, 164, 65, 0.45);
+}
+
+.ayat-cc-banner.err {
+  background: rgba(217, 83, 79, 0.14);
+  border: 1px solid #d9534f;
+}
+
+.ayat-cc-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ayat-cc-cell {
+  grid-column: span 4;
+  padding: 14px !important;
+  min-height: 160px;
+}
+
+.ayat-cc-companion {
+  grid-column: span 4;
+  min-height: 280px;
+}
+
+.ayat-cc-companion-body {
+  height: 240px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(197, 164, 109, 0.2);
+  background: rgba(8, 20, 18, 0.55);
+}
+
+.ayat-cc-wide {
+  grid-column: span 8;
   min-height: 320px;
+}
+
+.ayat-cc-cell-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ayat-gold);
+  margin-bottom: 10px;
+}
+
+.ayat-cc-badge {
+  margin-left: auto;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(217, 164, 65, 0.18);
+  color: #d9a441;
+}
+
+.ayat-linkish {
+  margin-left: auto;
+  background: transparent;
+  border: none;
+  color: #8ee6c3;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ayat-cc-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ayat-muted);
+}
+
+.ayat-cc-stack {
+  display: grid;
+  gap: 8px;
+}
+
+.ayat-cc-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(23, 26, 30, 0.72);
+  border: 1px solid rgba(197, 164, 109, 0.14);
+}
+
+.ayat-cc-row-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ayat-ink);
+}
+
+.ayat-cc-row-meta {
+  font-size: 11px;
+  color: var(--ayat-muted);
+  margin-top: 2px;
+}
+
+.ayat-cc-agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.ayat-cc-agent {
+  text-align: left;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(197, 164, 109, 0.2);
+  background: rgba(23, 26, 30, 0.8);
+  color: inherit;
+  cursor: pointer;
+}
+
+.ayat-cc-pre {
+  margin: 0;
+  font-size: 10px;
+  max-height: 140px;
+  overflow: auto;
+  background: #12161a;
+  padding: 8px;
+  border-radius: 6px;
+  color: #c7c0b0;
+}
+
+.ayat-office-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 0.9fr) minmax(0, 1.2fr) minmax(220px, 0.9fr);
+  gap: 12px;
+}
+
+.ayat-office-depts {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.ayat-office-dept {
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(23, 26, 30, 0.65);
+}
+
+.ayat-office-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ayat-office-chip {
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(197, 164, 109, 0.3);
+  background: transparent;
+  color: var(--ayat-ink);
+  cursor: pointer;
+}
+
+.ayat-office-chip.on {
+  background: var(--ayat-gold);
+  color: #171a1e;
+  border-color: transparent;
+}
+
+.ayat-office-chip.missing {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ayat-companion-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 1100px) {
+  .ayat-cc-cell,
+  .ayat-cc-companion,
+  .ayat-cc-wide {
+    grid-column: span 12;
+  }
+  .ayat-office-layout {
+    grid-template-columns: 1fr;
+  }
+  .ayat-main-grid.ayat-main-split {
+    grid-template-columns: 1fr;
+  }
 }
 
 .ayat-card {

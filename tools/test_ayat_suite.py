@@ -157,12 +157,13 @@ def test_gui_15_pages():
     for bad in ("MARK", "LVII", "LVIII", "JARVIS", "DAZY"):
         assert bad not in win.windowTitle().upper()
     for k in ("home", "brain", "voice", "avatar", "skills", "mcp", "agents", "memory",
-              "islamic", "research", "system", "desktop", "browser", "webos",
+              "islamic", "research", "system", "command", "desktop", "browser", "webos",
               "heal", "security", "settings"):
         win._switch_page(k)
         app.processEvents()
     assert "browser" in win._pages_map
     assert "webos" in win._pages_map
+    assert "command" in win._pages_map
     win.close()
 
 

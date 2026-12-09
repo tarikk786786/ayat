@@ -6,8 +6,10 @@ import { MusicStudio } from './components/MusicStudio'
 import { SmartHomeCenter } from './components/SmartHomeCenter'
 import { ApiMarketplace } from './components/ApiMarketplace'
 import { CapabilityCenter } from './components/CapabilityCenter'
+import { CommandCenter } from './components/CommandCenter'
 import { ConversationPanel } from './components/ConversationPanel'
 import { EvolvePanel } from './components/EvolvePanel'
+import { OrganisationOffice } from './components/OrganisationOffice'
 import {
   AgentsTasksPanel,
   FileManagerPanel,
@@ -40,7 +42,7 @@ import {
   Terminal,
 } from 'lucide-react'
 
-type Section = 'core' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'settings'
+type Section = 'core' | 'office' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'settings'
 type AppWinId = 'terminal' | 'news' | 'logs' | 'devices' | 'backend_intel' | 'notifications' | 'music' | 'smarthome' | 'marketplace' | 'cap_center'
 
 const LAYOUT_KEY = 'ayat_os_windows_v1'
@@ -335,18 +337,52 @@ export function App() {
     }
   }
 
-  const navItems: { id: Section; label: string; icon: React.ReactNode }[] = [
-    { id: 'core', label: 'Command Center', icon: <Compass size={14} /> },
-    { id: 'brain', label: 'AI Brain', icon: <Brain size={14} /> },
-    { id: 'voice', label: 'Voice Studio', icon: <Mic size={14} /> },
-    { id: 'memory', label: 'Memory', icon: <Database size={14} /> },
-    { id: 'agents', label: 'Agents & Tasks', icon: <Bot size={14} /> },
-    { id: 'skills', label: 'Skills & Actions', icon: <Layers size={14} /> },
-    { id: 'discovery', label: 'Discover', icon: <Search size={14} /> },
-    { id: 'evolve', label: 'Evolve', icon: <Rocket size={14} /> },
-    { id: 'mcp', label: 'MCP & Auto', icon: <Plug size={14} /> },
-    { id: 'files', label: 'Files', icon: <FolderOpen size={14} /> },
-    { id: 'settings', label: 'Settings', icon: <Settings size={14} /> },
+  const navGroups: { label: string; items: { id: Section; label: string; icon: React.ReactNode }[] }[] = [
+    {
+      label: 'Home',
+      items: [
+        { id: 'core', label: 'Command Center', icon: <Compass size={14} /> },
+        { id: 'office', label: 'AI Office', icon: <Bot size={14} /> },
+      ],
+    },
+    {
+      label: 'Intelligence',
+      items: [
+        { id: 'brain', label: 'AI Brain', icon: <Brain size={14} /> },
+        { id: 'voice', label: 'Voice Studio', icon: <Mic size={14} /> },
+        { id: 'memory', label: 'Memory', icon: <Database size={14} /> },
+        { id: 'agents', label: 'Agents & Tasks', icon: <Bot size={14} /> },
+      ],
+    },
+    {
+      label: 'Capabilities',
+      items: [
+        { id: 'skills', label: 'Skills', icon: <Layers size={14} /> },
+        { id: 'discovery', label: 'Discover', icon: <Search size={14} /> },
+        { id: 'evolve', label: 'Evolve', icon: <Rocket size={14} /> },
+        { id: 'mcp', label: 'MCP & Auto', icon: <Plug size={14} /> },
+      ],
+    },
+    {
+      label: 'System',
+      items: [
+        { id: 'files', label: 'Files', icon: <FolderOpen size={14} /> },
+        { id: 'settings', label: 'Settings', icon: <Settings size={14} /> },
+      ],
+    },
+  ]
+
+  const appLaunchers: { id: AppWinId; label: string; icon: React.ReactNode; title: string }[] = [
+    { id: 'terminal', label: 'Terminal', icon: <Terminal size={14} />, title: 'PowerShell Terminal' },
+    { id: 'news', label: 'News', icon: <Newspaper size={14} />, title: 'News Center' },
+    { id: 'logs', label: 'Logs', icon: <Activity size={14} />, title: 'Logs & Activity Center' },
+    { id: 'devices', label: 'Devices', icon: <Smartphone size={14} />, title: 'Multi-Device Hub' },
+    { id: 'backend_intel', label: 'Monitor', icon: <Database size={14} />, title: 'Live Monitor & Backend Intel' },
+    { id: 'music', label: 'Music', icon: <Music size={14} />, title: 'AYAT MUSIC STUDIO' },
+    { id: 'smarthome', label: 'Smart Home', icon: <Home size={14} />, title: 'AYAT SMART HOME & IoT' },
+    { id: 'marketplace', label: 'API Market', icon: <Globe size={14} />, title: 'AYAT API MARKETPLACE' },
+    { id: 'cap_center', label: 'Capabilities', icon: <Blocks size={14} />, title: 'AYAT CAPABILITY CENTER' },
+    { id: 'notifications', label: 'Alerts', icon: <Bell size={14} />, title: 'Notifications' },
   ]
 
   return (
@@ -369,31 +405,38 @@ export function App() {
       </header>
 
       <nav aria-label="AYAT Workspace Navigation" className="ayat-nav-rail">
-        {navItems.map((it) => (
-          <button
-            key={it.id}
-            onClick={() => {
-              setSection(it.id)
-              if (it.id === 'brain') loadBrain()
-              if (it.id === 'skills') loadSkills()
-            }}
-            className={`ayat-btn ${section === it.id ? 'ayat-btn-active' : ''}`}
-          >
-            {it.icon}
-            {it.label}
-          </button>
+        {navGroups.map((g) => (
+          <div key={g.label} className="ayat-nav-group">
+            <span className="ayat-nav-group-label">{g.label}</span>
+            {g.items.map((it) => (
+              <button
+                key={it.id}
+                onClick={() => {
+                  setSection(it.id)
+                  if (it.id === 'brain') loadBrain()
+                  if (it.id === 'skills') loadSkills()
+                }}
+                className={`ayat-btn ${section === it.id ? 'ayat-btn-active' : ''}`}
+              >
+                {it.icon}
+                {it.label}
+              </button>
+            ))}
+          </div>
         ))}
-        <span style={{ borderLeft: '1px solid rgba(197,164,109,0.28)', height: 20, margin: '0 4px' }} />
-        <button onClick={() => openWindow('terminal', 'PowerShell Terminal')} className="ayat-btn ayat-btn-app"><Terminal size={14} /> Terminal</button>
-        <button onClick={() => openWindow('news', 'News Center')} className="ayat-btn ayat-btn-app"><Newspaper size={14} /> News</button>
-        <button onClick={() => openWindow('logs', 'Logs & Activity Center')} className="ayat-btn ayat-btn-app"><Activity size={14} /> Logs</button>
-        <button onClick={() => openWindow('devices', 'Multi-Device Hub')} className="ayat-btn ayat-btn-app"><Smartphone size={14} /> Devices</button>
-        <button onClick={() => openWindow('backend_intel', 'Live Monitor & Backend Intel')} className="ayat-btn ayat-btn-app"><Database size={14} /> Live Monitor</button>
-        <button onClick={() => openWindow('music', 'AYAT MUSIC STUDIO')} className="ayat-btn ayat-btn-app"><Music size={14} /> Music Studio</button>
-        <button onClick={() => openWindow('smarthome', 'AYAT SMART HOME & IoT')} className="ayat-btn ayat-btn-app"><Home size={14} /> Smart Home</button>
-        <button onClick={() => openWindow('marketplace', 'AYAT API MARKETPLACE')} className="ayat-btn ayat-btn-app"><Globe size={14} /> API Market</button>
-        <button onClick={() => openWindow('cap_center', 'AYAT CAPABILITY CENTER')} className="ayat-btn ayat-btn-app"><Blocks size={14} /> Capabilities</button>
-        <button onClick={() => openWindow('notifications', 'Notifications')} className="ayat-btn ayat-btn-app"><Bell size={14} /> Alerts</button>
+        <div className="ayat-nav-group">
+          <span className="ayat-nav-group-label">Apps</span>
+          {appLaunchers.map((app) => (
+            <button
+              key={app.id}
+              onClick={() => openWindow(app.id, app.title)}
+              className="ayat-btn ayat-btn-app"
+            >
+              {app.icon}
+              {app.label}
+            </button>
+          ))}
+        </div>
       </nav>
 
       {errorMsg && (
@@ -402,84 +445,90 @@ export function App() {
         </div>
       )}
 
-      <main className="ayat-main-grid">
-        <section aria-label="Living 3D AI Core" className="ayat-card ayat-glass" style={{ display: 'flex', flexDirection: 'column', minHeight: 420 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1.5, color: '#C5A46D' }}>AYAT 3D · {ayatState.toUpperCase()}</span>
-            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
-              <button
-                onClick={() => setVisualMode((m) => (m === 'core' ? 'avatar' : 'core'))}
-                style={{ fontSize: 10, padding: '3px 8px', borderRadius: 4, border: '1px solid rgba(56,184,137,0.5)', background: visualMode === 'avatar' ? '#38B889' : 'transparent', color: visualMode === 'avatar' ? '#171A1E' : '#38B889', fontWeight: 700, cursor: 'pointer' }}
-              >
-                {visualMode === 'core' ? 'Particle Core' : '3D Avatar'}
+      <main className={`ayat-main-grid ${section !== 'core' && section !== 'office' ? 'ayat-main-split' : ''}`}>
+        {section !== 'core' && section !== 'office' && (
+          <section aria-label="Companion strip" className="ayat-card ayat-glass" style={{ display: 'flex', flexDirection: 'column' }}>
+            <div className="ayat-companion-toolbar">
+              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.2, color: '#C5A46D' }}>AYAT · {ayatState.toUpperCase()}</span>
+              <button type="button" className="ayat-btn" onClick={() => setVisualMode((m) => (m === 'core' ? 'avatar' : 'core'))}>
+                {visualMode === 'core' ? 'Avatar' : 'Core'}
               </button>
-              <button
-                type="button"
-                className="ayat-btn"
-                title={`Visual quality: ${vxe.quality.tier} (${vxe.quality.reason})`}
-                onClick={() => vxe.setPreferEco(!vxe.preferEco)}
-                style={{ fontSize: 10, padding: '3px 8px' }}
-              >
+              <button type="button" className="ayat-btn" title={vxe.quality.reason} onClick={() => vxe.setPreferEco(!vxe.preferEco)}>
                 VXE {vxe.preferEco ? 'ECO' : vxe.quality.tier.toUpperCase()}
               </button>
-              {visualMode === 'avatar' && (
-                <>
-                  <button
-                    onClick={() => setAvatarHijab((h) => !h)}
-                    style={{ fontSize: 10, padding: '3px 7px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.4)', background: avatarHijab ? '#103B36' : 'transparent', color: '#F7F2E7', cursor: 'pointer' }}
-                  >
-                    {avatarHijab ? 'Hijab: On' : 'Hijab: Off'}
-                  </button>
-                  <button
-                    onClick={() => setAvatarOutfit((o) => (o === 'emerald_gold' ? 'cream_pearl' : o === 'cream_pearl' ? 'royal_olive' : 'emerald_gold'))}
-                    style={{ fontSize: 10, padding: '3px 7px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.4)', background: 'transparent', color: '#C5A46D', cursor: 'pointer' }}
-                  >
-                    Outfit: {avatarOutfit}
-                  </button>
-                  <button
-                    onClick={() => setAvatarGesture((g) => (g === 'salaam' ? 'namaste' : g === 'namaste' ? 'idle' : 'salaam'))}
-                    style={{ fontSize: 10, padding: '3px 7px', borderRadius: 4, border: '1px solid rgba(56,184,137,0.4)', background: 'transparent', color: '#38B889', cursor: 'pointer' }}
-                  >
-                    Gesture: {avatarGesture}
-                  </button>
-                </>
-              )}
-              {(['idle', 'listening', 'thinking', 'speaking', 'happy', 'concerned', 'interrupted'] as AyatState[]).map((s) => (
-                <button key={s} onClick={() => setAyatState(s)} style={{ fontSize: 10, padding: '3px 6px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.3)', background: ayatState === s ? '#C5A46D' : 'transparent', color: ayatState === s ? '#171A1E' : '#F7F2E7', cursor: 'pointer' }}>
-                  {s}
-                </button>
-              ))}
             </div>
-          </div>
-          <div style={{ flex: 1 }}>
-            <AyatCore3D
-              state={ayatState}
-              mode={visualMode}
-              outfit={avatarOutfit}
-              hijab={avatarHijab}
-              gesture={avatarGesture}
-              audioLevel={audioLevel}
-              reducedMotion={reducedMotion}
-              particleCount={vxe.quality.particleCount}
-              force2D={force2D}
-              onCoreClick={() => setAyatState((p) => (p === 'idle' ? 'listening' : 'idle'))}
-            />
-          </div>
-        </section>
+            <div style={{ flex: 1, minHeight: 220 }}>
+              <AyatCore3D
+                state={ayatState}
+                mode={visualMode}
+                outfit={avatarOutfit}
+                hijab={avatarHijab}
+                gesture={avatarGesture}
+                audioLevel={audioLevel}
+                reducedMotion={reducedMotion}
+                particleCount={Math.min(vxe.quality.particleCount, 160)}
+                force2D={force2D}
+                onCoreClick={() => setAyatState((p) => (p === 'idle' ? 'listening' : 'idle'))}
+              />
+            </div>
+          </section>
+        )}
 
         <section aria-label="Workspace Panel" className="ayat-card ayat-glass" style={{ overflowY: 'auto' }}>
           {section === 'core' && (
-            <ConversationPanel
+            <CommandCenter
               hasToken={Boolean(token)}
               authHeaders={authHeaders}
-              onStateChange={setAyatState}
-              onAudioLevel={setAudioLevel}
               onError={setErrorMsg}
-              voiceStyle={voiceStyle}
-              voiceSpeed={voiceSpeed}
-              preferredVoice={preferredVoice}
+              onOpenSection={(id) => {
+                setSection(id as Section)
+                if (id === 'brain') loadBrain()
+                if (id === 'skills') loadSkills()
+              }}
+              onOpenWindow={openWindow}
+              companion={
+                <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+                  <div className="ayat-companion-toolbar">
+                    <button type="button" className="ayat-btn" onClick={() => setVisualMode((m) => (m === 'core' ? 'avatar' : 'core'))}>
+                      {visualMode === 'core' ? 'Show avatar' : 'Show particle core'}
+                    </button>
+                    <button type="button" className="ayat-btn" onClick={() => setAvatarHijab((h) => !h)}>{avatarHijab ? 'Hijab on' : 'Hijab off'}</button>
+                    <button type="button" className="ayat-btn" onClick={() => setAvatarGesture((g) => (g === 'salaam' ? 'namaste' : g === 'namaste' ? 'idle' : 'salaam'))}>
+                      {avatarGesture}
+                    </button>
+                  </div>
+                  <div style={{ flex: 1, minHeight: 0 }}>
+                    <AyatCore3D
+                      state={ayatState}
+                      mode={visualMode}
+                      outfit={avatarOutfit}
+                      hijab={avatarHijab}
+                      gesture={avatarGesture}
+                      audioLevel={audioLevel}
+                      reducedMotion={reducedMotion}
+                      particleCount={Math.min(vxe.quality.particleCount, 120)}
+                      force2D={force2D}
+                      onCoreClick={() => setAyatState((p) => (p === 'idle' ? 'listening' : 'idle'))}
+                    />
+                  </div>
+                </div>
+              }
+              conversation={
+                <ConversationPanel
+                  hasToken={Boolean(token)}
+                  authHeaders={authHeaders}
+                  onStateChange={setAyatState}
+                  onAudioLevel={setAudioLevel}
+                  onError={setErrorMsg}
+                  voiceStyle={voiceStyle}
+                  voiceSpeed={voiceSpeed}
+                  preferredVoice={preferredVoice}
+                />
+              }
             />
           )}
+
+          {section === 'office' && <OrganisationOffice authHeaders={authHeaders} onError={setErrorMsg} />}
 
           {section === 'brain' && (
             <div style={{ display: 'grid', gap: 10 }}>

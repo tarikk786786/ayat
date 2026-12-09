@@ -1435,6 +1435,90 @@ class SecurityPage(_BasePage):
         self._rows["CAMERA STREAM"].set_value("ACTIVE" if getattr(self._win, "_cam_streaming", False) else "IDLE")
 
 
+class CommandCenterPage(_BasePage):
+    """Desktop dual-surface mirror of web Command Center — live ORIN/brain/MCP panels."""
+
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "COMMAND CENTER",
+            "Live agents, approvals, models, MCP — not a decorative animation",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._brain = HoloPanel("MODELS & PROVIDERS", "brain")
+        self._brain_box = QVBoxLayout()
+        self._brain.body.addLayout(self._brain_box)
+        self.body.addWidget(self._brain)
+        self._agents = HoloPanel("AGENTS ON DUTY", "ORIN")
+        self._agents_box = QVBoxLayout()
+        self._agents.body.addLayout(self._agents_box)
+        self.body.addWidget(self._agents)
+        self._tasks = HoloPanel("WORKFLOWS & APPROVALS", "tasks")
+        self._tasks_box = QVBoxLayout()
+        self._tasks.body.addLayout(self._tasks_box)
+        self.body.addWidget(self._tasks)
+        self._mcp = HoloPanel("MCP STATUS", "honest")
+        self._mcp_box = QVBoxLayout()
+        self._mcp.body.addLayout(self._mcp_box)
+        self.body.addWidget(self._mcp)
+        self.body.addStretch()
+
+    def _clear(self, box: QVBoxLayout) -> None:
+        while box.count():
+            it = box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+
+    def refresh(self) -> None:
+        for box in (self._brain_box, self._agents_box, self._tasks_box, self._mcp_box):
+            self._clear(box)
+        try:
+            from core.brain_orchestrator import get_brain_status
+            st = get_brain_status() or {}
+            roles = st.get("roles") or []
+            if not roles:
+                self._brain_box.addWidget(_lbl("No role payload from brain orchestrator.", 11, C.TEXT_DIM))
+            for r in roles[:8]:
+                row = DataRow(str(r.get("title") or r.get("key") or "ROLE"), str(r.get("state") or "UNKNOWN"))
+                self._brain_box.addWidget(row)
+        except Exception as exc:
+            self._brain_box.addWidget(_lbl(f"Brain unavailable: {type(exc).__name__}", 11, C.AMB))
+        try:
+            from core.orin_control_plane import SPECIALIST_AGENTS, list_recent_tasks
+            for ag in SPECIALIST_AGENTS:
+                self._agents_box.addWidget(DataRow(ag.id, f"{ag.name} · {ag.role}"))
+            tasks = list_recent_tasks(limit=12)
+            if not tasks:
+                self._tasks_box.addWidget(_lbl("No recent tasks.", 11, C.TEXT_DIM))
+            for t in tasks:
+                colour = "AMB" if "APPROVAL" in str(t.get("status") or "").upper() else None
+                self._tasks_box.addWidget(
+                    DataRow(
+                        str(t.get("agent_id") or "?"),
+                        f"{t.get('title')} · {t.get('status')}",
+                        colour,
+                    )
+                )
+        except Exception as exc:
+            self._agents_box.addWidget(_lbl(f"Agents unavailable: {type(exc).__name__}", 11, C.AMB))
+        try:
+            from core.ayat_store import list_mcp_servers, normalize_mcp_statuses
+            from core.mcp import get_mcp_manager
+
+            normalize_mcp_statuses()
+            mgr = get_mcp_manager()
+            rows = [mgr.live_overlay(s) for s in list_mcp_servers()]
+            if not rows:
+                self._mcp_box.addWidget(_lbl("No MCP catalogue rows (honest empty).", 11, C.TEXT_DIM))
+            for r in rows[:10]:
+                self._mcp_box.addWidget(
+                    DataRow(str(r.get("id") or r.get("name") or "?"), str(r.get("status") or "REGISTERED"))
+                )
+        except Exception as exc:
+            self._mcp_box.addWidget(_lbl(f"MCP unavailable: {type(exc).__name__}: {exc}"[:180], 11, C.AMB))
+
+
 class SettingsPage(_BasePage):
     def __init__(self, win, parent=None):
         super().__init__(

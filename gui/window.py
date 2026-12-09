@@ -1280,6 +1280,7 @@ class MainWindow(QMainWindow):
                 ("Islamic Knowledge (Quran, Hadith, Qibla, Salah)", lambda: self._switch_page("islamic")),
                 ("Research & Reports", lambda: self._switch_page("research")),
                 ("Live System Monitor", lambda: self._switch_page("system")),
+                ("Command Center", lambda: self._switch_page("command")),
                 ("Desktop & Window Manager", lambda: self._switch_page("desktop")),
                 ("Built-in Browser (WebView2)", lambda: self._switch_page("browser")),
                 ("Web OS Host", lambda: self._switch_page("webos")),
@@ -1348,6 +1349,7 @@ class MainWindow(QMainWindow):
             ("islamic", "ISLAMIC"),
             ("research", "RESEARCH"),
             ("system", "SYSTEM"),
+            ("command", "COMMAND"),
             ("desktop", "DESKTOP"),
             ("browser", "BROWSER"),
             ("webos", "WEB OS"),
@@ -1388,9 +1390,10 @@ class MainWindow(QMainWindow):
     def _init_os_pages(self) -> None:
         from gui.pages import (
             AIBrainPage, AgentTaskPage, AvatarStudioPage, BrowserPage,
-            DesktopManagerPage, IslamicKnowledgePage, MCPCenterPage, MemoryPage,
-            ResearchPage, SecurityPage, SelfHealingPage, SettingsPage,
-            SkillCenterPage, SystemMonitorPage, VoiceStudioPage, WebOSPage,
+            CommandCenterPage, DesktopManagerPage, IslamicKnowledgePage,
+            MCPCenterPage, MemoryPage, ResearchPage, SecurityPage, SelfHealingPage,
+            SettingsPage, SkillCenterPage, SystemMonitorPage, VoiceStudioPage,
+            WebOSPage,
         )
         mapping = {
             "brain": AIBrainPage(self),
@@ -1403,6 +1406,7 @@ class MainWindow(QMainWindow):
             "islamic": IslamicKnowledgePage(self),
             "research": ResearchPage(self),
             "system": SystemMonitorPage(self),
+            "command": CommandCenterPage(self),
             "desktop": DesktopManagerPage(self),
             "browser": BrowserPage(self),
             "webos": WebOSPage(self),
