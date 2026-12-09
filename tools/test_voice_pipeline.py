@@ -60,6 +60,10 @@ def run_tests():
             assert res["status"] == "UNSUPPORTED_SPOKEN_LANGUAGE"
         print(f"PASS  [{label}] -> {lang} | {route['status']} | chunks={len(chunks)}")
 
+    # A preferred voice cannot override the supported language boundary.
+    assert route_voice("Good morning, please check this", preferred_id="vexyl_divya")["supported_spoken_language"] is False
+    assert route_voice("السلام علیکم", preferred_id="vexyl_divya")["voice_id"] != "Divya"
+
     # Unsupported Windows voice locales must not fall back to an arbitrary female voice.
     from core.voice_pipeline import _sapi_synthesize_wav
     assert _sapi_synthesize_wav("Hello", culture="xx-XX") is None
