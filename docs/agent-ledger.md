@@ -55,3 +55,15 @@ Append below. Never report a check as passing unless its output was observed.
 - Added `docs/AYAT_VOICE_BARGE_IN_AUDIT.md` to record behavior and limitations.
 - Important limitation: browser AbortController does not prove cancellation of server-side LLM/TTS work. Full-duplex streaming, provider cancellation propagation, and Windows device E2E remain unverified.
 - Verification: GitHub Actions run for the code commit was in progress at audit time; re-check the latest run before making a pass claim. Hardware tests remain NOT RUN.
+
+
+## 2026-12-09 — Enforce spoken-language support at runtime
+
+- Found a mismatch: the user-facing contract says Hinglish and Urdu only, while the legacy router and synthesis ladder could still route Hindi-only / English-only utterances to VEXYL, Sarvam, Azure, Gemini fallback labels, or an arbitrary Windows SAPI female voice.
+- Added an explicit supported_spoken_language gate in core/voice_router.py. Unsupported Hindi-only and English-only requests now return UNSUPPORTED_SPOKEN_LANGUAGE and do not select a fallback voice.
+- Added the same guard at the start of core/voice_pipeline.synthesize_speech; no unsupported utterance reaches TTS or Windows SAPI.
+- Restricted Windows SAPI fallback to an installed female voice whose locale exactly matches the target hi-IN (Hinglish target) or ur-IN (Urdu). Removed the arbitrary any-female-voice fallback.
+- Kept explicitly selected VEXYL voices only when the preferred voice matches the detected supported mode; a mismatched preference cannot override language routing.
+- Updated ASR prompt, diagnostics, human-voice documentation, and added tools/test_voice_language_contract.py.
+- Added the dependency-free contract test to .github/workflows/ayat-quality.yml. The existing full voice integration/browser/hardware tests remain separate and have not been claimed as passing.
+- CI for the latest follow-up commit must complete before marking this work verified.
