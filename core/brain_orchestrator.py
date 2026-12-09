@@ -50,6 +50,25 @@ TASK_ROUTING_TABLE: dict[str, dict[str, Any]] = {
     "background_task": {"role": "fast", "preferred": ["gemini-2.5-flash-lite", "ollama-local"], "requires_tools": True},
 }
 
+EXTENDED_TASK_ROUTING: dict[str, dict[str, Any]] = {
+    "deep_research": {"role": "research", "preferred": ["gemini-2.5-flash", "deepseek-reasoner", "claude-3-7-sonnet"], "requires_tools": True},
+    "embedding": {"role": "memory", "preferred": ["text-embedding-3-small", "nomic-embed-text"], "requires_tools": False},
+    "offline": {"role": "conversation", "preferred": ["ollama-local", "lmstudio-local"], "requires_tools": False},
+}
+
+MODEL_CONTEXT_WINDOWS: dict[str, int] = {
+    "gemini-3.1-flash-live-preview": 128_000,
+    "gemini-2.5-flash": 1_000_000,
+    "gemini-2.5-flash-lite": 1_000_000,
+    "gpt-4o": 128_000,
+    "gpt-4o-mini": 128_000,
+    "claude-3-7-sonnet": 200_000,
+    "deepseek-chat": 64_000,
+    "deepseek-reasoner": 64_000,
+    "qwen-2.5-coder-32b": 32_768,
+    "llama3.2": 32_768,
+}
+
 PROVIDER_REGISTRY: tuple[dict[str, Any], ...] = (
     {"id": "groq", "name": "Groq Inference", "env_key": "GROQ_API_KEY", "base_url": "https://api.groq.com/openai/v1", "default_model": "llama-3.3-70b-versatile", "local": False, "multimodal": False},
     {"id": "openrouter", "name": "OpenRouter", "env_key": "OPENROUTER_API_KEY", "base_url": "https://openrouter.ai/api/v1", "default_model": "openai/gpt-4o-mini", "local": False, "multimodal": True},
@@ -67,7 +86,11 @@ PROVIDER_REGISTRY: tuple[dict[str, Any], ...] = (
     {"id": "openai", "name": "OpenAI / Compatible", "env_key": "OPENAI_API_KEY", "base_url": "https://api.openai.com/v1", "default_model": "gpt-4o-mini", "local": False, "multimodal": True},
     {"id": "anthropic", "name": "Anthropic Claude", "env_key": "ANTHROPIC_API_KEY", "base_url": "", "default_model": "claude-3-7-sonnet", "local": False, "multimodal": True},
     {"id": "sarvam", "name": "Sarvam AI (Indic)", "env_key": "SARVAM_API_KEY", "base_url": "", "default_model": "sarvam-m", "local": False, "multimodal": False},
-    {"id": "ollama", "name": "Ollama / LM Studio", "env_key": "", "base_url": "http://127.0.0.1:11434/v1", "default_model": "llama3.2", "local": True, "multimodal": False},
+    {"id": "qwen", "name": "Qwen (Alibaba DashScope)", "env_key": "QWEN_API_KEY", "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "default_model": "qwen-plus", "local": False, "multimodal": True},
+    {"id": "ollama", "name": "Ollama / Local", "env_key": "", "base_url": "http://127.0.0.1:11434/v1", "default_model": "llama3.2", "local": True, "multimodal": False},
+    {"id": "lmstudio", "name": "LM Studio", "env_key": "", "base_url": "http://127.0.0.1:1234/v1", "default_model": "local-model", "local": True, "multimodal": False},
+    {"id": "llamacpp", "name": "llama.cpp Server", "env_key": "", "base_url": "http://127.0.0.1:8080/v1", "default_model": "local-model", "local": True, "multimodal": False},
+    {"id": "vllm", "name": "vLLM Server", "env_key": "", "base_url": "http://127.0.0.1:8000/v1", "default_model": "local-model", "local": True, "multimodal": False},
 )
 
 _DESTRUCTIVE_TOOLS = frozenset({
@@ -82,6 +105,7 @@ class BrainOrchestrator:
         self._cooldowns: dict[str, float] = {}
         self._metrics: dict[str, dict[str, Any]] = {}
         self._audit_log: list[dict[str, Any]] = []
+        self._usage: dict[str, dict[str, int]] = {}
 
     def mark_cooldown(self, model_id: str, seconds: float = 60.0) -> None:
         self._cooldowns[model_id] = time.time() + max(1.0, seconds)
@@ -94,7 +118,11 @@ class BrainOrchestrator:
         return False
 
     def route_task(self, task_type: str, has_vision: bool = False) -> dict[str, Any]:
-        spec = TASK_ROUTING_TABLE.get(task_type, TASK_ROUTING_TABLE["main_conversation"])
+        spec = (
+            TASK_ROUTING_TABLE.get(task_type)
+            or EXTENDED_TASK_ROUTING.get(task_type)
+            or TASK_ROUTING_TABLE["main_conversation"]
+        )
         candidates = list(spec["preferred"])
         if has_vision and task_type != "vision":
             candidates = ["gemini-3.1-flash-live-preview", "gemini-2.5-flash"] + candidates
@@ -105,9 +133,19 @@ class BrainOrchestrator:
             "selected_model": selected,
             "fallback_chain": candidates,
             "requires_tools": spec["requires_tools"],
+            "context_window": MODEL_CONTEXT_WINDOWS.get(selected, 32_768),
         }
 
-    def record_execution(self, model_id: str, latency_ms: float, ok: bool, error: str = "") -> None:
+    def record_execution(
+        self,
+        model_id: str,
+        latency_ms: float,
+        ok: bool,
+        error: str = "",
+        *,
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+    ) -> None:
         rec = self._metrics.setdefault(model_id, {"calls": 0, "errors": 0, "avg_latency_ms": 0.0, "last_error": ""})
         n = rec["calls"]
         rec["avg_latency_ms"] = round((rec["avg_latency_ms"] * n + latency_ms) / (n + 1), 2)
@@ -115,6 +153,11 @@ class BrainOrchestrator:
         if not ok:
             rec["errors"] += 1
             rec["last_error"] = error[:200]
+        if prompt_tokens or completion_tokens:
+            u = self._usage.setdefault(model_id, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0})
+            u["prompt_tokens"] += max(0, int(prompt_tokens))
+            u["completion_tokens"] += max(0, int(completion_tokens))
+            u["total_tokens"] = u["prompt_tokens"] + u["completion_tokens"]
 
     def validate_tool_permission(self, tool_name: str, args: dict[str, Any] | None = None, approved: bool = False) -> dict[str, Any]:
         tname = (tool_name or "").strip().lower()
@@ -131,30 +174,53 @@ class BrainOrchestrator:
             self._audit_log = self._audit_log[-100:]
         return entry
 
+    def context_budget_trim(self, messages: list[dict[str, Any]], max_chars: int = 28_000) -> list[dict[str, Any]]:
+        """Trim older non-system messages when prompt size exceeds character budget."""
+        if not messages:
+            return []
+        system_msgs = [m for m in messages if m.get("role") == "system"]
+        others = [m for m in messages if m.get("role") != "system"]
+        total = sum(len(str(m.get("content") or "")) for m in system_msgs)
+        kept_rev: list[dict[str, Any]] = []
+        for m in reversed(others):
+            c_len = len(str(m.get("content") or ""))
+            if total + c_len > max_chars and kept_rev:
+                break
+            total += c_len
+            kept_rev.append(m)
+        return system_msgs + list(reversed(kept_rev))
+
     def observability_snapshot(self) -> dict[str, Any]:
         return {
             "cooldowns": {k: round(v - time.time(), 1) for k, v in self._cooldowns.items() if v > time.time()},
             "model_metrics": dict(self._metrics),
+            "usage": dict(self._usage),
             "recent_audit": list(self._audit_log[-15:]),
         }
 
-    def build_provider_chain(self, preferred: str = "") -> list[dict[str, str]]:
+    def build_provider_chain(
+        self,
+        preferred: str = "",
+        *,
+        local_first: bool = False,
+        offline_only: bool = False,
+    ) -> list[dict[str, str]]:
         """Return usable OpenAI-compatible providers, including keyless local runtimes.
 
-        Local Ollama/LM Studio endpoints commonly run without authentication. They
-        must not be filtered out merely because no cloud API key is configured.
-        A placeholder bearer token is sent for compatibility with servers that
-        require the Authorization header; local Ollama ignores it by default.
+        Supports local_first (sorts local runtimes before cloud) and offline_only
+        (excludes remote cloud providers completely).
         """
         chain: list[dict[str, str]] = []
         for p in PROVIDER_REGISTRY:
             provider_id = str(p.get("id", "")).lower()
             env_k = p.get("env_key", "")
             base = p.get("base_url", "")
+            local = bool(p.get("local"))
+            if offline_only and not local:
+                continue
             if not base or provider_id in ("gemini", "anthropic", "sarvam"):
                 continue
 
-            local = bool(p.get("local"))
             raw_val = os.getenv(env_k, "").strip() if env_k else ""
             # Keep the first token for providers that accept space-separated backups.
             api_key = raw_val.split()[0] if raw_val else ""
@@ -163,17 +229,25 @@ class BrainOrchestrator:
 
             if (api_key or local) and not self.is_in_cooldown(provider_id):
                 env_base = os.getenv(f"{provider_id.upper()}_BASE_URL", "").strip()
-                # OLLAMA_BASE_URL is also accepted for the common Ollama deployment.
                 if provider_id == "ollama":
                     env_base = os.getenv("OLLAMA_BASE_URL", env_base).strip()
+                elif provider_id == "lmstudio":
+                    env_base = os.getenv("LMSTUDIO_BASE_URL", env_base).strip()
+                elif provider_id == "llamacpp":
+                    env_base = os.getenv("LLAMACPP_BASE_URL", env_base).strip()
+                elif provider_id == "vllm":
+                    env_base = os.getenv("VLLM_BASE_URL", env_base).strip()
                 chain.append({
                     "id": provider_id,
                     "name": p["name"],
                     "base_url": (env_base or base).rstrip("/"),
                     "api_key": api_key,
                     "model": os.getenv(f"{provider_id.upper()}_MODEL", p["default_model"]).strip(),
+                    "local": "1" if local else "0",
                 })
 
+        if local_first:
+            chain.sort(key=lambda item: 0 if item.get("local") == "1" else 1)
         if preferred:
             preferred_id = preferred.strip().lower()
             chain.sort(key=lambda item: 0 if item["id"] == preferred_id else 1)
