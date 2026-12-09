@@ -743,7 +743,14 @@ class DashboardServer:
         self._pending_keys: dict[str, float] = {}
         self._throttle                    = _Throttle()
         self._device_sessions: dict[str, dict] = {}  # device_token → {session_key}
-        self._sessions_file: Path         = Path("config") / "sessions.json"
+        self._bound_host: str             = ""
+        self._bound_port: int             = PORT
+        try:
+            from core.paths import data_dir as _data_dir
+            _cfg_dir = _data_dir() / "config"
+        except Exception:
+            _cfg_dir = BASE_DIR / "config"
+        self._sessions_file: Path         = _cfg_dir / "sessions.json"
         self._load_persisted_sessions()
         self._phone_audio_queue: asyncio.Queue    = asyncio.Queue(maxsize=200)
         self._uploads_dir                 = UPLOADS_DIR
@@ -841,12 +848,17 @@ class DashboardServer:
         certs = BASE_DIR / "config" / "certs"
         return (certs / "jarvis.key").exists() and (certs / "jarvis.crt").exists()
 
+    def set_bound_address(self, host: str, port: int) -> None:
+        self._bound_host = str(host or "").strip()
+        self._bound_port = int(port)
+
     def get_url(self) -> str:
         """The full URL the QR code carries — always with its scheme, so a
         scanner never has to guess."""
         if self._ssl_enabled():
             return f"https://{self._ip}:{SECURE_PORT}"
-        return f"http://{self._ip}:{PORT}"
+        p = self._bound_port or PORT
+        return f"http://{self._ip}:{p}"
 
     def get_manual_url(self) -> str:
         """What to type into a phone browser by hand.
@@ -856,7 +868,7 @@ class DashboardServer:
         looks exactly like the server being switched off. The redirector speaks
         HTTP, so it answers, and sends the browser on to the secure page.
         """
-        return f"{self._ip}:{PORT}"
+        return f"{self._ip}:{self._bound_port or PORT}"
 
     def _aes_key(self, session_key: str) -> bytes:
         if session_key not in self._aes_cache:
@@ -956,7 +968,50 @@ class DashboardServer:
 
         @app.get("/api/health")
         async def api_health():
-            return {"ok": True, "product": "AYAT", "creator": "Tarik Islam"}
+            return {
+                "ok": True,
+                "product": "AYAT",
+                "creator": "Tarik Islam",
+                "dashboard_https": self._ssl_enabled(),
+                "bound_port": self._bound_port,
+            }
+
+        @app.get("/api/bootstrap")
+        async def api_bootstrap(req: Request):
+            """Public-safe runtime state for web shells before opening WebSockets."""
+            use_ssl = self._ssl_enabled()
+            req_host = (req.headers.get("host") or "").strip() or f"{self._bound_host or self._ip}:{self._bound_port or PORT}"
+            face_locked = False
+            lock_holder = ""
+            try:
+                from core import inputlock
+                face_locked = bool(inputlock.held())
+                lock_holder = str(inputlock.holder() or "") if face_locked else ""
+            except Exception:
+                pass
+            return JSONResponse(
+                {
+                    "ok": True,
+                    "product": "AYAT",
+                    "creator": "Tarik Islam",
+                    "dashboard_https": use_ssl,
+                    "encryption_required": use_ssl,
+                    "protocol": req.url.scheme or ("https" if use_ssl else "http"),
+                    "host": req_host,
+                    "port": self._bound_port or PORT,
+                    "upstream_os_port": PORT,
+                    "authenticated": _auth(req),
+                    "face_lock_active": face_locked,
+                    "face_lock_holder": lock_holder,
+                },
+                headers={"Cache-Control": "no-store, max-age=0"},
+            )
+
+        @app.get("/api/session/check")
+        async def api_session_check(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "reason": "invalid_or_expired"}, status_code=401)
+            return {"ok": True, "authenticated": True}
 
         @app.get("/api/brain/status")
         async def api_brain_status(req: Request):
@@ -2363,14 +2418,20 @@ class DashboardServer:
             pass
 
         @app.get("/", response_class=HTMLResponse)
-        async def index():
-            # Auth is handled client-side via sessionStorage bearer token.
-            # Server-side header auth can't work here because browser navigations
-            # don't send custom headers (location.href doesn't carry Authorization).
+        async def index(req: Request):
+            # Auth is validated via /api/bootstrap + sessionStorage/localStorage bearer token.
+            # Derive display host from actual request Host header (never stale LAN IP/port).
+            req_host = (req.headers.get("host") or "").strip()
+            if req_host and ":" in req_host:
+                disp_ip, disp_port = req_host.rsplit(":", 1)
+            elif req_host:
+                disp_ip, disp_port = req_host, str(self._bound_port or PORT)
+            else:
+                disp_ip, disp_port = self._ip, str(self._bound_port or PORT)
             html = (self._app_html
-                    .replace("__IP__", self._ip)
-                    .replace("__PORT__", str(PORT)))
-            return HTMLResponse(html)
+                    .replace("__IP__", disp_ip)
+                    .replace("__PORT__", disp_port))
+            return HTMLResponse(html, headers={"Cache-Control": "no-store, max-age=0"})
 
         @app.post("/login")
         async def login(req: Request):
@@ -2520,26 +2581,48 @@ class DashboardServer:
         @app.post("/api/command")
         async def command(req: Request):
             if not _auth(req):
-                return JSONResponse({"error": "Unauthorized"}, status_code=401)
+                return JSONResponse({"ok": False, "code": "AUTH_EXPIRED", "error": "Unauthorized"}, status_code=401)
+            try:
+                from core import inputlock
+                if inputlock.held():
+                    return JSONResponse(
+                        {"ok": False, "code": "FACE_LOCK_ACTIVE", "error": "Face Lock active on desktop — unlock desktop first."},
+                        status_code=423,
+                    )
+            except Exception:
+                pass
             body  = await req.json()
             token = req.headers.get("authorization", "").removeprefix("Bearer ").strip()
             enc   = body.get("enc", "")
             if enc:
                 text = self._decrypt(token, enc)
                 if text is None:
-                    return JSONResponse({"error": "Decryption failed"}, status_code=400)
+                    return JSONResponse(
+                        {"ok": False, "code": "ENCRYPTION_MISMATCH", "error": "Decryption failed — encryption key mismatch"},
+                        status_code=400,
+                    )
             else:
                 text = (body.get("text") or "").strip()
             if text:
                 await self._command_queue.put(text)
                 if self._wake_callback:
                     self._wake_callback()
-            return JSONResponse({"ok": True})
+                asyncio.create_task(self.broadcast({"type": "ack", "text": text}))
+            return JSONResponse({"ok": True, "text": text})
 
         @app.post("/api/wake")
         async def wake_ep(req: Request):
             if not _auth(req):
-                return JSONResponse({"error": "Unauthorized"}, status_code=401)
+                return JSONResponse({"ok": False, "code": "AUTH_EXPIRED", "error": "Unauthorized"}, status_code=401)
+            try:
+                from core import inputlock
+                if inputlock.held():
+                    return JSONResponse(
+                        {"ok": False, "code": "FACE_LOCK_ACTIVE", "error": "Face Lock active on desktop — unlock desktop first."},
+                        status_code=423,
+                    )
+            except Exception:
+                pass
             if self._wake_callback:
                 self._wake_callback()
             return JSONResponse({"ok": True})
@@ -2664,10 +2747,25 @@ class DashboardServer:
         async def ws_ep(websocket: WebSocket, token: str = ""):
             tok = token.strip()
             if not _valid(tok):
-                await websocket.close(code=4001)
+                await websocket.close(code=4001, reason="AUTH_EXPIRED")
                 return
             await websocket.accept()
             self._clients.add(websocket)
+            face_locked = False
+            try:
+                from core import inputlock
+                face_locked = bool(inputlock.held())
+            except Exception:
+                pass
+            try:
+                await websocket.send_json({
+                    "type": "hello",
+                    "encryption_required": self._ssl_enabled(),
+                    "face_lock_active": face_locked,
+                    "host": websocket.headers.get("host") or f"{self._bound_host or self._ip}:{self._bound_port or PORT}",
+                })
+            except Exception:
+                pass
             for entry in self._history[-50:]:
                 try:
                     await websocket.send_json(entry)
@@ -2677,12 +2775,31 @@ class DashboardServer:
                 while True:
                     data = await websocket.receive_json()
                     if data.get("type") == "command":
+                        try:
+                            from core import inputlock
+                            if inputlock.held():
+                                await websocket.send_json({
+                                    "type": "error",
+                                    "code": "FACE_LOCK_ACTIVE",
+                                    "text": "Computer locked by Face Lock — unlock the desktop first.",
+                                })
+                                continue
+                        except Exception:
+                            pass
                         enc = data.get("enc", "")
                         t   = self._decrypt(tok, enc) if enc else (data.get("text") or "").strip()
+                        if enc and t is None:
+                            await websocket.send_json({
+                                "type": "error",
+                                "code": "ENCRYPTION_MISMATCH",
+                                "text": "Encryption mismatch — re-pair to refresh key.",
+                            })
+                            continue
                         if t:
                             await self._command_queue.put(t)
                             if self._wake_callback:
                                 self._wake_callback()
+                            await websocket.send_json({"type": "ack", "text": t})
             except WebSocketDisconnect:
                 pass
             finally:

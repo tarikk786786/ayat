@@ -1,5 +1,15 @@
 # AYAT Changelog
 
+## Unreleased — Dashboard Auth/WS/TLS Fix, Desktop EXE Paths & TestSprite QA (`cursor/phase-zero-to-e-sync`, 2026-12-09, Asia/Calcutta)
+
+### Fixed & Added
+- Fixed AYAT Remote Companion dashboard (`dashboard/static/app.html`, `dashboard/server.py`, `ayat_launcher.py`):
+  - Replaced hardcoded `__IP__:__PORT__` (`192.168.29.65:8000`) with request/location host (`127.0.0.1:8765`), dynamic WebSocket protocol (`ws:`/`wss:`), and explicit port-bind error logging.
+  - Added `/api/bootstrap` and `/api/session/check` exposing `dashboard_https`, `encryption_required`, `authenticated`, and `face_lock_active`; stopped enabling `AES-GCM` over plain HTTP on `127.0.0.1` (`NO ENC` shown honestly until HTTPS/TLS is active).
+  - Implemented explicit WebSocket connection state machine (`Connecting`, `Connected`, `Reconnecting`, `Disconnected`, `Auth Required`, `Face Lock`), locking inputs while disconnected, bounded exponential backoff (`1s -> 15s`) + manual `RECONNECT` button, `/login?reason=expired` redirect on `4001`/`4003`/`1008` or invalid token, and HTTP `423 FACE_LOCK_ACTIVE` refusal when `core.inputlock.held()` is active.
+- Implemented Desktop EXE ADR-EXE-1..6 (`docs/AYAT_DESKTOP_EXE_PLAN.md`, `core/paths.py` frozen `%LOCALAPPDATA%\AYAT\` writable `data_dir()` vs `_MEIPASS` `resource()`, `core/desktop_browser.py` WebView2 probe, `tools/test_frozen_paths.py`, and `AYAT.spec` `pathex` fix so all `core.*` & `actions.*` bundle into `AYAT.exe`).
+- Added TestSprite CLI + Playwright + HTTP/ASGI load QA harness (`testsprite.config.json`, `tools/run_testsprite_qa.py`) executing in isolated `AYAT_DATA_DIR` without leaking real credentials.
+
 ## Unreleased — FastMCP 4 Central AI Tool & API Connectivity Gateway (`cursor/phase-zero-to-e-sync`, 2026-12-09, Asia/Calcutta)
 
 ### Added & Connected

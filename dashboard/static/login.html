@@ -203,6 +203,10 @@
     })();
 
     const inp = document.getElementById('key');
+    const urlReason = new URLSearchParams(location.search).get('reason');
+    if (urlReason === 'expired') {
+      document.getElementById('err').textContent = 'Session expired — pair again or enter your PIN.';
+    }
     inp.focus();
 
     inp.addEventListener('input', () => {

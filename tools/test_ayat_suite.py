@@ -324,6 +324,12 @@ def test_fastmcp_gateway_suite():
     test_external_mcp_sync_to_gateway()
 
 
+def test_frozen_paths_and_browser_probe():
+    from tools.test_frozen_paths import test_desktop_browser_probe, test_frozen_paths_separation
+    test_frozen_paths_separation()
+    test_desktop_browser_probe()
+
+
 if __name__ == "__main__":
     tests = [
         test_branding_audit,
@@ -342,6 +348,7 @@ if __name__ == "__main__":
         test_memory_facade_and_routing,
         test_dashboard_security_and_session_gates,
         test_fastmcp_gateway_suite,
+        test_frozen_paths_and_browser_probe,
     ]
     for fn in tests:
         fn()

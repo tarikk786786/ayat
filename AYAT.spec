@@ -1,5 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
+import sys
+from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
+_ROOT = str(Path('.').resolve())
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
 
 hiddenimports = ['uvicorn.logging', 'uvicorn.loops.auto', 'uvicorn.protocols.http.auto', 'uvicorn.protocols.websockets.auto', 'uvicorn.lifespan.on']
 hiddenimports += collect_submodules('core')
@@ -12,14 +18,18 @@ hiddenimports += collect_submodules('plugins')
 hiddenimports += collect_submodules('fastmcp', on_error='ignore')
 hiddenimports += collect_submodules('mcp', filter=lambda m: not m.startswith('mcp.cli'), on_error='ignore')
 
-datas = [('dashboard/static', 'dashboard/static'), ('core/prompt.txt', 'core')]
+datas = [
+    ('dashboard/static', 'dashboard/static'),
+    ('core/prompt.txt', 'core'),
+    ('agents', 'agents'),
+]
 datas += collect_data_files('fastmcp')
 datas += collect_data_files('mcp')
 binaries = []
 
 a = Analysis(
     ['ayat_launcher.py'],
-    pathex=[],
+    pathex=[_ROOT],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,

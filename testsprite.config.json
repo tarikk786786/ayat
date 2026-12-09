@@ -1,0 +1,19 @@
+{
+  "name": "AYAT Personal AI Operating System",
+  "version": "1.0.0",
+  "qaRunner": "tools/run_testsprite_qa.py",
+  "cli": {
+    "package": "@testsprite/testsprite-cli@0.19.0",
+    "mcpPackage": "@testsprite/testsprite-mcp@0.0.48"
+  },
+  "target": {
+    "type": "fullstack",
+    "baseUrl": "http://127.0.0.1:18765",
+    "routes": ["/", "/login", "/os/", "/command-center/", "/api/bootstrap", "/api/gateway", "/mcp-gateway/"],
+    "isolation": {
+      "dataDirEnv": "AYAT_DATA_DIR",
+      "loginPinEnv": "AYAT_LOGIN_PIN",
+      "externalSecretsForwarded": false
+    }
+  }
+}

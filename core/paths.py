@@ -1,27 +1,26 @@
 """
-core/paths.py — where Jarvis keeps its files, under the names plugins use.
+core/paths.py — where AYAT keeps read-only bundled assets vs writable user data.
 
-    from core.paths import data_dir, data, resource, APP_ID
+    from core.paths import data_dir, data, resource, ensure_data_dirs, APP_ID
 
-Plugins written for Torvis (the same plugin file runs in both) find their
-storage through these names. Here they mean what Jarvis already does
-everywhere else (memory/config_manager.get_base_dir): the project folder when
-run from source, the folder beside the executable when packaged. Nothing moves:
-this module only names the places that already exist.
-
-Deliberately no override (Torvis reads ASSISTANT_DATA_DIR): every other module
-here works out the same folder by itself, and a plugin writing somewhere else
-than the settings it reads would be two installs in one. To test against a
-clean install, test in a copy of the folder.
+From source:
+    `data_dir()` resolves to the project root so local config/ and memory/
+    stay untouched.
+Inside a frozen Windows/macOS/Linux package (`sys.frozen` / Nuitka):
+    `resource(...)` resolves inside the read-only bundle (`sys._MEIPASS` / install dir),
+    while `data_dir()` resolves to a writable user directory (`%LOCALAPPDATA%\\AYAT` on
+    Windows) so Program Files installs never fail trying to write config/logs/memory.
 """
 from __future__ import annotations
 
+import json
+import os
+import platform
 import sys
 from pathlib import Path
 
-# The program's name on disk and in file names (".jarvis_profiles", "jarvis_screenshot.png").
-APP_ID = "Jarvis"
-LEGACY_APP_IDS: tuple[str, ...] = ()
+APP_ID = "AYAT"
+LEGACY_APP_IDS: tuple[str, ...] = ("Jarvis",)
 
 _SOURCE_ROOT = Path(__file__).resolve().parent.parent
 
@@ -32,13 +31,51 @@ def is_compiled() -> bool:
 
 
 def app_dir() -> Path:
-    """The folder the program itself is in."""
-    return Path(sys.executable).parent if is_compiled() else _SOURCE_ROOT
+    """The folder the program binary or source checkout itself lives in."""
+    return Path(sys.executable).resolve().parent if is_compiled() else _SOURCE_ROOT
+
+
+def _user_writable_root() -> Path:
+    sys_name = platform.system()
+    if sys_name == "Windows":
+        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        return Path(base) / APP_ID
+    if sys_name == "Darwin":
+        return Path.home() / "Library" / "Application Support" / APP_ID
+    xdg = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(xdg) / APP_ID.lower()
 
 
 def data_dir() -> Path:
-    """The folder the program writes to — where config/ and memory/ are."""
-    return app_dir()
+    """The writable folder where config/, memory/, logs/, and models/ live."""
+    override = (os.environ.get("AYAT_DATA_DIR") or "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
+    if is_compiled():
+        return _user_writable_root()
+    return _SOURCE_ROOT
+
+
+def ensure_data_dirs() -> Path:
+    """Create standard writable subdirectories + safe empty api_keys.json scaffold."""
+    root = data_dir()
+    for sub in ("config", "memory", "logs", "models"):
+        (root / sub).mkdir(parents=True, exist_ok=True)
+    keys_file = root / "config" / "api_keys.json"
+    if not keys_file.exists():
+        scaffold = {
+            "assistant_name": "AYAT",
+            "user_name": "Tarik",
+            "local_only": False,
+            "dashboard_https": False,
+            "policy_mode": "balanced",
+            "providers": {"mode": "gemini", "creds": {}},
+        }
+        try:
+            keys_file.write_text(json.dumps(scaffold, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+    return root
 
 
 def resource(*parts: str) -> Path:

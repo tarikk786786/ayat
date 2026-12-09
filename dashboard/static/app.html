@@ -41,6 +41,12 @@
       color: var(--muted); transition: all 0.3s;
     }
     .pill.on { background: var(--gdim); border-color: rgba(34,197,94,0.3); color: var(--green); }
+    .pill.err { background: rgba(248,113,113,0.12); border-color: rgba(248,113,113,0.35); color: #f87171; }
+    .pill.warn { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.35); color: #fbbf24; }
+    .pill.err .dot { background: #f87171; }
+    .pill.warn .dot { background: #fbbf24; }
+    .btn-reconn { background: var(--surface); border: 1px solid var(--accent); color: var(--accent); padding: 4px 10px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: 1px; cursor: pointer; display: none; }
+    .btn-reconn.show { display: inline-flex; align-items: center; }
     .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); transition: background 0.3s; }
     .pill.on .dot { background: var(--green); animation: blink 2s infinite; }
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
@@ -91,7 +97,8 @@
     footer { flex-shrink:0; padding:10px 14px; border-top:1px solid var(--border); background:rgba(7,9,15,0.95); display:flex; gap:8px; align-items:center; }
     #inp { flex:1; padding:11px 14px; background:var(--surface); border:1.5px solid var(--border); border-radius:12px; color:var(--text); font-size:14px; outline:none; transition:border-color 0.15s; }
     #inp:focus { border-color: var(--accent); }
-    #inp::placeholder { color: var(--muted); }
+    #inp:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn:disabled, #mic-btn:disabled, .btn-attach.disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
     .btn { padding:11px 15px; border:none; border-radius:12px; font-size:11px; font-weight:700; letter-spacing:1.5px; cursor:pointer; transition:opacity 0.15s,transform 0.1s; }
     .btn:active { transform: scale(0.96); }
     .btn:hover  { opacity: 0.82; }
@@ -140,27 +147,44 @@
   <header>
     <h1 class="logo" style="margin:0"><em>A</em>YAT</h1>
     <div class="pill" id="pill"><span class="dot"></span><span id="st">Connecting</span></div>
-    <div class="enc-badge" id="enc">AES-GCM</div>
+    <div class="enc-badge off" id="enc">NO ENC</div>
+    <button class="btn-reconn" id="reconnect-btn" onclick="reconnectNow()">RECONNECT</button>
     <div class="spacer"></div>
-    <div class="url">__IP__:__PORT__</div>
+    <div class="url" id="srv-url">__IP__:__PORT__</div>
   </header>
   <main id="feed"></main>
   <footer>
-    <input id="inp" aria-label="Command input" placeholder="Send a command to AYAT…" autocomplete="off">
-    <label class="btn-attach" for="file-inp" title="Send file" aria-label="Attach file">📎</label>
-    <input type="file" id="file-inp" multiple accept="*/*" style="display:none">
-    <button id="mic-btn" onclick="doMic()" title="Voice command" aria-label="Voice command">🎤</button>
+    <input id="inp" aria-label="Command input" placeholder="Send a command to AYAT…" autocomplete="off" disabled>
+    <label class="btn-attach disabled" id="attach-lbl" for="file-inp" title="Send file" aria-label="Attach file">📎</label>
+    <input type="file" id="file-inp" multiple accept="*/*" style="display:none" disabled>
+    <button id="mic-btn" onclick="doMic()" title="Voice command" aria-label="Voice command" disabled>🎤</button>
     <button class="btn btn-wake" id="wake" onclick="doWake()">WAKE</button>
-    <button class="btn btn-send" onclick="doSend()">SEND</button>
+    <button class="btn btn-send" id="send-btn" onclick="doSend()" disabled>SEND</button>
   </footer>
 
   <script>
+    // ── Header Host Display (never stale LAN IP/port) ────────────────────────
+    const srvUrlEl = document.getElementById('srv-url');
+    if (srvUrlEl && location.host) srvUrlEl.textContent = location.host;
+
     // ── Auth — bearer token ───────────────────────────────────────────────────
-    const _authToken  = sessionStorage.getItem('jarvis_token');
+    const _authToken  = sessionStorage.getItem('jarvis_token')
+      || sessionStorage.getItem('ayat_token')
+      || localStorage.getItem('jarvis_token');
     const _sessionKey = sessionStorage.getItem('jarvis_key');
 
+    function _clearAuthAndRedirect(reason = 'expired') {
+      try {
+        sessionStorage.removeItem('jarvis_token');
+        sessionStorage.removeItem('jarvis_key');
+        sessionStorage.removeItem('ayat_token');
+        localStorage.removeItem('jarvis_token');
+      } catch (_) {}
+      location.replace(`/login?next=${encodeURIComponent(location.pathname + location.search)}&reason=${encodeURIComponent(reason)}`);
+    }
+
     if (!_authToken) {
-      location.replace('/login');
+      _clearAuthAndRedirect('missing');
     }
 
     function _authHeader() { return { 'Authorization': `Bearer ${_authToken}` }; }
@@ -169,24 +193,7 @@
       return fetch(url, opts);
     }
 
-    // ── AES-256-GCM encryption (Web Crypto) ──────────────────────────────────
-    //
-    // WHAT CHANGED, AND WHY THE LIBRARY WENT WITH IT
-    //   This used CryptoJS with AES-CBC and a key of SHA256(pairingKey+salt).
-    //   Two problems, both on the server side of the same conversation:
-    //
-    //   CBC hides a message but does not authenticate it, so an attacker on the
-    //   same network could alter the ciphertext and the assistant would act on
-    //   whatever fell out. GCM refuses a message that has been touched.
-    //
-    //   One round of SHA-256 over an eight-character key is an offline search
-    //   measured in seconds on a GPU. PBKDF2 at 200k rounds makes each guess
-    //   about a hundred thousand times more expensive, and costs this page one
-    //   derivation at pairing time.
-    //
-    //   Both are native in Web Crypto, so the 60 KB CryptoJS bundle is no
-    //   longer needed. crypto.subtle exists only in a secure context, which is
-    //   why the server now insists on HTTPS instead of quietly falling back.
+    // ── AES-256-GCM encryption (ONLY when server enforces TLS/HTTPS) ─────────
     const _AES_SALT   = 'JARVIS-DASHBOARD-v1';
     const _KDF_ROUNDS = 200000;
     let _aesKey = null;
@@ -208,9 +215,6 @@
     async function _encrypt(plaintext) {
       if (!_aesKey) return null;
       try {
-        // A fresh 12-byte nonce per message. Reusing one under the same key is
-        // the single way to break GCM, so it is generated here and never
-        // stored, cached or derived from anything.
         const nonce = crypto.getRandomValues(new Uint8Array(12));
         const ct    = new Uint8Array(await crypto.subtle.encrypt(
           { name: 'AES-GCM', iv: nonce },
@@ -226,46 +230,174 @@
 
     let _encReady  = false;
     const encBadge = document.getElementById('enc');
-    encBadge.textContent = 'AES-GCM';
-    // Deriving the key is PBKDF2 over 200k rounds, so it is awaited rather than
-    // done inline — on a phone that is a few hundred milliseconds, and blocking
-    // the parse for it would stall the whole page.
-    (async () => {
-      _encReady = _sessionKey ? await _initCrypto(_sessionKey) : false;
-      if (_encReady) {
-        encBadge.className = 'enc-badge on';
-      } else {
-        encBadge.className = 'enc-badge off';
-        encBadge.textContent = 'NO ENC';
+    const feed     = document.getElementById('feed');
+    const pill     = document.getElementById('pill');
+    const stTxt    = document.getElementById('st');
+    const wake     = document.getElementById('wake');
+    const reconBtn = document.getElementById('reconnect-btn');
+    const inpEl    = document.getElementById('inp');
+    const fileInp  = document.getElementById('file-inp');
+    const attachLbl= document.getElementById('attach-lbl');
+    const sendBtn  = document.getElementById('send-btn');
+    const micBtnEl = document.getElementById('mic-btn');
+
+    let ws = null;
+    let _backoffMs = 1000;
+    let _reconnectTimer = null;
+    let _intentionalClose = false;
+    let _faceLocked = false;
+
+    function _setInputsEnabled(enabled) {
+      const ok = Boolean(enabled && ws && ws.readyState === WebSocket.OPEN && !_faceLocked);
+      inpEl.disabled = !ok;
+      fileInp.disabled = !ok;
+      sendBtn.disabled = !ok;
+      micBtnEl.disabled = !ok;
+      if (ok) attachLbl.classList.remove('disabled');
+      else attachLbl.classList.add('disabled');
+    }
+
+    function setConnState(state, label) {
+      if (state === 'connected') {
+        pill.className = 'pill on';
+        stTxt.textContent = label || 'Connected';
+        reconBtn.classList.remove('show');
+        _setInputsEnabled(true);
+      } else if (state === 'connecting' || state === 'reconnecting') {
+        pill.className = 'pill warn';
+        stTxt.textContent = label || (state === 'reconnecting' ? 'Reconnecting' : 'Connecting');
+        reconBtn.classList.add('show');
+        _setInputsEnabled(false);
+      } else if (state === 'auth_required' || state === 'locked' || state === 'disconnected') {
+        pill.className = 'pill err';
+        stTxt.textContent = label || (state === 'auth_required' ? 'Auth Required' : state === 'locked' ? 'Locked' : 'Disconnected');
+        reconBtn.classList.add('show');
+        _setInputsEnabled(false);
       }
-    })();
+    }
 
-    // ── WebSocket ─────────────────────────────────────────────────────────────
-    const feed  = document.getElementById('feed');
-    const pill  = document.getElementById('pill');
-    const stTxt = document.getElementById('st');
-    const wake  = document.getElementById('wake');
+    function _connectWs() {
+      if (!_authToken) return;
+      if (_reconnectTimer) { clearTimeout(_reconnectTimer); _reconnectTimer = null; }
+      setConnState('connecting', 'Connecting');
+      const _wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const _wsUrl   = `${_wsProto}://${location.host}/ws?token=${encodeURIComponent(_authToken)}`;
+      try {
+        ws = new WebSocket(_wsUrl);
+      } catch (e) {
+        setConnState('disconnected', 'Disconnected');
+        sys(`Unable to open WebSocket (${e?.message || 'network error'}).`);
+        _scheduleReconnect();
+        return;
+      }
 
-    const _wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const _wsUrl   = `${_wsProto}://${location.host}/ws?token=${encodeURIComponent(_authToken)}`;
-    const ws       = new WebSocket(_wsUrl);
+      ws.onopen = () => {
+        _backoffMs = 1000;
+        setConnState('connected', 'Connected');
+        sys('Remote session active.');
+        toast('Connected to AYAT');
+      };
 
-    ws.onopen    = () => { sys('Remote session active.'); toast('Connected to AYAT'); };
-    ws.onclose   = () => sys('Connection lost — refresh to reconnect.');
-    ws.onerror   = () => sys('Connection error.');
-    ws.onmessage = (e) => {
-      const m = JSON.parse(e.data);
-      if (m.type === 'log')           append(m.speaker, m.text);
-      if (m.type === 'status')        setStatus(m.state);
-      if (m.type === 'wake')          sys('Wake word detected — connecting…');
-      if (m.type === 'sys')           sys(m.text);
-      if (m.type === 'file_received') _onFileReceived(m);
-    };
+      ws.onclose = (ev) => {
+        ws = null;
+        if (_intentionalClose) return;
+        if (ev.code === 4001 || ev.code === 4003 || ev.code === 1008) {
+          setConnState('auth_required', 'Auth Required');
+          sys('Session expired or invalid — redirecting to /login…');
+          setTimeout(() => _clearAuthAndRedirect('expired'), 350);
+          return;
+        }
+        setConnState('disconnected', 'Disconnected');
+        sys(`Connection closed (code ${ev.code || 1006}). Retrying automatically…`);
+        _scheduleReconnect();
+      };
+
+      ws.onerror = () => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+          setConnState('disconnected', 'Disconnected');
+        }
+        sys(`WebSocket transport error targeting ${location.host}.`);
+      };
+
+      ws.onmessage = (e) => {
+        let m;
+        try { m = JSON.parse(e.data); } catch { return; }
+        if (m.type === 'hello') {
+          _faceLocked = Boolean(m.face_lock_active);
+          if (_faceLocked) {
+            setConnState('locked', 'Face Lock');
+            sys('Computer locked by Face Lock — unlock the desktop first.');
+          }
+          return;
+        }
+        if (m.type === 'log')           append(m.speaker, m.text);
+        if (m.type === 'status')        setStatus(m.state);
+        if (m.type === 'wake')          sys('Wake word detected — connecting…');
+        if (m.type === 'sys')           sys(m.text);
+        if (m.type === 'error')         sys(m.text || 'Command rejected.');
+        if (m.type === 'file_received') _onFileReceived(m);
+      };
+    }
+
+    function _scheduleReconnect() {
+      if (_reconnectTimer) return;
+      const delay = _backoffMs;
+      _backoffMs = Math.min(15000, _backoffMs * 2);
+      setConnState('reconnecting', `Reconnecting (${Math.round(delay / 1000)}s)`);
+      _reconnectTimer = setTimeout(() => {
+        _reconnectTimer = null;
+        _bootstrapAndConnect();
+      }, delay);
+    }
+
+    function reconnectNow() {
+      _backoffMs = 1000;
+      if (_reconnectTimer) { clearTimeout(_reconnectTimer); _reconnectTimer = null; }
+      _bootstrapAndConnect();
+    }
+
+    async function _bootstrapAndConnect() {
+      if (!_authToken) return;
+      try {
+        const res = await fetch('/api/bootstrap', { headers: _authHeader(), cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const boot = await res.json();
+        if (srvUrlEl && boot.host) srvUrlEl.textContent = location.host || boot.host;
+        if (!boot.authenticated) {
+          setConnState('auth_required', 'Auth Required');
+          sys('Session expired — redirecting to /login…');
+          _clearAuthAndRedirect('expired');
+          return;
+        }
+        _faceLocked = Boolean(boot.face_lock_active);
+        const tlsActive = Boolean(boot.encryption_required && location.protocol === 'https:');
+        if (tlsActive && _sessionKey) {
+          _encReady = await _initCrypto(_sessionKey);
+        } else {
+          _aesKey = null;
+          _encReady = false;
+        }
+        if (_encReady) {
+          encBadge.className = 'enc-badge on';
+          encBadge.textContent = 'AES-GCM';
+        } else {
+          encBadge.className = 'enc-badge off';
+          encBadge.textContent = 'NO ENC';
+        }
+        _connectWs();
+      } catch (e) {
+        setConnState('disconnected', 'Server Unreachable');
+        sys(`Server unreachable on ${location.host} (${e?.message || 'offline'}).`);
+        _scheduleReconnect();
+      }
+    }
+
+    _bootstrapAndConnect();
 
     function setStatus(s) {
       if (s === 'active') {
         pill.className = 'pill on'; stTxt.textContent = 'Active'; wake.classList.remove('show');
-      } else {
+      } else if (s === 'sleeping') {
         pill.className = 'pill'; stTxt.textContent = 'Sleeping'; wake.classList.add('show');
       }
     }
@@ -413,23 +545,45 @@
 
     // ── Commands ──────────────────────────────────────────────────────────────
     async function doSend() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        sys('Cannot send — WebSocket is not connected.');
+        return;
+      }
       const inp = document.getElementById('inp');
       const txt = inp.value.trim();
       if (!txt) return;
       inp.value = '';
       append('user', txt);
-      const enc  = await _encrypt(txt);
+      const enc  = _encReady ? await _encrypt(txt) : null;
       const body = enc ? { enc } : { text: txt };
-      _authFetch('/api/command', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
+      try {
+        const res = await _authFetch('/api/command', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (res.status === 401) {
+          _clearAuthAndRedirect('expired');
+          return;
+        }
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          sys(errData.error || `Command rejected (HTTP ${res.status}).`);
+        }
+      } catch (e) {
+        sys(`Send failed (${e?.message || 'network error'}).`);
+      }
     }
 
-    function doWake() {
+    async function doWake() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
       sys('Sending wake signal…');
-      _authFetch('/api/wake', { method: 'POST' });
+      const res = await _authFetch('/api/wake', { method: 'POST' });
+      if (res.status === 401) _clearAuthAndRedirect('expired');
+      else if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        sys(d.error || `Wake failed (HTTP ${res.status}).`);
+      }
     }
 
     document.getElementById('inp').addEventListener('keydown', e => {
