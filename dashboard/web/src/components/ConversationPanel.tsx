@@ -41,6 +41,8 @@ export const ConversationPanel: React.FC<Props> = ({
   const micRafRef = useRef<number | null>(null)
   const audioChunksRef = useRef<Blob[]>([])
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const chatAbortRef = useRef<AbortController | null>(null)
+  const speechAbortRef = useRef<AbortController | null>(null)
 
   const loadConversations = async () => {
     try {
@@ -68,7 +70,8 @@ export const ConversationPanel: React.FC<Props> = ({
       loadMessages(convId)
     }
     return () => {
-      stopAudioPlayback()
+      chatAbortRef.current?.abort()
+      speechAbortRef.current?.abort()
       if (micRafRef.current !== null) cancelAnimationFrame(micRafRef.current)
       mediaRecorderRef.current?.state !== 'inactive' && mediaRecorderRef.current?.stop()
       mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
@@ -95,13 +98,24 @@ export const ConversationPanel: React.FC<Props> = ({
     onAudioLevel(0)
   }
 
-  const interruptAyat = () => {
+  const cancelCurrentTurn = () => {
+    chatAbortRef.current?.abort()
+    chatAbortRef.current = null
+    speechAbortRef.current?.abort()
+    speechAbortRef.current = null
     stopAudioPlayback()
+  }
+
+  const interruptAyat = () => {
+    cancelCurrentTurn()
     onStateChange('interrupted')
     setTimeout(() => onStateChange('idle'), 900)
   }
 
   const playSynthesizedAudio = async (text: string, emotion: string) => {
+    speechAbortRef.current?.abort()
+    const controller = new AbortController()
+    speechAbortRef.current = controller
     stopAudioPlayback()
     onStateChange('responding')
     try {
@@ -115,12 +129,15 @@ export const ConversationPanel: React.FC<Props> = ({
           emotion,
           speed: voiceSpeed,
         }),
+        signal: controller.signal,
       })
+      if (controller.signal.aborted) return
       if (!r.ok) {
         onStateChange('idle')
         return
       }
       const d = await r.json()
+      if (controller.signal.aborted) return
       if (!d.ok || !d.audio_b64) {
         onStateChange('idle')
         return
@@ -161,8 +178,10 @@ export const ConversationPanel: React.FC<Props> = ({
         onStateChange('calm')
         setTimeout(() => onStateChange('idle'), 1200)
       }
-    } catch {
-      onStateChange('idle')
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') onStateChange('idle')
+    } finally {
+      if (speechAbortRef.current === controller) speechAbortRef.current = null
     }
   }
 
@@ -172,6 +191,9 @@ export const ConversationPanel: React.FC<Props> = ({
     if (!overrideText) setInput('')
     setSending(true)
     onError('')
+    speechAbortRef.current?.abort()
+    const controller = new AbortController()
+    chatAbortRef.current = controller
     stopAudioPlayback()
     onStateChange('thinking')
 
@@ -183,9 +205,12 @@ export const ConversationPanel: React.FC<Props> = ({
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify({ message: text, conversation_id: convId }),
+        signal: controller.signal,
       })
+      if (controller.signal.aborted) return
       if (!r.ok) throw new Error(`Chat HTTP ${r.status} — sign in or paste bearer token in Settings`)
       const d = await r.json()
+      if (controller.signal.aborted) return
       setLastMeta(d)
       await loadMessages(convId)
       await loadConversations()
@@ -198,9 +223,12 @@ export const ConversationPanel: React.FC<Props> = ({
         setTimeout(() => onStateChange('idle'), 1500)
       }
     } catch (e: any) {
-      onError(e.message)
-      onStateChange('error')
+      if (e?.name !== 'AbortError') {
+        onError(e.message)
+        onStateChange('error')
+      }
     } finally {
+      if (chatAbortRef.current === controller) chatAbortRef.current = null
       setSending(false)
     }
   }
@@ -212,8 +240,8 @@ export const ConversationPanel: React.FC<Props> = ({
       return
     }
 
-    // Barge-in: stop AYAT speaking immediately when Tarik activates mic.
-    stopAudioPlayback()
+    // Barge-in cancels pending chat/TTS requests as well as current playback.
+    cancelCurrentTurn()
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       onError('This browser cannot capture microphone audio for multilingual recognition. Use the AYAT dashboard in current Chrome or Edge over HTTPS/localhost.')
       return
@@ -270,7 +298,7 @@ export const ConversationPanel: React.FC<Props> = ({
           onError('I could not hear a clear sentence. Please try again, a little closer to the microphone.')
           return
         }
-        setLiveTranscript('Recognising Hindi / Hinglish / Urdu / English…')
+        setLiveTranscript('Recognising Hinglish / Urdu…')
         onStateChange('thinking')
         try {
           const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -315,7 +343,7 @@ export const ConversationPanel: React.FC<Props> = ({
 
       recorder.start(250)
       setMicActive(true)
-      setLiveTranscript('Listening… speak naturally in Hindi, Hinglish, Urdu or English')
+      setLiveTranscript('Listening… speak naturally in Hinglish or Urdu')
       onStateChange('listening')
 
       const monitor = () => {
@@ -514,7 +542,7 @@ export const ConversationPanel: React.FC<Props> = ({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
-          placeholder="Message AYAT in Hindi, Urdu, Hinglish, or English..."
+          placeholder="Message AYAT in Hinglish or Urdu..."
           style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(197,164,109,0.3)', background: '#171A1E', color: '#F7F2E7', fontSize: 13 }}
         />
         <button
