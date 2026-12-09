@@ -1,0 +1,50 @@
+# AYAT Repository Integration Completion Report
+
+Companion identity: **Jarvis-class automation** wrapped in **AYAT** — Tarik’s modest Indian Muslim AI girlfriend-companion.  
+Canonical research table: `docs/AYAT_REFERENCE_INTEGRATION_MAP.md`  
+Product plan: `docs/AYAT_JARVIS_PERSONAL_OS_PLAN.md`
+
+## Integrated (code in tree)
+
+| Upstream / capability | AYAT destination | Evidence |
+|---|---|---|
+| Mission Control / agent-status patterns | Command Center + Office presence | `CommandCenter.tsx`, `OrganisationOffice.tsx`, `orin_control_plane.agent_presence_board` |
+| VoiceOrbs 7-state orb (patterns) | SupportOrb web + gui | `visual/SupportOrb.tsx`, `gui/support_orb.py` |
+| edge-tts neural speak | `providers/tts_edge.py` → voice_pipeline | `tools/test_human_neural_voice.py` |
+| OpenAI TTS/Whisper | `providers/tts_openai.py` | key-gated; honest unconfigured |
+| faster-whisper STT | voice_pipeline transcribe | requirements + API |
+| Browser Web Speech | ConversationPanel live mic | web build |
+| Playwright (automation only) | `core/desktop_browser.py` | desktop status API |
+| Drop-in plugins (Jarvis tools) | `core/plugin_catalog` + `/api/plugins` | `companion_checkin`, `jarvis_status` |
+
+## Justified exclusion / study-only
+
+| Repo | Decision | Why |
+|---|---|---|
+| agency (AGPL) | STUDY | Licence too heavy to vendor |
+| Atlas (no licence) | STUDY UX only | No SPDX |
+| Voice_Blobs | STUDY | No licence |
+| milady avatars | REJECT vendor | No licence + wrong persona |
+| CEF / Servo / Tauri-as-shell | REJECT | AYAT stays PyQt6 + WebView2 |
+| Obefree CC0 humanoid | NOT FOUND | No CC0 humanoid artifact |
+| bodhan indic-speak | EXCLUDED | Companion-prohibitive licence |
+
+## Pending (honest)
+
+| Item | Blocker |
+|---|---|
+| `xiaosuawa/QtWebView` embed | Needs Windows verification |
+| Full VRM girlfriend mesh | Licensed asset + lip-sync wiring |
+| Silero as primary VAD | Flagged; not yet primary path |
+| Every floating OS window mirrored in gui | Dual-surface debt listed in screen report |
+
+## Tests run this arc
+
+- `tools/test_human_neural_voice.py` — Edge SwaraNeural MP3  
+- `tools/test_voice_pipeline.py` — language routing  
+- `tools/test_screen_matrix.py` — nav/API surface smoke  
+- `tools/test_plugin_catalog.py` — plugin discovery  
+
+## Verdict
+
+Research map is filled. Voice + Command/Office + Plugins form a **Jarvis cockpit with AYAT girlfriend heart**. Goal remains **active** until remaining dual-surface screens, EXE WebView embed, and companion mesh are proven.

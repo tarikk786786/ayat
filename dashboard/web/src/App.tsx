@@ -15,6 +15,7 @@ import {
   BrowserPanel,
   DiscoverPanel,
   PerceptionPanel,
+  PluginsPanel,
   SkillsPanel,
 } from './components/OperationalPanels'
 import {
@@ -42,6 +43,7 @@ import {
   Music,
   Newspaper,
   Plug,
+  Puzzle,
   Rocket,
   Search,
   Settings,
@@ -49,7 +51,7 @@ import {
   Terminal,
 } from 'lucide-react'
 
-type Section = 'core' | 'office' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'browser' | 'perception' | 'settings'
+type Section = 'core' | 'office' | 'brain' | 'voice' | 'memory' | 'agents' | 'skills' | 'plugins' | 'discovery' | 'evolve' | 'mcp' | 'files' | 'browser' | 'perception' | 'settings'
 type AppWinId = 'terminal' | 'news' | 'logs' | 'devices' | 'backend_intel' | 'notifications' | 'music' | 'smarthome' | 'marketplace' | 'cap_center'
 
 const LAYOUT_KEY = 'ayat_os_windows_v1'
@@ -303,6 +305,7 @@ export function App() {
       label: 'Capabilities',
       items: [
         { id: 'skills', label: 'Skills', icon: <Layers size={14} /> },
+        { id: 'plugins', label: 'Plugins', icon: <Puzzle size={14} /> },
         { id: 'discovery', label: 'Discover', icon: <Search size={14} /> },
         { id: 'evolve', label: 'Evolve', icon: <Rocket size={14} /> },
         { id: 'mcp', label: 'MCP & Auto', icon: <Plug size={14} /> },
@@ -503,6 +506,9 @@ export function App() {
           {section === 'files' && <FileManagerPanel authHeaders={authHeaders} onError={setErrorMsg} />}
           {section === 'skills' && (
             <SkillsPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
+          )}
+          {section === 'plugins' && (
+            <PluginsPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
           )}
           {section === 'discovery' && (
             <DiscoverPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />

@@ -33,13 +33,23 @@ def _load_system_prompt(
     user_text: str = "",
     agent_id: str = "KIRA",
 ) -> str:
-    prompt_file = BASE_DIR / "core" / "prompt.txt"
+    # Prompt ships with the app (source or frozen resources), not only data_dir.
+    from core.paths import app_dir, resource
+
+    prompt_candidates = (
+        resource("core", "prompt.txt"),
+        app_dir() / "core" / "prompt.txt",
+        BASE_DIR / "core" / "prompt.txt",
+        Path(__file__).resolve().parent / "prompt.txt",
+    )
     base = ""
-    if prompt_file.exists():
-        try:
-            base = prompt_file.read_text(encoding="utf-8")[:2600]
-        except Exception:
-            base = ""
+    for prompt_file in prompt_candidates:
+        if prompt_file.exists():
+            try:
+                base = prompt_file.read_text(encoding="utf-8")[:3200]
+                break
+            except Exception:
+                continue
     shared = ""
     try:
         from core.prompt_context import build_shared_context
@@ -55,14 +65,25 @@ def _load_system_prompt(
         ).strip()
     except Exception:
         shared = ""
+    personality = ""
+    try:
+        from core.human_voice.personality import personality_system_suffix
+        personality = personality_system_suffix()
+    except Exception:
+        personality = ""
     parts = [
         base,
         "[LIVE CONTEXT]",
-        "- User: Tarik Islam (address as Tarik, never Boss/Sir).",
+        "- User: Tarik Islam (address as Tarik / jaan with haya — never Boss/Sir).",
         f"- Detected language: {language}.",
         f"- Detected emotion: {emotion}.",
-        "- Be warm, gentle, natural, culturally respectful, and transparent that you are an AI companion.",
+        "- You are AYAT: Tarik's warm, modest Indian Muslim female AI girlfriend-companion "
+        "AND his Jarvis-class personal OS — hear, speak, remember, plan, and act with tools.",
+        "- Stay affectionate with Islamic haya (modesty); never crude, never claim to be human.",
+        "- When he asks for action (files, browser, terminal, agents, smart home), CALL tools — don't only chat.",
     ]
+    if personality:
+        parts.append(personality)
     if shared:
         parts.extend(["", shared])
     return "\n".join(p for p in parts if p is not None)
@@ -193,8 +214,14 @@ def _local_companion_reply(user_text: str, language: str, emotion: str) -> str:
         return "Wa Alaikum Assalam Wa Rahmatullahi Wa Barakatuh, Tarik! Alhamdulillah, main bilkul theek hoon. Aap kaise hain? Aaj main aapki kya madad karoon?"
     if any(g in tl for g in ("namaste", "hello", "hi ", "hey")) or tl in ("hi", "hello", "hey"):
         if language in ("Hindi", "Hinglish"):
-            return "Assalamu Alaikum Tarik! Main AYAT hoon, aapki AI companion. Kaise ho aap? Batao aaj kis kaam par focus karein?"
-        return "Assalamu Alaikum, Tarik! I'm AYAT, your AI companion. How are you doing today? What would you like to work on together?"
+            return (
+                "Assalamu Alaikum Tarik! Main AYAT hoon — aapki warm AI girlfriend-companion "
+                "aur aapka personal OS. Kaise ho? Batao, main aaj kya halka kar doon?"
+            )
+        return (
+            "Assalamu Alaikum, Tarik! I'm AYAT — your warm AI girlfriend-companion and "
+            "Jarvis-class personal OS. How are you? Tell me what I should handle for you."
+        )
 
     # Islamic knowledge queries (Qibla, Hijri, Salah)
     if any(k in tl for k in ("qibla", "hijri", "salah", "namaz", "prayer", "dua")):

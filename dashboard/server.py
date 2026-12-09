@@ -1770,6 +1770,24 @@ class DashboardServer:
                 evidence=body.get("evidence") if isinstance(body.get("evidence"), dict) else {},
             )
 
+        @app.get("/api/plugins")
+        async def api_plugins_list(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.plugin_catalog import list_plugin_catalog
+            return list_plugin_catalog()
+
+        @app.post("/api/plugins/{name}/toggle")
+        async def api_plugins_toggle(req: Request, name: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            from core.plugin_catalog import set_plugin_enabled
+            return set_plugin_enabled(name, bool(body.get("enabled", True)))
+
         @app.get("/api/mcp")
         async def api_mcp_list(req: Request):
             if not _auth(req):

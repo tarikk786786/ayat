@@ -1,5 +1,15 @@
 # AYAT Changelog
 
+## Unreleased — Jarvis OS + girlfriend companion cockpit (2026-12-09, Asia/Calcutta)
+
+### Added
+- `docs/AYAT_JARVIS_PERSONAL_OS_PLAN.md` — Jarvis-class personal OS plan with AYAT girlfriend identity
+- `docs/AYAT_SCREEN_COMPLETION_REPORT.md` + `docs/AYAT_INTEGRATION_COMPLETION_REPORT.md`
+- `/api/plugins` + web `PluginsPanel` + gui `PluginsPage`; plugins `companion_checkin`, `jarvis_status`
+- gui `OrganisationOfficePage` (depts/kanban/delegate) dual-surface with web Office
+- Personality profile `girlfriend` (default); prompt `[RELATIONSHIP]` + stronger companion agent brief
+- Suites: `tools/test_plugin_catalog.py`, `tools/test_screen_matrix.py`
+
 ## Unreleased — Human listen / speak fix (web + EXE) (2026-12-09, Asia/Calcutta)
 
 ### Fixed

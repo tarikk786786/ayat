@@ -1,0 +1,71 @@
+"""tools/test_screen_matrix.py — Smoke that Jarvis cockpit surfaces exist in tree."""
+from __future__ import annotations
+
+import ast
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+
+def test_web_sections_and_plugins_export():
+    app = (ROOT / "dashboard/web/src/App.tsx").read_text(encoding="utf-8")
+    for needle in (
+        "CommandCenter",
+        "OrganisationOffice",
+        "PluginsPanel",
+        "ConversationPanel",
+        "section === 'plugins'",
+        "section === 'office'",
+        "section === 'core'",
+    ):
+        assert needle in app, f"missing {needle}"
+    op = (ROOT / "dashboard/web/src/components/OperationalPanels.tsx").read_text(encoding="utf-8")
+    assert "export const PluginsPanel" in op
+    print("PASS  web cockpit sections + PluginsPanel")
+
+
+def test_gui_office_plugins_pages():
+    pages = (ROOT / "gui/pages.py").read_text(encoding="utf-8")
+    assert "class OrganisationOfficePage" in pages
+    assert "class PluginsPage" in pages
+    win = (ROOT / "gui/window.py").read_text(encoding="utf-8")
+    assert '"office"' in win and '"plugins"' in win
+    print("PASS  gui Office + Plugins dual-surface")
+
+
+def test_api_plugins_route_defined():
+    server = (ROOT / "dashboard/server.py").read_text(encoding="utf-8")
+    assert '/api/plugins' in server
+    assert "api_plugins_toggle" in server or "plugins/{name}/toggle" in server
+    print("PASS  /api/plugins routes present")
+
+
+def test_reports_exist():
+    for rel in (
+        "docs/AYAT_JARVIS_PERSONAL_OS_PLAN.md",
+        "docs/AYAT_SCREEN_COMPLETION_REPORT.md",
+        "docs/AYAT_INTEGRATION_COMPLETION_REPORT.md",
+        "docs/AYAT_REFERENCE_INTEGRATION_MAP.md",
+    ):
+        assert (ROOT / rel).is_file(), rel
+    print("PASS  plan + completion reports on disk")
+
+
+def test_companion_persona_markers():
+    prompt = (ROOT / "core/prompt.txt").read_text(encoding="utf-8")
+    assert "[RELATIONSHIP]" in prompt
+    assert "girlfriend" in prompt.lower() or "Girlfriend" in prompt
+    companion = (ROOT / "agents/companion.md").read_text(encoding="utf-8")
+    assert "girlfriend" in companion.lower()
+    print("PASS  girlfriend-companion persona markers")
+
+
+if __name__ == "__main__":
+    test_web_sections_and_plugins_export()
+    test_gui_office_plugins_pages()
+    test_api_plugins_route_defined()
+    test_reports_exist()
+    test_companion_persona_markers()
+    print("\nALL SCREEN MATRIX CHECKS PASSED")

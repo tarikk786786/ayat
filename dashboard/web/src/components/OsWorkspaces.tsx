@@ -215,6 +215,7 @@ export const VoiceStudioPanel: React.FC<
         <label style={{ fontSize: 11, color: '#C7C0B0' }}>
           Personality
           <select value={personality} onChange={(e) => savePersonality(e.target.value)} style={{ width: '100%', marginTop: 4, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}>
+            <option value="girlfriend">Girlfriend Companion (default heart)</option>
             <option value="sweet">Sweet</option>
             <option value="caring">Caring</option>
             <option value="affectionate">Affectionate</option>

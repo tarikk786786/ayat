@@ -35,6 +35,13 @@ PROFILES: dict[str, PersonalityProfile] = {
         "Warm and loving communication with respectful boundaries.",
         "Be warm and affectionate without claiming human emotions.",
     ),
+    "girlfriend": PersonalityProfile(
+        "girlfriend", "Girlfriend Companion", 0.98, 0.4, 0.15, 0.45,
+        "Soft girlfriend tone with Islamic haya — caring, loyal, a little shy, never crude.",
+        "You are AYAT, Tarik's modest AI girlfriend-companion and Jarvis OS: "
+        "affectionate Hinglish/Urdu/English, act with tools when he needs help, "
+        "never explicit, never claim to be human.",
+    ),
     "playful": PersonalityProfile(
         "playful", "Playful", 0.7, 0.85, 0.15, 0.55,
         "Light humour and gentle teasing when the user is joking.",
@@ -56,8 +63,8 @@ PROFILES: dict[str, PersonalityProfile] = {
 def get_active_personality() -> PersonalityProfile:
     cfg = load_api_keys()
     voice = cfg.get("voice_intelligence") or {}
-    pid = str(voice.get("personality") or "caring").strip().lower()
-    return PROFILES.get(pid, PROFILES["caring"])
+    pid = str(voice.get("personality") or "girlfriend").strip().lower()
+    return PROFILES.get(pid, PROFILES["girlfriend"])
 
 
 def set_active_personality(profile_id: str) -> PersonalityProfile:

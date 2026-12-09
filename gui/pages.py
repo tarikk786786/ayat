@@ -1595,6 +1595,199 @@ class CommandCenterPage(_BasePage):
             self._mcp_box.addWidget(_lbl(f"MCP unavailable: {type(exc).__name__}: {exc}"[:180], 11, C.AMB))
 
 
+class OrganisationOfficePage(_BasePage):
+    """Desktop dual-surface AI Organisation Office — departments, presence, kanban."""
+
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "AI ORGANISATION OFFICE",
+            "Departments · coworkers · kanban · delegation — not a single orb",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._depts = HoloPanel("DEPARTMENTS", "ORIN map")
+        self._depts_box = QVBoxLayout()
+        self._depts.body.addLayout(self._depts_box)
+        self.body.addWidget(self._depts)
+        self._board = HoloPanel("PRESENCE BOARD", "agent_presence_board")
+        self._board_box = QVBoxLayout()
+        self._board.body.addLayout(self._board_box)
+        self.body.addWidget(self._board)
+        self._kanban = HoloPanel("TASK KANBAN", "queued · working · waiting · done")
+        self._kanban_box = QVBoxLayout()
+        self._kanban.body.addLayout(self._kanban_box)
+        self.body.addWidget(self._kanban)
+        self._delegate = HoloPanel("DELEGATE", "POST-equivalent via control plane")
+        self._title = QLineEdit()
+        self._title.setPlaceholderText("Task title for coworker…")
+        self._title.setStyleSheet(
+            f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;"
+        )
+        self._agent = QComboBox()
+        self._agent.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:4px;")
+        row = QHBoxLayout()
+        row.addWidget(self._agent, 1)
+        row.addWidget(self._title, 3)
+        row.addWidget(_btn("ASSIGN", self._assign, primary=True))
+        self._delegate.body.addLayout(row)
+        self._assign_out = _lbl("", 11, C.TEXT_MED)
+        self._delegate.body.addWidget(self._assign_out)
+        self.body.addWidget(self._delegate)
+        self.body.addStretch()
+
+    def _clear(self, box: QVBoxLayout) -> None:
+        while box.count():
+            it = box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+
+    def _assign(self) -> None:
+        title = self._title.text().strip()
+        agent = self._agent.currentText().strip() or "ORIN"
+        if not title:
+            self._assign_out.setText("Enter a task title first.")
+            return
+        try:
+            from core.orin_control_plane import create_task, dispatch_to_task_engine
+            res = create_task(title=title, agent_id=agent, action="plan", approved=False)
+            if res.get("status") == "QUEUED":
+                try:
+                    res.update(dispatch_to_task_engine(res))
+                except Exception:
+                    pass
+            self._assign_out.setText(
+                f"Assigned {res.get('id') or '?'} · {res.get('status', 'ok')} · agent {agent}"
+            )
+            self._title.clear()
+            self.refresh()
+        except Exception as exc:
+            self._assign_out.setText(f"Assign failed: {type(exc).__name__}: {exc}")
+
+    def refresh(self) -> None:
+        for box in (self._depts_box, self._board_box, self._kanban_box):
+            self._clear(box)
+        depts = [
+            ("Executive", "ORIN, KIRA"),
+            ("Operations", "VESK, DASH"),
+            ("Research", "NOVA, LUMA"),
+            ("Growth / Loop", "LOOP"),
+        ]
+        for name, agents in depts:
+            self._depts_box.addWidget(DataRow(name, agents))
+        try:
+            from core.orin_control_plane import agent_presence_board, list_recent_tasks
+            agents = agent_presence_board()
+            self._agent.clear()
+            for ag in agents:
+                aid = str(ag.get("id") or "")
+                if aid:
+                    self._agent.addItem(aid)
+                label = str(ag.get("status") or "idle").upper()
+                if ag.get("task_name"):
+                    label += f" · {str(ag['task_name'])[:36]}"
+                self._board_box.addWidget(DataRow(aid or "?", label))
+            if not agents:
+                self._board_box.addWidget(_lbl("No agents registered.", 11, C.TEXT_DIM))
+            tasks = list_recent_tasks(limit=24)
+            buckets = {"QUEUED": [], "WORKING": [], "WAITING": [], "DONE": [], "OTHER": []}
+            for t in tasks:
+                s = str(t.get("status") or "").upper()
+                if any(x in s for x in ("DONE", "COMPLETE", "SUCCESS", "OK")):
+                    buckets["DONE"].append(t)
+                elif any(x in s for x in ("WAIT", "APPROVAL", "BLOCK")):
+                    buckets["WAITING"].append(t)
+                elif any(x in s for x in ("RUN", "ACTIVE", "PROGRESS")):
+                    buckets["WORKING"].append(t)
+                elif any(x in s for x in ("PEND", "QUEUED", "CREATED", "IDLE")) or not s:
+                    buckets["QUEUED"].append(t)
+                else:
+                    buckets["OTHER"].append(t)
+            for col, items in buckets.items():
+                if col == "OTHER" and not items:
+                    continue
+                self._kanban_box.addWidget(_lbl(f"{col} ({len(items)})", 11, C.PRI, bold=True))
+                if not items:
+                    self._kanban_box.addWidget(_lbl("Empty", 10, C.TEXT_DIM))
+                for t in items[:8]:
+                    self._kanban_box.addWidget(
+                        DataRow(str(t.get("agent_id") or "?"), f"{t.get('title')} · {t.get('status')}")
+                    )
+        except Exception as exc:
+            self._board_box.addWidget(_lbl(f"Office unavailable: {type(exc).__name__}: {exc}"[:160], 11, C.AMB))
+
+
+class PluginsPage(_BasePage):
+    """Desktop dual-surface Plugins catalogue — drop-in tools/*, toggle enable."""
+
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "PLUGINS & EXTENSIONS",
+            "Jarvis-style toolbelt — plugins/<name>.py auto-discovered",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._sum = HoloPanel("CATALOGUE", "core.plugin_catalog")
+        self._sum_lbl = _lbl("Loading…", 11, C.TEXT_MED)
+        self._sum.body.addWidget(self._sum_lbl)
+        self.body.addWidget(self._sum)
+        self._list = HoloPanel("PLUGINS", "enable / disable")
+        self._list_box = QVBoxLayout()
+        self._list.body.addLayout(self._list_box)
+        self.body.addWidget(self._list)
+        self.body.addStretch()
+
+    def _clear(self, box: QVBoxLayout) -> None:
+        while box.count():
+            it = box.takeAt(0)
+            w = it.widget()
+            if w:
+                w.deleteLater()
+
+    def refresh(self) -> None:
+        self._clear(self._list_box)
+        try:
+            from core.plugin_catalog import list_plugin_catalog, set_plugin_enabled
+            data = list_plugin_catalog()
+            self._sum_lbl.setText(
+                f"{data.get('valid_count', 0)} valid · {data.get('enabled_count', 0)} enabled · "
+                f"{data.get('plugins_dir', '')}"
+            )
+            plugins = data.get("plugins") or []
+            if not plugins:
+                self._list_box.addWidget(
+                    _lbl("No plugins found (underscore helpers like _template.py are skipped).", 11, C.TEXT_DIM)
+                )
+                return
+            for p in plugins:
+                row = QHBoxLayout()
+                status = "INVALID"
+                colour = "AMB"
+                if p.get("valid"):
+                    status = "ENABLED" if p.get("enabled") else "DISABLED"
+                    colour = "GREEN" if p.get("enabled") else None
+                row.addWidget(DataRow(str(p.get("name") or p.get("file")), f"{status} · {p.get('description') or p.get('error') or ''}", colour), 1)
+                if p.get("valid"):
+                    name = str(p.get("name"))
+                    enabled = bool(p.get("enabled"))
+                    b = _btn("DISABLE" if enabled else "ENABLE", lambda _=False, n=name, e=enabled: self._toggle(n, not e))
+                    row.addWidget(b)
+                wrap = QWidget()
+                wrap.setLayout(row)
+                self._list_box.addWidget(wrap)
+        except Exception as exc:
+            self._sum_lbl.setText(f"Plugins unavailable: {type(exc).__name__}: {exc}")
+
+    def _toggle(self, name: str, enabled: bool) -> None:
+        try:
+            from core.plugin_catalog import set_plugin_enabled
+            set_plugin_enabled(name, enabled)
+        except Exception:
+            pass
+        self.refresh()
+
+
 class SettingsPage(_BasePage):
     def __init__(self, win, parent=None):
         super().__init__(

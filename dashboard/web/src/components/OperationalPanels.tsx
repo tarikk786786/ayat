@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useAutoAnimate } from '@formkit/auto-animate/react'
-import { Brain, Eye, FlaskConical, Globe, Layers, RefreshCw, Search } from 'lucide-react'
+import { Brain, Eye, FlaskConical, Globe, Layers, Puzzle, RefreshCw, Search } from 'lucide-react'
 import { SupportOrb } from '../visual/SupportOrb'
 
 interface CommonProps {
@@ -510,6 +510,111 @@ export const BrowserPanel: React.FC<CommonProps & { hasToken?: boolean }> = ({
           <div className="ayat-cc-row-title">Playwright automation</div>
           <span>{desktop?.playwright_automation?.status || '—'}</span>
         </div>
+      </div>
+    </div>
+  )
+}
+
+export const PluginsPanel: React.FC<CommonProps> = ({ authHeaders, onError, hasToken }) => {
+  const [load, setLoad] = useState<Load>('idle')
+  const [note, setNote] = useState('')
+  const [data, setData] = useState<any>(null)
+  const [listRef] = useAutoAnimate()
+
+  const refresh = useCallback(async () => {
+    if (!hasToken) {
+      setLoad('auth')
+      setNote('Authenticate to load the plugin catalogue.')
+      return
+    }
+    setLoad('loading')
+    setNote('')
+    try {
+      const r = await fetch('/api/plugins', { headers: authHeaders() })
+      if (r.status === 401) {
+        setLoad('auth')
+        setNote('Unauthorized — sign in to list plugins.')
+        return
+      }
+      if (!r.ok) throw new Error(`Plugins HTTP ${r.status}`)
+      setData(await r.json())
+      setLoad('ready')
+    } catch (e: any) {
+      setLoad('error')
+      setNote(e.message)
+      onError(e.message)
+    }
+  }, [authHeaders, hasToken, onError])
+
+  useEffect(() => {
+    refresh()
+  }, [refresh])
+
+  const toggle = async (name: string, enabled: boolean) => {
+    try {
+      const r = await fetch(`/api/plugins/${encodeURIComponent(name)}/toggle`, {
+        method: 'POST',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      })
+      if (!r.ok) throw new Error(`Toggle HTTP ${r.status}`)
+      await refresh()
+    } catch (e: any) {
+      onError(e.message)
+    }
+  }
+
+  const plugins = data?.plugins || []
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+        <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Puzzle size={16} /> Plugins &amp; Tool Extensions
+          <SupportOrb state={load === 'loading' ? 'thinking' : 'idle'} size={36} level={0.08} />
+        </h2>
+        <button type="button" className="ayat-btn" onClick={refresh}>
+          <RefreshCw size={12} /> Refresh
+        </button>
+      </div>
+      <p style={{ fontSize: 12, color: '#8E9994', marginTop: 0 }}>
+        Drop-in <code>plugins/&lt;name&gt;.py</code> tools — Jarvis-style extensibility. Enabled by default when valid.
+      </p>
+      <Banner load={load} note={note} />
+      {load === 'ready' && (
+        <div style={{ fontSize: 11, color: '#C7C0B0', marginBottom: 8 }}>
+          {data?.valid_count ?? 0} valid · {data?.enabled_count ?? 0} enabled · dir {data?.plugins_dir || '—'}
+        </div>
+      )}
+      <div className="ayat-cc-stack" ref={listRef}>
+        {!plugins.length && load === 'ready' && (
+          <p className="ayat-cc-empty">No plugin files found (only _template.py is skipped). Add plugins/&lt;name&gt;.py to extend AYAT.</p>
+        )}
+        {plugins.map((p: any) => (
+          <div key={p.name || p.file} className="ayat-cc-row" style={{ alignItems: 'flex-start' }}>
+            <div style={{ flex: 1 }}>
+              <div className="ayat-cc-row-title">
+                {p.name}{' '}
+                <span style={{ color: p.valid ? '#38B889' : '#D9534F', fontSize: 11 }}>
+                  {p.valid ? (p.enabled ? 'ENABLED' : 'DISABLED') : 'INVALID'}
+                </span>
+              </div>
+              <div className="ayat-cc-row-meta">{p.description || p.error || p.file}</div>
+              {p.error && p.valid === false && (
+                <div style={{ fontSize: 11, color: '#D9A441', marginTop: 4 }}>{p.error}</div>
+              )}
+            </div>
+            {p.valid && (
+              <button
+                type="button"
+                className={`ayat-btn ${p.enabled ? 'ayat-btn-active' : ''}`}
+                onClick={() => toggle(p.name, !p.enabled)}
+              >
+                {p.enabled ? 'Disable' : 'Enable'}
+              </button>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   )
