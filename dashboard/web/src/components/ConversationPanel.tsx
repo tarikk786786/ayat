@@ -46,6 +46,7 @@ export const ConversationPanel: React.FC<Props> = ({
   const transcriptionAbortRef = useRef<AbortController | null>(null)
   // Monotonic generation: only the newest turn may update state or start playback.
   const turnGenerationRef = useRef(0)
+  const activeTurnIdRef = useRef<string | null>(null)
 
   const loadConversations = async () => {
     try {
@@ -74,6 +75,10 @@ export const ConversationPanel: React.FC<Props> = ({
     }
     return () => {
       turnGenerationRef.current += 1
+      if (activeTurnIdRef.current) {
+        void fetch('/api/chat/cancel', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ turn_id: activeTurnIdRef.current }), keepalive: true }).catch(() => {})
+        activeTurnIdRef.current = null
+      }
       chatAbortRef.current?.abort()
       speechAbortRef.current?.abort()
       transcriptionAbortRef.current?.abort()
@@ -106,6 +111,10 @@ export const ConversationPanel: React.FC<Props> = ({
   const cancelCurrentTurn = () => {
     // Invalidate first: any promise that resolves during abort is already stale.
     turnGenerationRef.current += 1
+    if (activeTurnIdRef.current) {
+      void fetch('/api/chat/cancel', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ turn_id: activeTurnIdRef.current }), keepalive: true }).catch(() => {})
+      activeTurnIdRef.current = null
+    }
     chatAbortRef.current?.abort()
     chatAbortRef.current = null
     speechAbortRef.current?.abort()
@@ -208,6 +217,10 @@ export const ConversationPanel: React.FC<Props> = ({
     const text = (overrideText ?? input).trim()
     if (!text || sending) return
     const turnGeneration = ++turnGenerationRef.current
+    const turnId = (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
+      ? crypto.randomUUID().replace(/-/g, '')
+      : `ayat_${Date.now()}_${turnGeneration}`
+    activeTurnIdRef.current = turnId
     if (!overrideText) setInput('')
     setSending(true)
     onError('')
@@ -226,7 +239,7 @@ export const ConversationPanel: React.FC<Props> = ({
       const r = await fetch('/api/chat', {
         method: 'POST',
         headers: authHeaders(),
-        body: JSON.stringify({ message: text, conversation_id: convId }),
+        body: JSON.stringify({ message: text, conversation_id: convId, turn_id: turnId }),
         signal: controller.signal,
       })
       if (controller.signal.aborted || turnGenerationRef.current !== turnGeneration) return
@@ -255,6 +268,7 @@ export const ConversationPanel: React.FC<Props> = ({
       }
     } finally {
       if (chatAbortRef.current === controller) chatAbortRef.current = null
+      if (activeTurnIdRef.current === turnId) activeTurnIdRef.current = null
       if (turnGenerationRef.current === turnGeneration) setSending(false)
     }
   }
