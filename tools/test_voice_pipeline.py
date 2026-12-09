@@ -52,7 +52,17 @@ def run_tests():
         assert 0.7 <= pros["pace"] <= 1.3
         res = synthesize_speech(text, emotion=emotion)
         assert "route" in res
-        print(f"PASS  [{label}] -> {lang} | {route['engine']} ({route['voice_id']}) | chunks={len(chunks)} | status={res['status']}")
+        if lang in ("Hinglish", "Indian Urdu"):
+            assert route["supported_spoken_language"] is True, f"{label}: supported mode rejected"
+        else:
+            assert route["supported_spoken_language"] is False, f"{label}: unsupported mode routed"
+            assert route["status"] == "UNSUPPORTED_SPOKEN_LANGUAGE"
+            assert res["status"] == "UNSUPPORTED_SPOKEN_LANGUAGE"
+        print(f"PASS  [{label}] -> {lang} | {route['status']} | chunks={len(chunks)}")
+
+    # Unsupported Windows voice locales must not fall back to an arbitrary female voice.
+    from core.voice_pipeline import _sapi_synthesize_wav
+    assert _sapi_synthesize_wav("Hello", culture="xx-XX") is None
 
     ssml = build_ssml("السلام علیکم طارق", voice="ur-IN-GulNeural")
     assert "ur-IN-GulNeural" in ssml and "xml:lang='ur-IN'" in ssml
