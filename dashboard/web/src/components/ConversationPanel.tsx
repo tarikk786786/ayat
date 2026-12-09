@@ -212,6 +212,8 @@ export const ConversationPanel: React.FC<Props> = ({
     setSending(true)
     onError('')
     speechAbortRef.current?.abort()
+    transcriptionAbortRef.current?.abort()
+    transcriptionAbortRef.current = null
     const controller = new AbortController()
     chatAbortRef.current = controller
     stopAudioPlayback()
