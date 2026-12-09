@@ -12,7 +12,7 @@ def test_language_intel_hinglish_and_urdu():
     from core.human_voice.language_intel import analyze_language
 
     hi = analyze_language("Haan yaar, bahut tired hoon aaj")
-    assert hi["language"] in ("Hinglish", "Odia-Hinglish")
+    assert hi["language"] == "Hinglish"
     assert hi["method"] == "heuristic"
 
     ur = analyze_language("السلام علیکم، آپ کیسے ہیں؟ شکریہ")
