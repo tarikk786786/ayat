@@ -51,6 +51,12 @@ def test_gui_office_plugins_pages():
         '"capabilities"', '"marketplace"', '"alerts"', '"discover"',
     ):
         assert key in win, key
+    pages = (ROOT / "gui/pages.py").read_text(encoding="utf-8")
+    assert "RELATIONSHIPS" in pages
+    assert "CompanionPortraitWidget" in pages
+    office = (ROOT / "dashboard/web/src/components/OrganisationOffice.tsx").read_text(encoding="utf-8")
+    assert "Relationships" in office
+    assert "Collaborates with" in office or "Reports to" in office
     print("PASS  gui Office + Plugins + world ops dual-surface")
 
 
