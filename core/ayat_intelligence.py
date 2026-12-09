@@ -282,3 +282,31 @@ def register_intelligence_routes(app: FastAPI, auth_fn: Any) -> None:
             return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
         from core.persona import AYAT_PERSONA
         return AYAT_PERSONA
+
+    @app.get("/api/intelligence/scan")
+    async def api_intel_scan(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.self_engineering import scan_repository
+        return scan_repository()
+
+    @app.post("/api/intelligence/improve")
+    async def api_intel_improve(req: Request):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        body = await req.json()
+        from core.self_engineering import plan_or_execute_improvement
+        return plan_or_execute_improvement(
+            str(body.get("title") or "Improvement proposal"),
+            mode=str(body.get("mode") or "suggest_only"),
+            target_files=body.get("target_files") if isinstance(body.get("target_files"), list) else [],
+            rationale=str(body.get("rationale") or ""),
+            approved=False,
+        )
+
+    @app.get("/api/evolve/report")
+    async def api_evolve_weekly_report(req: Request, limit: int = 20):
+        if not auth_fn(req):
+            return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+        from core.evolve.reporting import generate_weekly_research_report
+        return generate_weekly_research_report(limit=limit)
