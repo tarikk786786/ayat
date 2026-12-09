@@ -20,7 +20,7 @@ Web-only UI for something the user can see in AYAT is incomplete.
 | EXE-1 | Frozen writable paths → `%LOCALAPPDATA%/AYAT` via `core.paths` | Done (tests gate) |
 | EXE-2 | Local dashboard host + **Web OS Host** desktop page | **Done** — `WebOSPage` + `JarvisUI.set_web_os_url` from `main.py`; `/api/desktop/status` web mirror |
 | EXE-3 | In-Qt WebView2 embed (`qtwebview2`) on **Built-in Browser** + Web OS Host | Probe + TRY EMBED wired; **Windows runtime pending** |
-| EXE-4 | PyInstaller one-folder / one-file recipe + WebView2 runtime note | **Done (CI)** — `windows-exe.yml` on `windows-latest` produced artifact `AYAT-windows-onedir` (~239 MB) + `AYAT-windows-smoke-script` (run `48255476279` / later greens). Spec + `build_windows.ps1` retained for local builds. |
+| EXE-4 | PyInstaller one-folder / one-file recipe + WebView2 runtime note | **Done (CI)** — `windows-exe.yml` on `windows-latest` produced `AYAT-windows-onedir` + `AYAT-windows-smoke-script` (first green `48255476279`; expanded datas/hiddenimports also green `48255990774`). Spec + `build_windows.ps1` retained for local builds. |
 | EXE-5 | Windows smoke on user machine (GUI + browser + data write) | Checklist `packaging/smoke_windows.ps1` — **still pending** on a desktop with WebView2 Runtime (download CI artifact or local build) |
 
 ## Architecture choices (research-backed)
