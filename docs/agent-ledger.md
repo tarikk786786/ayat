@@ -67,3 +67,11 @@ Append below. Never report a check as passing unless its output was observed.
 - Updated ASR prompt, diagnostics, human-voice documentation, and added tools/test_voice_language_contract.py.
 - Added the dependency-free contract test to .github/workflows/ayat-quality.yml. The existing full voice integration/browser/hardware tests remain separate and have not been claimed as passing.
 - CI for the latest follow-up commit must complete before marking this work verified.
+
+
+## 2026-12-09 — Keep AYAT API responsive during model and TTS work
+
+- Audited dashboard voice endpoints and found synchronous chat and TTS calls were executed directly inside async FastAPI handlers, potentially blocking the ASGI event loop during provider/network/model work.
+- Moved chat_turn and synthesize_speech into asyncio.to_thread calls. This keeps the event loop responsive for new requests and microphone/transcription traffic while those synchronous calls run.
+- This is not hard cancellation: aborting the browser request still does not forcibly terminate the worker thread or remote provider operation. That limitation is recorded in AYAT_VOICE_BARGE_IN_AUDIT.md.
+- CI for the latest commit must complete; Windows mic/speaker E2E and provider cancellation remain unverified.
