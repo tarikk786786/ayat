@@ -226,6 +226,24 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
             )""",
         ],
     ),
+    (
+        10,
+        "0010_semantic_memory_index",
+        [
+            """CREATE TABLE IF NOT EXISTS semantic_memories (
+                id TEXT PRIMARY KEY,
+                layer TEXT NOT NULL,
+                text TEXT NOT NULL,
+                tokens_json TEXT NOT NULL,
+                source TEXT NOT NULL,
+                sensitivity TEXT NOT NULL DEFAULT 'normal',
+                encrypted INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL,
+                expires_at REAL NOT NULL DEFAULT 0
+            )""",
+            """CREATE INDEX IF NOT EXISTS idx_semantic_layer ON semantic_memories(layer)""",
+        ],
+    ),
 ]
 
 
