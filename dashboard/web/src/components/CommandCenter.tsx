@@ -21,6 +21,7 @@ interface Props {
   onOpenWindow: (id: any, title: string) => void
   companion: React.ReactNode
   conversation: React.ReactNode
+  companionState?: string
 }
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error' | 'auth'
@@ -39,7 +40,9 @@ function statusColor(s: string | undefined): string {
   return '#8E9994'
 }
 
-/** Main Command Center — real backend panels; companion is one designed cell, not the whole page. */
+const COMPANION_STATES = ['idle', 'listening', 'thinking', 'speaking', 'happy', 'concerned', 'interrupted', 'executing'] as const
+
+/** Main Command Center — cinematic humanoid companion + live backend panels. */
 export const CommandCenter: React.FC<Props> = ({
   authHeaders,
   hasToken,
@@ -48,6 +51,7 @@ export const CommandCenter: React.FC<Props> = ({
   onOpenWindow,
   companion,
   conversation,
+  companionState = 'idle',
 }) => {
   const [load, setLoad] = useState<LoadState>('idle')
   const [brain, setBrain] = useState<any>(null)
@@ -150,9 +154,24 @@ export const CommandCenter: React.FC<Props> = ({
       )}
 
       <StaggerGrid className="ayat-cc-grid">
-        <StaggerItem className="ayat-cc-cell ayat-cc-companion ayat-card ayat-glass">
-          <div className="ayat-cc-cell-h">Companion</div>
+        <StaggerItem className="ayat-cc-cell ayat-cc-hero-companion ayat-card ayat-glass">
+          <div className="ayat-cc-cell-h">
+            AYAT 3D · {String(companionState).toUpperCase()}
+            <span className="ayat-cc-badge">HUMANOID</span>
+          </div>
+          <div className="ayat-cc-state-pills" role="status" aria-label="Companion state">
+            {COMPANION_STATES.map((s) => (
+              <span key={s} className={`ayat-cc-pill ${companionState === s ? 'active' : ''}`}>
+                {s}
+              </span>
+            ))}
+          </div>
           <div className="ayat-cc-companion-body">{companion}</div>
+        </StaggerItem>
+
+        <StaggerItem className="ayat-cc-cell ayat-cc-hero-chat ayat-card ayat-glass">
+          <div className="ayat-cc-cell-h">Conversation</div>
+          {conversation}
         </StaggerItem>
 
         <StaggerItem className="ayat-cc-cell ayat-card ayat-glass">
@@ -349,11 +368,6 @@ export const CommandCenter: React.FC<Props> = ({
         </StaggerItem>
 
         <StaggerItem className="ayat-cc-cell ayat-cc-wide ayat-card ayat-glass">
-          <div className="ayat-cc-cell-h">Conversation</div>
-          {conversation}
-        </StaggerItem>
-
-        <StaggerItem className="ayat-cc-cell ayat-card ayat-glass">
           <div className="ayat-cc-cell-h">
             <Activity size={14} /> Recent activity
             <button type="button" className="ayat-linkish" onClick={() => onOpenWindow('logs', 'Logs & Activity Center')}>

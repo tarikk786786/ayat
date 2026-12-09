@@ -29,9 +29,12 @@ export const ConversationPanel: React.FC<Props> = ({
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [autoSpeak, setAutoSpeak] = useState(true)
+  const [alwaysListening, setAlwaysListening] = useState(false)
   const [micActive, setMicActive] = useState(false)
   const [liveTranscript, setLiveTranscript] = useState('')
   const [lastMeta, setLastMeta] = useState<any>(null)
+  const alwaysListeningRef = useRef(false)
+  const toggleMicRef = useRef<(() => Promise<void>) | null>(null)
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const rafRef = useRef<number | null>(null)
@@ -222,6 +225,8 @@ export const ConversationPanel: React.FC<Props> = ({
 
   const toggleMic = async () => {
     if (micActive) {
+      alwaysListeningRef.current = false
+      setAlwaysListening(false)
       try { recognitionRef.current?.stop?.() } catch {}
       const recorder = mediaRecorderRef.current
       if (recorder && recorder.state !== 'inactive') recorder.stop()
@@ -249,6 +254,11 @@ export const ConversationPanel: React.FC<Props> = ({
       onAudioLevel(0)
       await sendMessage(text)
       setLiveTranscript('')
+      if (alwaysListeningRef.current) {
+        window.setTimeout(() => {
+          if (alwaysListeningRef.current && !micActive) void toggleMicRef.current?.()
+        }, 650)
+      }
       return true
     }
 
@@ -579,6 +589,7 @@ export const ConversationPanel: React.FC<Props> = ({
         : (error?.message || 'Could not start the microphone. Check your input device.'))
     }
   }
+  toggleMicRef.current = toggleMic
 
   const startNewConversation = async () => {
     try {
@@ -636,7 +647,35 @@ export const ConversationPanel: React.FC<Props> = ({
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <button
+            onClick={() => {
+              const next = !alwaysListening
+              alwaysListeningRef.current = next
+              setAlwaysListening(next)
+              if (next && !micActive) {
+                void toggleMicRef.current?.()
+              }
+              if (!next && micActive) {
+                void toggleMicRef.current?.()
+              }
+            }}
+            style={{
+              padding: '5px 9px',
+              borderRadius: 6,
+              background: alwaysListening ? '#103B36' : '#171A1E',
+              color: alwaysListening ? '#38B889' : '#C7C0B0',
+              border: '1px solid rgba(197,164,109,0.3)',
+              cursor: 'pointer',
+              fontSize: 11,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            {alwaysListening ? <Mic size={13} /> : <MicOff size={13} />}
+            {alwaysListening ? 'Always Listening' : 'Start Always Listening'}
+          </button>
           <button
             onClick={() => setAutoSpeak((v) => !v)}
             style={{ padding: '5px 9px', borderRadius: 6, background: autoSpeak ? '#103B36' : '#171A1E', color: autoSpeak ? '#38B889' : '#8E9994', border: '1px solid rgba(197,164,109,0.3)', cursor: 'pointer', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}
@@ -648,7 +687,7 @@ export const ConversationPanel: React.FC<Props> = ({
             title="Interrupt / Stop Speaking"
             style={{ padding: '5px 9px', borderRadius: 6, background: '#171A1E', color: '#E09F3E', border: '1px solid rgba(224,159,62,0.4)', cursor: 'pointer', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}
           >
-            <Square size={11} /> Stop
+            <Square size={11} /> Interrupt
           </button>
         </div>
       </div>

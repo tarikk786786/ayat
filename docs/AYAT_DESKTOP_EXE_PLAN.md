@@ -20,7 +20,7 @@ Web-only UI for something the user can see in AYAT is incomplete.
 | EXE-1 | Frozen writable paths → `%LOCALAPPDATA%/AYAT` via `core.paths` | Done (tests gate) |
 | EXE-2 | Local dashboard host + **Web OS Host** desktop page | Stub page + `/api/desktop/status` |
 | EXE-3 | In-Qt WebView2 embed (`qtwebview2`) on **Built-in Browser** page | Probe + page; embed pending Windows |
-| EXE-4 | PyInstaller one-folder / one-file recipe + WebView2 runtime note | Pending |
+| EXE-4 | PyInstaller one-folder / one-file recipe + WebView2 runtime note | Spec scaffolded (`packaging/ayat.spec`) — **Windows build pending** |
 | EXE-5 | Windows smoke on user machine (GUI + browser + data write) | Pending |
 
 ## Architecture choices (research-backed)

@@ -481,6 +481,7 @@ export function App() {
               hasToken={Boolean(token)}
               authHeaders={authHeaders}
               onError={setErrorMsg}
+              companionState={ayatState}
               onOpenSection={(id) => {
                 setSection(id as Section)
               }}
@@ -488,9 +489,21 @@ export function App() {
               companion={
                 <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
                   <div className="ayat-companion-toolbar">
-                    <SupportOrb state={ayatState} level={audioLevel} size={48} />
-                    <button type="button" className="ayat-btn" onClick={() => setVisualMode((m) => (m === 'core' ? 'avatar' : 'core'))}>
-                      {visualMode === 'core' ? 'Show avatar' : 'Show particle core'}
+                    <SupportOrb state={ayatState} level={audioLevel} size={40} />
+                    <button
+                      type="button"
+                      className={`ayat-btn ${visualMode === 'avatar' ? 'ayat-btn-active' : ''}`}
+                      onClick={() => setVisualMode('avatar')}
+                    >
+                      3D Avatar
+                    </button>
+                    <button
+                      type="button"
+                      className="ayat-btn"
+                      title={vxe.quality.reason}
+                      onClick={() => vxe.setPreferEco(!vxe.preferEco)}
+                    >
+                      VXE {vxe.preferEco ? 'ECO' : vxe.quality.tier.toUpperCase()}
                     </button>
                     <button type="button" className="ayat-btn" onClick={() => setAvatarHijab((h) => !h)}>{avatarHijab ? 'Hijab on' : 'Hijab off'}</button>
                     <button type="button" className="ayat-btn" onClick={() => setAvatarGesture((g) => (g === 'salaam' ? 'namaste' : g === 'namaste' ? 'idle' : 'salaam'))}>
@@ -500,7 +513,7 @@ export function App() {
                   <div style={{ flex: 1, minHeight: 0 }}>
                     <AyatCore3D
                       state={ayatState}
-                      mode={visualMode}
+                      mode={visualMode === 'core' ? 'core' : 'avatar'}
                       outfit={avatarOutfit}
                       hijab={avatarHijab}
                       gesture={avatarGesture}

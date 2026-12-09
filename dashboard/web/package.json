@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && mkdir -p ../static/os/avatars && cp -n ../static/os/avatars/README.md ../static/os/avatars/README.md 2>/dev/null; printf '%s\\n' '# AYAT companion VRM (optional)' 'Place redistributable ayat.vrm here. Missing file → procedural humanoid.' > ../static/os/avatars/README.md",
     "preview": "vite preview"
   },
   "dependencies": {
     "@formkit/auto-animate": "^0.11.0",
+    "@pixiv/three-vrm": "^3.6.1",
     "@react-three/drei": "^9.114.0",
     "@react-three/fiber": "^8.17.10",
     "lucide-react": "^0.460.0",

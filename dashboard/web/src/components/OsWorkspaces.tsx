@@ -318,6 +318,7 @@ export const VoiceStudioPanel: React.FC<
 
 export const MemoryExplorerPanel: React.FC<CommonProps> = ({ authHeaders, onError }) => {
   const [mem, setMem] = useState<Record<string, Record<string, any>>>({})
+  const [hits, setHits] = useState<any[]>([])
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('notes')
   const [key, setKey] = useState('')
@@ -325,10 +326,20 @@ export const MemoryExplorerPanel: React.FC<CommonProps> = ({ authHeaders, onErro
 
   const load = async (query = q) => {
     try {
-      const r = await fetch(`/api/memory?q=${encodeURIComponent(query)}`, { headers: authHeaders() })
+      const h = authHeaders()
+      const [r, rr] = await Promise.all([
+        fetch(`/api/memory?q=${encodeURIComponent(query)}`, { headers: h }),
+        fetch(`/api/memory/retrieve?q=${encodeURIComponent(query)}&limit=16`, { headers: h }),
+      ])
       if (!r.ok) throw new Error(`Memory HTTP ${r.status}`)
       const d = await r.json()
       setMem(d.memory || {})
+      if (rr.ok) {
+        const rd = await rr.json()
+        setHits(rd.items || rd.results || rd.hits || [])
+      } else {
+        setHits([])
+      }
     } catch (e: any) {
       onError(e.message)
     }
@@ -357,9 +368,26 @@ export const MemoryExplorerPanel: React.FC<CommonProps> = ({ authHeaders, onErro
     if (r.ok) load()
   }
 
+  const categories = Object.keys(mem)
+  const relEntries = Object.entries(mem.relationships || {})
+  const graphNodes = [
+    { id: 'AYAT', kind: 'companion' },
+    { id: 'Tarik', kind: 'user' },
+    ...categories.map((c) => ({ id: c, kind: 'domain' })),
+    ...relEntries.slice(0, 8).map(([k]) => ({ id: k, kind: 'relationship' })),
+  ]
+  const graphEdges = [
+    { from: 'AYAT', to: 'Tarik', label: 'companion' },
+    ...categories.map((c) => ({ from: 'AYAT', to: c, label: 'stores' })),
+    ...relEntries.slice(0, 8).map(([k]) => ({ from: 'Tarik', to: k, label: 'relates' })),
+  ]
+
   return (
     <div style={{ display: 'grid', gap: 10 }}>
-      <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Persistent Memory Explorer</h2>
+      <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Persistent Memory &amp; Knowledge Graph</h2>
+      <p style={{ margin: 0, fontSize: 12, color: '#8E9994' }}>
+        Category ledger + retrieve façade — not a fake vector graph. Empty domains stay empty.
+      </p>
       <div style={{ display: 'flex', gap: 6 }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search memory..." style={{ flex: 1, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
         <button onClick={() => load(q)} style={{ padding: '6px 12px', borderRadius: 6, background: '#C5A46D', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Search</button>
@@ -374,6 +402,47 @@ export const MemoryExplorerPanel: React.FC<CommonProps> = ({ authHeaders, onErro
         <input value={val} onChange={(e) => setVal(e.target.value)} placeholder="Value..." style={{ flex: 1, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
         <button onClick={save} style={{ padding: '6px 12px', borderRadius: 6, background: '#38B889', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Save</button>
       </div>
+
+      <div style={{ padding: 10, borderRadius: 8, background: '#12151A', border: '1px solid rgba(197,164,109,0.2)' }}>
+        <div style={{ fontSize: 12, color: '#C5A46D', fontWeight: 700, marginBottom: 8 }}>Knowledge graph (domains)</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+          {graphNodes.map((n) => (
+            <span
+              key={n.id}
+              style={{
+                padding: '4px 10px',
+                borderRadius: 999,
+                border: '1px solid rgba(197,164,109,0.35)',
+                background: n.kind === 'companion' ? '#103B36' : n.kind === 'user' ? 'rgba(197,164,109,0.15)' : '#171A1E',
+                color: '#F7F2E7',
+                fontSize: 11,
+              }}
+            >
+              {n.id}
+            </span>
+          ))}
+          {!graphNodes.length && <span style={{ fontSize: 12, color: '#8E9994' }}>No nodes yet.</span>}
+        </div>
+        <div style={{ display: 'grid', gap: 4, fontSize: 11, color: '#C7C0B0', maxHeight: 120, overflowY: 'auto' }}>
+          {graphEdges.map((e, i) => (
+            <div key={i}>
+              <b style={{ color: '#C5A46D' }}>{e.from}</b> —{e.label}→ <b style={{ color: '#38B889' }}>{e.to}</b>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {!!hits.length && (
+        <div style={{ display: 'grid', gap: 4 }}>
+          <div style={{ fontSize: 12, color: '#C5A46D', fontWeight: 700 }}>Retrieve hits</div>
+          {hits.slice(0, 8).map((h, i) => (
+            <div key={i} style={{ fontSize: 12, padding: 6, background: '#171A1E', borderRadius: 6 }}>
+              <b style={{ color: '#38B889' }}>[{h.domain || h.category || '?'}]</b> {h.key || h.title || ''} — {String(h.value || h.text || h.snippet || '').slice(0, 120)}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div style={{ display: 'grid', gap: 6, maxHeight: 280, overflowY: 'auto' }}>
         {Object.entries(mem).map(([c, entries]) =>
           Object.entries(entries || {}).map(([k, entry]: [string, any]) => (
@@ -387,6 +456,7 @@ export const MemoryExplorerPanel: React.FC<CommonProps> = ({ authHeaders, onErro
             </div>
           ))
         )}
+        {!Object.keys(mem).length && <div style={{ fontSize: 12, color: '#8E9994' }}>No memory entries yet.</div>}
       </div>
     </div>
   )

@@ -159,12 +159,53 @@ Brief STUDY vs ADOPT for transcript-recovered high-value dependencies. API check
 | No mandatory URL was PRIVATE | `private: false` on all verified rows |
 | Licences not invented | SPDX from API and/or first lines of raw LICENSE; `null` / `NOASSERTION` called out explicitly |
 | Obefree CC0 humanoid | **NOT FOUND** |
+| Modest hijab VRM (VRoid Hub “Cover Girl” etc.) | **FOUND** but **REJECT vendor** — creator terms: Redistribution **Do not allow**, Alterations **Do not allow** (not CC0/MIT redistributable for AYAT tree) |
 | Ekza Studio avatar | **FOUND** `ekza-space/ekza-studio` (+ related avatar repos) |
+| Generic CC0 VRM packs (Polygonal Mind / ToxSam registry) | **STUDY** — licensed CC0 but **wrong persona** (not modest Muslim companion); do not force-fit as AYAT face |
 | Voice_Blobs exact | **FOUND** `ShejalPandey/Voice_Blobs` |
 | Integration | Research map only this pass — no new upstream vendor merge |
 | Tests | **none yet** for upstream clones in this documentation pass |
 
 ---
+
+
+
+---
+
+## 8. Companion / VRM / UI standouts (2026-12-09 pass — user-ranked)
+
+Evidence via GitHub API `GET /repos/{owner}/{repo}` this session. Licence = API `license.spdx_id` unless noted.
+
+| Rank | Repo | URL | Status | Licence | What AYAT takes | Decision |
+|---|---|---|---|---|---|---|
+| 1 | AIRI | https://github.com/moeru-ai/airi | VERIFIED | MIT | Full companion loop (voice, VRM/Live2D, desktop/web) as **pattern** only | **STUDY** — do not replace AYAT backend |
+| 2 | Desktop Kanojo | https://github.com/lshhhhhhh/desktop-kanojo | check | — | Memory + desktop presence + streaming voice UX | **STUDY** |
+| 3 | Hannah | https://github.com/Vanth-Labs/hannah | VERIFIED | MIT | 3D humanoid + gestures + desktop overlay packaging | **ADAPT patterns** |
+| 4 | XiaokeAI | https://github.com/liupig/xiaokeai | check | — | Multi-format character (VRM/MMD/Live2D) | **STUDY** |
+| 5 | ARPAHLS/avatar | https://github.com/ARPAHLS/avatar | VERIFIED | MIT | VRM + audio-reactive motion | **ADAPT** (already in §2) |
+| 6 | Warashi | https://github.com/inni918/warashi | check | — | Proactive companion UX / barge-in | **STUDY** |
+| 7 | Skigim Mission Control | https://github.com/Skigim/mission-control | check | — | Local Windows command centre + MCP | **STUDY** vs EXE plan |
+| 8 | CrewSpace | https://github.com/priyansh19/CrewSpace | VERIFIED | MIT | Office coworker layout | **ADAPT** (in tree) |
+| 9–11 | React Bits / Magic UI / Motion Primitives | — | VERIFIED prior | MIT / Commons Clause on Bits | Motion polish | **ADAPT selected** — check Commons Clause on Bits |
+| 12 | three-vrm-lip-sync | https://github.com/vlapky/three-vrm-lip-sync | VERIFIED | MIT | Audio → VRM visemes | **STUDY** (npm package uses top-level await; breaks Vite chrome87 target). AYAT drives aa/ih/ou/ee/oh from `audioLevel` in `VrmCompanion.tsx` + `@pixiv/three-vrm` |
+| 13 | CopilotKit | https://github.com/CopilotKit/CopilotKit | VERIFIED prior | MIT | Agent UI / approvals | **STUDY** |
+| 14 | React Flow | https://github.com/xyflow/xyflow | VERIFIED prior | MIT | Agent graphs | **STUDY** / selective |
+| 15 | React Grid Layout | https://github.com/react-grid-layout/react-grid-layout | VERIFIED prior | MIT | Draggable workspace | **STUDY** |
+
+### AYAT area → reference mapping (active)
+
+| AYAT area | Primary refs | In-tree destination |
+|---|---|---|
+| Full companion UX | AIRI, Desktop Kanojo, Warashi | `ConversationPanel`, voice pipeline — **patterns only** |
+| 3D female humanoid | Hannah, XiaokeAI, Three-VRM, R3F, Drei | `AyatCore3D.tsx` procedural + optional `VrmCompanion.tsx` |
+| Face / lip-sync | three-vrm-lip-sync, TalkingHead | VRM path + procedural lips from `audioLevel` |
+| Voice UI states | SupportOrb + Motion | `SupportOrb.tsx`, Command Center state pills |
+| Coworker office | CrewSpace, Atlas, React Flow | `OrganisationOffice.tsx` |
+| Agent ops | Skigim MC, CopilotKit, Mission Control | `CommandCenter.tsx` |
+| Main UI polish | shadcn patterns, Magic UI, Motion Primitives | `ayat.css`, `MotionShell.tsx` |
+
+**Honesty:** Default home is **humanoid companion**, not particle nebula. Particle / VXE orb is **support-only**. Badge is `API ONLINE · AUTHED` / `AUTH REQUIRED`, never fake `BACKEND CONNECTED`. Licensed modest hijab VRM remains user-supplied at `static/os/avatars/ayat.vrm` (no forbidden VRoid redistrib).
+
 
 ## Implementation progress
 
@@ -176,6 +217,6 @@ Brief STUDY vs ADOPT for transcript-recovered high-value dependencies. API check
 | Obefree / Ekza / Voice_Blobs searches | Recorded in §6 |
 | Recovered extras (litellm, OpenHands, livekit/agents, piper1-gpl, silero-vad, openWakeWord, playwright-mcp, pyinstaller) | §7 STUDY/ADOPT notes |
 | Human listen/speak (§3b edge-tts, OpenAI TTS/Whisper, Web Speech) | **INTEGRATED** dual-surface — `providers/tts_edge.py`, `tts_openai.py`, `voice_pipeline` ladder, ConversationPanel live mic; suite `tools/test_human_neural_voice.py` |
-| Code adaptation from this map | Voice engines **done**; remaining rows still PENDING / STUDY / REJECT as marked |
+| Code adaptation from this map | Voice engines **done**; humanoid-first CC + optional Three-VRM/lip-sync **in tree**; remaining STUDY rows as marked |
 | EXE WebView2 embed (`qtwebview2`) | Still **pending Windows** per `AYAT_DESKTOP_EXE_PLAN.md` EXE-3 |
 | Upstream automated tests | Voice neural suite run; full upstream clone suite **not** run in docs pass |

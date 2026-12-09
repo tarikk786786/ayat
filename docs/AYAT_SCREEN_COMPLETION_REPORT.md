@@ -15,7 +15,7 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | 4 | Avatar Studio | `AvatarStudioPanel` | `AvatarStudioPage` | outfit/gesture/state | **DONE** | Dual-surface; VRM still gated |
 | 5 | AI Brain | `BrainPanel` | `AIBrainPage` | `/api/brain/status` | **DONE** | |
 | 6 | Voice Studio | `VoiceStudioPanel` | `VoiceStudioPage` | synthesize/transcribe/diagnostics | **DONE** | Human neural ladder |
-| 7 | Memory | `MemoryExplorerPanel` | `MemoryPage` | memory façade | **DONE** | |
+| 7 | Memory | `MemoryExplorerPanel` | `MemoryPage` | memory façade + domain graph | **DONE** | Knowledge-graph domains/relationships (honest empty) |
 | 8 | Perception | `PerceptionPanel` | `PerceptionPage` | audio/cameras | **DONE** | Dual-surface |
 | 9 | Agents & Tasks | `AgentsTasksPanel` | `AgentTaskPage` | `/api/agents` `/api/tasks` | **DONE** | Auth note on 401 |
 | 10 | Skills | `SkillsPanel` | `SkillCenterPage` | `/api/skills` | **DONE** | |
@@ -60,6 +60,6 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 ## Remaining highest leverage (honest blockers)
 
 1. Windows `qtwebview2` embed runtime verification (EXE-3) — needs Windows host + package  
-2. Licensed VRM companion mesh (keep orb support-only) — asset licence gate  
-3. Mic-present Playwright listen→speak smoke (hardware)  
+2. Licensed **persona-fitting** VRM companion mesh — hijab VRoid models forbid redistribution; CC0 packs are wrong persona; keep procedural + SupportOrb support-only until user supplies a redistributable mesh  
+3. Hardware-mic Playwright capture smoke (browser permission + device) — mic-free listen→act→speak smoke is green (`tools/test_listen_command_speak_smoke.py`)  
 

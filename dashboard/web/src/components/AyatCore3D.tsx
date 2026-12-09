@@ -1,8 +1,10 @@
-import React, { useMemo, useRef } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { ParticleOrb } from '../visual/ParticleOrb'
+import { VrmCompanion, useVrmAvailability } from '../visual/VrmCompanion'
+import { ModestCompanionPortrait } from '../visual/ModestCompanionPortrait'
 
 export type AyatState =
   | 'idle'
@@ -175,25 +177,53 @@ function AyatRiggedAvatar({
   })
 
   return (
-    <group onClick={onCoreClick}>
-      {/* Subtle state aura ring behind head */}
-      <mesh ref={haloRef} position={[0, 0.08, -0.55]}>
-        <torusGeometry args={[1.18, 0.015, 12, 72]} />
-        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.45} metalness={0.75} roughness={0.25} />
+    <group onClick={onCoreClick} position={[0, -0.05, 0]} scale={1.12}>
+      {/* Soft ground — kept below face framing */}
+      <mesh position={[0, -1.92, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[1.4, 48]} />
+        <meshStandardMaterial color="#06100e" roughness={0.95} metalness={0.05} />
       </mesh>
 
-      {/* Modest Emerald & Gold Hijab Drape / Shoulders */}
-      <mesh position={[0, -1.25, -0.05]}>
-        <cylinderGeometry args={[0.62, 1.12, 1.05, 36]} />
-        <meshStandardMaterial color={palette.drape} roughness={0.68} metalness={0.12} />
+      {/* Subtle state aura behind shoulders — never the hero visual */}
+      <mesh ref={haloRef} position={[0, -0.15, -0.85]}>
+        <torusGeometry args={[0.92, 0.008, 10, 64]} />
+        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.28} metalness={0.7} roughness={0.3} transparent opacity={0.55} />
       </mesh>
-      <mesh position={[0, -0.78, 0.04]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.56, 0.025, 12, 48]} />
+
+      {/* Upper body / modest abaya torso */}
+      <mesh position={[0, -1.05, 0]}>
+        <cylinderGeometry args={[0.42, 0.72, 1.35, 36]} />
+        <meshStandardMaterial color={palette.drape} roughness={0.7} metalness={0.1} />
+      </mesh>
+      <mesh position={[0, -0.42, 0.02]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.44, 0.022, 12, 48]} />
         <meshStandardMaterial color={palette.trim} metalness={0.85} roughness={0.2} />
       </mesh>
 
+      {/* Arms — idle hang / gesture raise */}
+      <group position={[-0.55, -0.55, 0.05]} rotation={[0.15, 0, gesture === 'salaam' ? 0.9 : 0.35]}>
+        <mesh position={[0, -0.28, 0]}>
+          <capsuleGeometry args={[0.07, 0.42, 6, 12]} />
+          <meshStandardMaterial color={palette.drape} roughness={0.65} />
+        </mesh>
+        <mesh position={[0, -0.58, 0.04]}>
+          <sphereGeometry args={[0.07, 12, 12]} />
+          <meshStandardMaterial color="#D8B092" roughness={0.5} />
+        </mesh>
+      </group>
+      <group position={[0.55, -0.55, 0.05]} rotation={[0.15, 0, gesture === 'namaste' ? -0.55 : -0.35]}>
+        <mesh position={[0, -0.28, 0]}>
+          <capsuleGeometry args={[0.07, 0.42, 6, 12]} />
+          <meshStandardMaterial color={palette.drape} roughness={0.65} />
+        </mesh>
+        <mesh position={[0, -0.58, 0.04]}>
+          <sphereGeometry args={[0.07, 12, 12]} />
+          <meshStandardMaterial color="#D8B092" roughness={0.5} />
+        </mesh>
+      </group>
+
       {gesture !== 'idle' && (
-        <group ref={handRef} position={[gesture === 'salaam' ? -0.18 : 0, -0.62, 0.42]}>
+        <group ref={handRef} position={[gesture === 'salaam' ? -0.22 : 0, -0.35, 0.48]}>
           <mesh rotation={[0.2, 0, gesture === 'salaam' ? -0.35 : 0]}>
             <capsuleGeometry args={[0.065, 0.14, 8, 16]} />
             <meshStandardMaterial color="#D8B092" roughness={0.5} />
@@ -207,13 +237,11 @@ function AyatRiggedAvatar({
         </group>
       )}
 
-      <group ref={headGroup} position={[0, 0.08, 0]}>
-        {/* Configurable Hijab Outer Frame vs Natural Hair Crown */}
+      <group ref={headGroup} position={[0, 0.28, 0]}>
         <mesh position={[0, 0.05, -0.08]} scale={[1.06, 1.2, 1.1]}>
           <sphereGeometry args={[0.78, 36, 36]} />
           <meshStandardMaterial color={hijab ? palette.drape : '#1F1815'} roughness={0.72} />
         </mesh>
-        {/* Gold Hijab Trim */}
         {hijab && (
           <mesh position={[0, 0.03, 0.14]} rotation={[0.1, 0, 0]} scale={[0.96, 1.13, 0.98]}>
             <torusGeometry args={[0.65, 0.016, 10, 48]} />
@@ -221,19 +249,16 @@ function AyatRiggedAvatar({
           </mesh>
         )}
 
-        {/* Sculpted Face */}
         <mesh position={[0, 0.02, 0.09]} scale={[0.86, 1.06, 0.91]}>
           <sphereGeometry args={[0.65, 36, 36]} />
           <meshStandardMaterial color="#DDB494" roughness={0.55} metalness={0.04} />
         </mesh>
 
-        {/* Subtle Nose Bridge */}
         <mesh position={[0, -0.03, 0.67]} scale={[0.045, 0.13, 0.06]}>
           <sphereGeometry args={[1, 12, 12]} />
           <meshStandardMaterial color="#CFA180" roughness={0.55} />
         </mesh>
 
-        {/* Eyebrows */}
         <mesh ref={leftBrowRef} position={[-0.21, 0.24, 0.62]}>
           <boxGeometry args={[0.16, 0.02, 0.02]} />
           <meshStandardMaterial color="#231D1A" roughness={0.6} />
@@ -243,7 +268,6 @@ function AyatRiggedAvatar({
           <meshStandardMaterial color="#231D1A" roughness={0.6} />
         </mesh>
 
-        {/* Eyes: Sclera + Iris/Pupil + Eyelid */}
         <mesh position={[-0.21, 0.12, 0.59]} scale={[1.2, 0.85, 0.7]}>
           <sphereGeometry args={[0.065, 16, 16]} />
           <meshStandardMaterial color="#F7F2E7" roughness={0.25} />
@@ -269,7 +293,6 @@ function AyatRiggedAvatar({
           <meshStandardMaterial color="#CFA180" roughness={0.6} />
         </mesh>
 
-        {/* Articulated Lips */}
         <mesh ref={upperLipRef} position={[0, -0.195, 0.63]}>
           <boxGeometry args={[0.19, 0.022, 0.04]} />
           <meshStandardMaterial color="#A95C57" roughness={0.42} />
@@ -292,7 +315,7 @@ function hasWebGL(): boolean {
   }
 }
 
-export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
+export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean; vrmUrl?: string }> = ({
   state,
   mode = 'avatar',
   outfit = 'emerald_gold',
@@ -302,17 +325,22 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
   reducedMotion,
   particleCount = 220,
   force2D = false,
+  vrmUrl,
   onCoreClick,
 }) => {
   const webglOk = useMemo(() => !force2D && hasWebGL(), [force2D])
   const dprMax = reducedMotion ? 1 : particleCount > 300 ? 1.5 : 1.25
+  const [vrmReady, setVrmReady] = useState(false)
+  const vrmAvailable = useVrmAvailability(vrmUrl)
+  // Humanoid is always the default stage; particle core is support-only opt-in.
+  const showAvatar = mode !== 'core'
 
   if (!webglOk) {
     return (
       <button
         type="button"
         onClick={onCoreClick}
-        aria-label={`AYAT Core (${state})`}
+        aria-label={`AYAT Companion (${state})`}
         style={{
           width: 220,
           height: 220,
@@ -336,24 +364,44 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
     )
   }
 
+  // Portrait-first: SVG humanoid is the hero (always readable). WebGL is enhancement / VRM / particle support.
+  if (showAvatar) {
+    return (
+      <div
+        style={{ width: '100%', height: '100%', minHeight: 360, position: 'relative' }}
+        data-ayat-vxe="companion"
+        data-ayat-mode="humanoid"
+        onClick={onCoreClick}
+        role="img"
+        aria-label={`AYAT companion (${state})`}
+      >
+        <ModestCompanionPortrait state={state} audioLevel={audioLevel} hijab={hijab} gesture={gesture} />
+        {vrmAvailable && webglOk && (
+          <div style={{ position: 'absolute', inset: 0, opacity: vrmReady ? 1 : 0, pointerEvents: 'none' }}>
+            <Canvas camera={{ position: [0, 0.42, 2.45], fov: 34 }} dpr={[1, dprMax]}>
+              <color attach="background" args={['#071411']} />
+              <ambientLight intensity={0.85} />
+              <directionalLight position={[2.2, 3.4, 4]} intensity={1.55} color="#FFF8EC" />
+              <VrmCompanion
+                url={vrmUrl}
+                state={state}
+                audioLevel={audioLevel}
+                reducedMotion={reducedMotion}
+                onLoadState={(s) => setVrmReady(s === 'ready')}
+              />
+            </Canvas>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
-    <div style={{ width: '100%', height: '100%', minHeight: 300 }} data-ayat-vxe="companion">
-      <Canvas camera={{ position: [0, 0.25, 3.85], fov: 42 }} dpr={[1, dprMax]}>
-        <color attach="background" args={['#081412']} />
-        <ambientLight intensity={0.6} />
-        <pointLight position={[3, 4, 4]} intensity={1.3} color="#F7F2E7" />
-        <pointLight position={[-3, -2, 2]} intensity={0.7} color="#103B36" />
-        {mode === 'avatar' ? (
-          <AyatRiggedAvatar
-            state={state}
-            outfit={outfit}
-            hijab={hijab}
-            gesture={gesture}
-            audioLevel={audioLevel}
-            reducedMotion={reducedMotion}
-            onCoreClick={onCoreClick}
-          />
-        ) : (
+    <div style={{ width: '100%', height: '100%', minHeight: 360 }} data-ayat-vxe="companion" data-ayat-mode="particle">
+      {webglOk ? (
+        <Canvas camera={{ position: [0, 0.25, 3.4], fov: 40 }} dpr={[1, dprMax]}>
+          <color attach="background" args={['#071411']} />
+          <ambientLight intensity={0.6} />
           <ParticleOrb
             state={state}
             audioLevel={audioLevel}
@@ -361,9 +409,11 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
             particleCount={particleCount}
             onCoreClick={onCoreClick}
           />
-        )}
-        <OrbitControls enableZoom={false} enablePan={false} autoRotate={false} />
-      </Canvas>
+          <OrbitControls enableZoom={false} enablePan={false} autoRotate={false} />
+        </Canvas>
+      ) : (
+        <ModestCompanionPortrait state={state} audioLevel={audioLevel} hijab={hijab} gesture={gesture} />
+      )}
     </div>
   )
 }

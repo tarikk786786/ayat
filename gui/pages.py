@@ -968,6 +968,11 @@ class MemoryPage(_BasePage):
         bar.addWidget(_btn("SAVE FACT", self._add_fact, primary=True))
         self.body.addLayout(bar)
 
+        self._graph_p = HoloPanel("KNOWLEDGE GRAPH", "domains · relationships — honest empty")
+        self._graph_box = QVBoxLayout()
+        self._graph_p.body.addLayout(self._graph_box)
+        self.body.addWidget(self._graph_p)
+
         self._mem_p = HoloPanel("STORED MEMORY", "LOCAL")
         self._mem_box = QVBoxLayout()
         self._mem_p.body.addLayout(self._mem_box)
@@ -995,6 +1000,10 @@ class MemoryPage(_BasePage):
             it = self._mem_box.takeAt(0)
             if it.widget():
                 it.widget().deleteLater()
+        while self._graph_box.count():
+            it = self._graph_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
         q = self._search.text().strip().lower()
         try:
             from memory.memory_manager import load_memory
@@ -1002,6 +1011,33 @@ class MemoryPage(_BasePage):
         except Exception as e:
             self._mem_box.addWidget(_lbl(f"UNAVAILABLE: {e}", 11, C.RED))
             return
+
+        domains = [k for k, v in mem.items() if v]
+        self._graph_box.addWidget(DataRow("AYAT → Tarik", "companion"))
+        if not domains:
+            self._graph_box.addWidget(_lbl("No knowledge domains populated yet.", 11, C.TEXT_DIM))
+        for d in domains:
+            self._graph_box.addWidget(DataRow("AYAT → domain", str(d)))
+        rel = mem.get("relationships") or {}
+        if isinstance(rel, dict):
+            for name, detail in list(rel.items())[:10]:
+                self._graph_box.addWidget(
+                    DataRow(f"Tarik → {name}", str(detail)[:70] if not isinstance(detail, (dict, list)) else json.dumps(detail)[:70])
+                )
+        try:
+            from core.memory_facade import retrieve
+            hits = retrieve(q, limit=8) or []
+            if hits:
+                self._graph_box.addWidget(_lbl("Retrieve hits", 10, C.PRI, bold=True))
+                for h in hits[:8]:
+                    self._graph_box.addWidget(
+                        DataRow(
+                            str(h.get("domain") or h.get("category") or "?"),
+                            f"{h.get('key') or h.get('title') or ''} · {str(h.get('value') or h.get('text') or '')[:60]}",
+                        )
+                    )
+        except Exception as exc:
+            self._graph_box.addWidget(_lbl(f"Retrieve UNAVAILABLE: {exc}", 10, C.AMB))
 
         shown = 0
         for section, val in mem.items():
