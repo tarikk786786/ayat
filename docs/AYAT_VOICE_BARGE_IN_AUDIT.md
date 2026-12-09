@@ -30,3 +30,14 @@ The Stop action paused and detached the current HTML audio element. Activating t
 ## Verification
 
 The frontend TypeScript/build workflow is triggered by the branch update. Check the run on the final commit before claiming success. Hardware, browser race E2E, and provider cancellation tests remain manual/not yet verified.
+
+
+## Cooperative backend cancellation (2026-12-09)
+
+- Each browser chat turn now carries a unique turn_id.
+- The authenticated POST /api/chat/cancel endpoint sets a per-turn threading.Event registered by the chat endpoint.
+- chat_turn and the provider-routing layer check the cancellation event before work, between provider fallbacks, after synchronous provider calls return, and before assistant-message persistence.
+- The browser sends a cancellation signal on Stop, mic takeover, and component unmount, independently of aborting its own fetch.
+- This is cooperative cancellation, not guaranteed interruption of an in-flight blocking network call: a provider call already executing may continue until its configured timeout/response. Gemini's current synchronous helper has the same limitation. No claim of immediate provider termination is made.
+- A pre-cancelled turn exits before emotion analysis, provider routing, or message persistence. A dedicated regression test covers this boundary.
+- True streaming ASR, streamed TTS, browser E2E interruption races, and Windows device validation remain separate follow-up work.
