@@ -21,9 +21,9 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | 10 | Skills | `SkillsPanel` | `SkillCenterPage` | `/api/skills` | **DONE** | |
 | 11 | Plugins | `PluginsPanel` | `PluginsPage` | `/api/plugins` | **DONE** | companion_checkin + jarvis_status |
 | 12 | MCP & Auto | `McpAutomationsPanel` | `MCPCenterPage` | mcp + automations | **DONE** | Honest CONNECTED |
-| 13 | Discover | `DiscoverPanel` | research field | `/api/discover` | **PARTIAL** | |
+| 13 | Discover | `DiscoverPanel` | `DiscoverPage` | `/api/discover` | **DONE** | Structured results + source health |
 | 14 | Evolve | `EvolvePanel` | `EvolvePage` | evolve store | **DONE** | Dual-surface; no auto-install |
-| 15 | Capabilities | `CapabilityCenter` win | — | lifecycle API | **PARTIAL** | |
+| 15 | Capabilities | `CapabilityCenter` | `CapabilitiesPage` | capability_adapter | **DONE** | Dual-surface |
 | 16 | Terminal | floating win | `TerminalPage` | `/api/terminal/run` + approved | **DONE** | Dual-surface; OS-aware shell; approval path |
 | 17 | Browser | `BrowserPanel` | `BrowserPage` | desktop status | **PARTIAL** | WebView2 embed pending Win; Linux honest UNSUPPORTED_OS |
 | 18 | Files | `FileManagerPanel` | `FilesPage` | files API / workspace browse | **DONE** | Dual-surface read/preview |
@@ -34,8 +34,8 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | 23 | Devices | floating | `DevicesPage` | list/register devices | **DONE** | Dual-surface |
 | 24 | Music | `MusicStudio` | `MusicPage` | music studio | **DONE** | Dual-surface |
 | 25 | Smart Home | `SmartHomeCenter` | `SmartHomePage` | smart_home | **DONE** | Dual-surface |
-| 26 | API Market | `ApiMarketplace` | — | marketplace | **PARTIAL** | |
-| 27 | Alerts | notifications win | — | notifications | **PARTIAL** | |
+| 26 | API Market | `ApiMarketplace` | `ApiMarketPage` | api_marketplace | **DONE** | Dual-surface |
+| 27 | Alerts | notifications win | `AlertsPage` | ayat_store notifications | **DONE** | Dual-surface |
 | 28 | Settings / Security | `SecurityBackupPanel` | Settings/Security | backup/auth | **DONE** | Bearer paste + backup |
 | 29 | Self-heal | — | `SelfHealingPage` | heal | **PARTIAL** | |
 | 30 | Islamic knowledge | chat/tools | `IslamicKnowledgePage` | islamic_knowledge | **DONE** | |
@@ -55,11 +55,11 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | Modest Muslim girlfriend tone | `core/prompt.txt` [RELATIONSHIP]; `agents/companion.md`; personality `girlfriend` |
 | Jarvis act-with-tools | prompt + plugins `jarvis_status`, `companion_checkin` |
 | Human speak | Edge/OpenAI ladder in `voice_pipeline` |
-| Dual-surface Office/Plugins/Terminal/Files | web + `gui/pages.py` / `gui/ops_pages.py` |
+| Dual-surface Office/Plugins/Terminal/Files/Discover/Capabilities/Market/Alerts | web + `gui/ops_pages.py` |
 
-## Remaining highest leverage
+## Remaining highest leverage (honest blockers)
 
-1. Windows `qtwebview2` embed (EXE-3)  
-2. Licensed VRM companion mesh (keep orb support-only)  
-3. GUI mirrors for Capabilities / API Market / Alerts  
+1. Windows `qtwebview2` embed (EXE-3) — needs Windows host  
+2. Licensed VRM companion mesh (keep orb support-only) — asset licence gate  
+3. Avatar Studio depth + Self-heal/Desktop Manager polish  
 4. Playwright listen→speak smoke on a machine with mic  

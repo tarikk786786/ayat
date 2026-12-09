@@ -1353,6 +1353,7 @@ class MainWindow(QMainWindow):
             ("memory", "MEMORY"),
             ("islamic", "ISLAMIC"),
             ("research", "RESEARCH"),
+            ("discover", "DISCOVER"),
             ("system", "SYSTEM"),
             ("perception", "PERCEPTION"),
             ("news", "NEWS"),
@@ -1363,6 +1364,9 @@ class MainWindow(QMainWindow):
             ("evolve", "EVOLVE"),
             ("terminal", "TERMINAL"),
             ("files", "FILES"),
+            ("capabilities", "CAPABILITIES"),
+            ("marketplace", "API MARKET"),
+            ("alerts", "ALERTS"),
             ("desktop", "DESKTOP"),
             ("browser", "BROWSER"),
             ("webos", "WEB OS"),
@@ -1410,8 +1414,9 @@ class MainWindow(QMainWindow):
             WebOSPage,
         )
         from gui.ops_pages import (
-            DevicesPage, EvolvePage, FilesPage, LogsPage, MusicPage, NewsPage,
-            PerceptionPage, SmartHomePage, TerminalPage,
+            AlertsPage, ApiMarketPage, CapabilitiesPage, DevicesPage, DiscoverPage,
+            EvolvePage, FilesPage, LogsPage, MusicPage, NewsPage, PerceptionPage,
+            SmartHomePage, TerminalPage,
         )
         mapping = {
             "brain": AIBrainPage(self),
@@ -1425,6 +1430,7 @@ class MainWindow(QMainWindow):
             "memory": MemoryPage(self),
             "islamic": IslamicKnowledgePage(self),
             "research": ResearchPage(self),
+            "discover": DiscoverPage(self),
             "system": SystemMonitorPage(self),
             "command": CommandCenterPage(self),
             "perception": PerceptionPage(self),
@@ -1436,6 +1442,9 @@ class MainWindow(QMainWindow):
             "evolve": EvolvePage(self),
             "terminal": TerminalPage(self),
             "files": FilesPage(self),
+            "capabilities": CapabilitiesPage(self),
+            "marketplace": ApiMarketPage(self),
+            "alerts": AlertsPage(self),
             "desktop": DesktopManagerPage(self),
             "browser": BrowserPage(self),
             "webos": WebOSPage(self),

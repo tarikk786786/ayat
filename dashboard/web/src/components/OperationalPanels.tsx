@@ -320,9 +320,30 @@ export const DiscoverPanel: React.FC<CommonProps & { hasToken?: boolean }> = ({
         </button>
       </div>
       {load === 'ready' && data && (
-        <pre className="ayat-cc-pre" style={{ maxHeight: 360 }}>
-          {JSON.stringify(data, null, 2)}
-        </pre>
+        <div style={{ display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 11, color: '#8E9994' }}>
+            {Object.entries(data.sources || {}).map(([src, st]) => (
+              <span key={src} style={{ padding: '3px 8px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.25)' }}>
+                {src}: <b style={{ color: String(st) === 'OK' ? '#38B889' : '#D9A441' }}>{String(st)}</b>
+              </span>
+            ))}
+            <span>{data.count ?? (data.results || []).length} hits</span>
+          </div>
+          <div style={{ display: 'grid', gap: 6, maxHeight: 360, overflowY: 'auto' }}>
+            {(data.results || []).map((it: any, i: number) => (
+              <div key={`${it.source}-${it.name}-${i}`} style={{ padding: 8, background: '#171A1E', borderRadius: 6, border: '1px solid rgba(197,164,109,0.2)', fontSize: 12 }}>
+                <div style={{ fontWeight: 700, color: '#C5A46D' }}>
+                  {it.source} · {it.name}
+                </div>
+                <div style={{ color: '#CBD5E1', marginTop: 4 }}>{it.description || 'No description'}</div>
+                {it.install && (
+                  <div style={{ color: '#8E9994', marginTop: 4, fontFamily: 'var(--ayat-font-mono)', fontSize: 10 }}>{it.install}</div>
+                )}
+              </div>
+            ))}
+            {!(data.results || []).length && <p className="ayat-cc-empty">No results for this query.</p>}
+          </div>
+        </div>
       )}
       {load === 'idle' && <p className="ayat-cc-empty">Enter a query to discover capabilities.</p>}
     </div>

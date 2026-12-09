@@ -39,7 +39,7 @@ Product plan: `docs/AYAT_JARVIS_PERSONAL_OS_PLAN.md`
 | `xiaosuawa/QtWebView` embed | Needs Windows verification |
 | Full VRM girlfriend mesh | Licensed asset + lip-sync wiring |
 | Silero as primary VAD | Flagged; not yet primary path |
-| Capabilities / API Market / Alerts GUI mirrors | Still PARTIAL in screen report |
+| Avatar Studio / Self-heal / Desktop Manager depth | PARTIAL in screen report |
 
 ## Tests run this arc
 

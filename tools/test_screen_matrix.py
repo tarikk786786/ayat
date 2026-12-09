@@ -34,13 +34,15 @@ def test_gui_office_plugins_pages():
     for cls in (
         "NewsPage", "LogsPage", "DevicesPage", "MusicPage",
         "SmartHomePage", "PerceptionPage", "EvolvePage",
-        "TerminalPage", "FilesPage",
+        "TerminalPage", "FilesPage", "CapabilitiesPage",
+        "ApiMarketPage", "AlertsPage", "DiscoverPage",
     ):
         assert f"class {cls}" in ops, cls
     win = (ROOT / "gui/window.py").read_text(encoding="utf-8")
     for key in (
         '"office"', '"plugins"', '"news"', '"music"', '"smarthome"',
         '"evolve"', '"perception"', '"terminal"', '"files"',
+        '"capabilities"', '"marketplace"', '"alerts"', '"discover"',
     ):
         assert key in win, key
     print("PASS  gui Office + Plugins + world ops dual-surface")

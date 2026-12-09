@@ -514,3 +514,235 @@ class EvolvePage(_BasePage):
                 )
         except Exception as exc:
             self._status_box.addWidget(_lbl(f"Evolve UNAVAILABLE: {exc}", 11, C.AMB))
+
+
+class CapabilitiesPage(_BasePage):
+    """Capability Center — dual-surface with Web CapabilityCenter window."""
+
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "CAPABILITY CENTER",
+            "Skills registry + discovered adapters — core.capability_adapter",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._q = QLineEdit()
+        self._q.setPlaceholderText("Discover GitHub capabilities…")
+        self._q.setStyleSheet(
+            f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;"
+        )
+        row = QHBoxLayout()
+        row.addWidget(self._q, 1)
+        row.addWidget(_btn("DISCOVER", self._discover, primary=True))
+        self.body.addLayout(row)
+        self._note = _lbl("", 11, C.TEXT_MED)
+        self.body.addWidget(self._note)
+        self._skills = HoloPanel("SKILLS", "lifecycle honesty")
+        self._skills_box = QVBoxLayout()
+        self._skills.body.addLayout(self._skills_box)
+        self.body.addWidget(self._skills)
+        self._disc = HoloPanel("DISCOVERED", "adapt requires approval")
+        self._disc_box = QVBoxLayout()
+        self._disc.body.addLayout(self._disc_box)
+        self.body.addWidget(self._disc)
+        self.body.addStretch()
+
+    def _discover(self) -> None:
+        q = (self._q.text() or "").strip()
+        if not q:
+            self._note.setText("Enter a search query.")
+            return
+        try:
+            from core.capability_adapter import discover_github_capabilities
+            res = discover_github_capabilities(q, limit=8)
+            n = len(res.get("items") or [])
+            self._note.setText(
+                f"Discovered {n} · {res.get('status') or ('OK' if res.get('ok') else res.get('error') or 'done')}"
+            )
+            self.refresh()
+        except Exception as exc:
+            self._note.setText(f"Discover failed: {type(exc).__name__}: {exc}")
+
+    def refresh(self) -> None:
+        _clear(self._skills_box)
+        _clear(self._disc_box)
+        try:
+            from core.capability_adapter import get_capability_center_state
+            data = get_capability_center_state() or {}
+            if data.get("note"):
+                self._note.setText(str(data["note"])[:160])
+            skills = [s for s in (data.get("skills") or []) if s.get("name") != "_error"]
+            if not skills:
+                self._skills_box.addWidget(_lbl("No skill manifests under skills/.", 11, C.TEXT_DIM))
+            for sk in skills[:40]:
+                life = str(sk.get("lifecycle_state") or "UNTRACKED")
+                self._skills_box.addWidget(
+                    DataRow(
+                        f"{sk.get('name')} · {life}",
+                        str(sk.get("purpose") or sk.get("category") or "")[:70],
+                    )
+                )
+            items = data.get("items") or []
+            if not items:
+                self._disc_box.addWidget(_lbl("No discovered capabilities yet — run Discover.", 11, C.TEXT_DIM))
+            for it in items[:40]:
+                self._disc_box.addWidget(
+                    DataRow(
+                        f"{it.get('name')} · {it.get('status')}",
+                        f"{it.get('cap_type')} · {it.get('license')} · {it.get('repo_full_name') or 'local'}"[:80],
+                    )
+                )
+        except Exception as exc:
+            self._skills_box.addWidget(_lbl(f"Capabilities UNAVAILABLE: {exc}", 11, C.AMB))
+
+
+class ApiMarketPage(_BasePage):
+    """API Marketplace — dual-surface with Web ApiMarketplace window."""
+
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "API MARKETPLACE",
+            "Indexed API catalogs — core.api_marketplace.search_marketplace",
+            parent,
+        )
+        self._win = win
+        self._q = QLineEdit()
+        self._q.setPlaceholderText("Search APIs…")
+        self._q.setStyleSheet(
+            f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;"
+        )
+        self._tier = QComboBox()
+        self._tier.setStyleSheet(f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:4px;")
+        self._tier.addItems(["", "free_no_key", "free_with_key", "freemium", "paid"])
+        row = QHBoxLayout()
+        row.addWidget(self._q, 1)
+        row.addWidget(self._tier)
+        row.addWidget(_btn("SEARCH", self.refresh, primary=True))
+        self.body.addLayout(row)
+        self._panel = HoloPanel("RESULTS", "favorite / verify via Web OS for full actions")
+        self._box = QVBoxLayout()
+        self._panel.body.addLayout(self._box)
+        self.body.addWidget(self._panel)
+        self.body.addStretch()
+
+    def refresh(self) -> None:
+        _clear(self._box)
+        try:
+            from core.api_marketplace import search_marketplace
+            res = search_marketplace(q=self._q.text() or "", pricing=self._tier.currentText() or "")
+            items = res.get("items") or []
+            if not items:
+                self._box.addWidget(_lbl("No APIs matched (empty catalog or filter).", 11, C.TEXT_DIM))
+                return
+            for a in items[:50]:
+                fav = "★" if a.get("favorite") else "☆"
+                self._box.addWidget(
+                    DataRow(
+                        f"{fav} {a.get('name')} · {a.get('pricing_tier')}",
+                        f"{a.get('category')} · {a.get('verified_status')} · {a.get('source_repo')}"[:90],
+                    )
+                )
+        except Exception as exc:
+            self._box.addWidget(_lbl(f"Marketplace UNAVAILABLE: {exc}", 11, C.AMB))
+
+
+class DiscoverPage(_BasePage):
+    """Multi-source discovery — dual-surface with Web DiscoverPanel."""
+
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "DISCOVER",
+            "GitHub · npm · PyPI · Hugging Face · local — core.capability_discovery",
+            parent,
+        )
+        self._win = win
+        self._q = QLineEdit()
+        self._q.setPlaceholderText("Search capabilities…")
+        self._q.setStyleSheet(
+            f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;"
+        )
+        self._q.returnPressed.connect(self.refresh)
+        row = QHBoxLayout()
+        row.addWidget(self._q, 1)
+        row.addWidget(_btn("DISCOVER", self.refresh, primary=True))
+        self.body.addLayout(row)
+        self._health = _lbl("", 10, C.TEXT_DIM)
+        self.body.addWidget(self._health)
+        self._panel = HoloPanel("RESULTS", "no auto-install")
+        self._box = QVBoxLayout()
+        self._panel.body.addLayout(self._box)
+        self.body.addWidget(self._panel)
+        self.body.addStretch()
+
+    def refresh(self) -> None:
+        _clear(self._box)
+        q = (self._q.text() or "").strip()
+        if not q:
+            self._box.addWidget(_lbl("Enter a query to discover capabilities.", 11, C.TEXT_DIM))
+            return
+        try:
+            from core.capability_discovery import discover_capabilities
+            data = discover_capabilities(q, include_remote=True) or {}
+            sources = data.get("sources") or {}
+            self._health.setText(
+                " · ".join(f"{k}: {v}" for k, v in sources.items()) or "No source health"
+            )
+            rows = data.get("results") or []
+            if not rows:
+                self._box.addWidget(_lbl(f"No results for “{q}”.", 11, C.TEXT_DIM))
+                return
+            for it in rows[:40]:
+                self._box.addWidget(
+                    DataRow(
+                        f"{it.get('source')} · {it.get('name')}",
+                        str(it.get("description") or it.get("install") or "")[:90],
+                    )
+                )
+        except Exception as exc:
+            self._box.addWidget(_lbl(f"Discover UNAVAILABLE: {exc}", 11, C.AMB))
+
+
+class AlertsPage(_BasePage):
+    """Notifications / Alerts — dual-surface with Web notifications window."""
+
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "ALERTS & NOTIFICATIONS",
+            "core.ayat_store.list_notifications — honest empty state",
+            parent,
+        )
+        self._win = win
+        self._hdr_right.addWidget(_btn("MARK ALL READ", self._mark_read))
+        self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self._panel = HoloPanel("INBOX", "newest first")
+        self._box = QVBoxLayout()
+        self._panel.body.addLayout(self._box)
+        self.body.addWidget(self._panel)
+        self.body.addStretch()
+
+    def _mark_read(self) -> None:
+        try:
+            from core.ayat_store import mark_notifications_read
+            mark_notifications_read("")
+            self.refresh()
+        except Exception as exc:
+            _clear(self._box)
+            self._box.addWidget(_lbl(f"Mark-read failed: {exc}", 11, C.AMB))
+
+    def refresh(self) -> None:
+        _clear(self._box)
+        try:
+            from core.ayat_store import list_notifications
+            rows = list_notifications(limit=40) or []
+            if not rows:
+                self._box.addWidget(_lbl("No notifications yet.", 11, C.TEXT_DIM))
+                return
+            for n in rows:
+                unread = not bool(n.get("is_read"))
+                title = str(n.get("title") or n.get("type") or "Alert")
+                body = str(n.get("message") or n.get("body") or n.get("detail") or "")
+                colour = "AMB" if unread else None
+                self._box.addWidget(DataRow(("● " if unread else "○ ") + title[:40], body[:90], colour))
+        except Exception as exc:
+            self._box.addWidget(_lbl(f"Alerts UNAVAILABLE: {exc}", 11, C.AMB))
