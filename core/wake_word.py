@@ -1,5 +1,5 @@
 """
-Local wake-word detection for JARVIS ("Hey Jarvis").
+Local wake-word detection for AYAT (openWakeWord).
 
 Design goals:
   • ZERO cost when the feature is off — openwakeword is imported ONLY inside
@@ -12,11 +12,14 @@ Design goals:
   • Fully local & offline — audio fed here never leaves the machine; there is no
     network call except the one-time model download the user triggers from the UI.
 
-openwakeword ships small ONNX models (a few MB each) and runs comfortably on a
-CPU. The pretrained wake phrase used here is "Hey Jarvis".
+openWakeWord ships small ONNX models (a few MB each) and runs comfortably on a
+CPU. UX phrase is "Hey Ayat" / "Ayat". Until a trained custom AYAT model is
+present under config/models/wake/, the pretrained `hey_jarvis` weights remain
+the honest technical fallback (same openWakeWord stack).
 """
 from __future__ import annotations
 
+import os
 import queue
 import subprocess
 import sys
@@ -24,12 +27,49 @@ import threading
 from pathlib import Path
 from typing import Callable
 
-# Pretrained openwakeword model that listens for "Hey Jarvis".
-WAKE_MODEL = "hey_jarvis"
 # Score in [0,1]; above this counts as a detection. Tunable per environment.
 DEFAULT_THRESHOLD = 0.5
 # Mic frames arrive at 16 kHz int16; this is just the detector's input rate.
 SAMPLE_RATE = 16000
+
+# Fallback pretrained model shipped by openWakeWord.
+_FALLBACK_MODEL = "hey_jarvis"
+
+
+def _custom_model_candidates() -> list[Path]:
+    root = Path(__file__).resolve().parent.parent
+    base = root / "config" / "models" / "wake"
+    return [
+        base / "hey_ayat.onnx",
+        base / "ayat.onnx",
+        base / "hey_ayat.tflite",
+        base / "ayat.tflite",
+    ]
+
+
+def active_wake_model() -> str:
+    """Return the model id/path openWakeWord should load."""
+    env = (os.getenv("AYAT_WAKE_MODEL") or "").strip()
+    if env:
+        return env
+    for path in _custom_model_candidates():
+        if path.is_file():
+            return str(path)
+    return _FALLBACK_MODEL
+
+
+def wake_phrase_label() -> str:
+    """User-facing wake phrase (may differ from technical model id)."""
+    model = active_wake_model().lower()
+    if "ayat" in model:
+        return "Hey Ayat"
+    if "jarvis" in model:
+        return "Hey Ayat (model fallback: hey_jarvis until custom AYAT wake model is installed)"
+    return "Hey Ayat"
+
+
+# Back-compat alias used by older call sites / docs scanners.
+WAKE_MODEL = active_wake_model()
 
 
 def is_installed() -> bool:
@@ -56,8 +96,13 @@ def is_ready() -> bool:
         models_dir = Path(openwakeword.__file__).resolve().parent / "resources" / "models"
         if not models_dir.is_dir():
             return False
-        has_wake = (any(models_dir.glob(f"{WAKE_MODEL}*.onnx"))
-                    or any(models_dir.glob(f"{WAKE_MODEL}*.tflite")))
+        model = active_wake_model()
+        model_path = Path(model)
+        if model_path.is_file():
+            has_wake = True
+        else:
+            has_wake = (any(models_dir.glob(f"{model}*.onnx"))
+                        or any(models_dir.glob(f"{model}*.tflite")))
         has_mel = (any(models_dir.glob("melspectrogram*.onnx"))
                    or any(models_dir.glob("melspectrogram*.tflite")))
         has_emb = (any(models_dir.glob("embedding_model*.onnx"))
@@ -91,17 +136,20 @@ def install_and_download(logger: Callable[[str], None] = print,
         _tell("Wake word: downloading models…")
         try:
             import openwakeword.utils as _u
-            try:
-                _u.download_models([WAKE_MODEL])
-            except TypeError:
-                _u.download_models()   # older signature downloads the default set
+            model = active_wake_model()
+            # Custom .onnx paths are user-supplied; only download pretrained ids.
+            if not Path(model).is_file():
+                try:
+                    _u.download_models([model])
+                except TypeError:
+                    _u.download_models()   # older signature downloads the default set
         except Exception as e:
             return False, f"model download failed: {e}"
 
         if not is_ready():
             return False, "installed, but the wake model could not be loaded."
-        logger("Wake word: ready.")
-        return True, "Wake word installed and ready."
+        logger(f"Wake word: ready for {wake_phrase_label()}.")
+        return True, f"Wake word installed and ready ({wake_phrase_label()})."
     except Exception as e:
         return False, f"setup error: {e}"
 
@@ -137,7 +185,9 @@ class WakeWordDetector:
             return True
         try:
             from openwakeword.model import Model
-            self._model = Model(wakeword_models=[WAKE_MODEL], inference_framework="onnx")
+            model_id = active_wake_model()
+            self._model = Model(wakeword_models=[model_id], inference_framework="onnx")
+            self._model_id = model_id
         except Exception as e:
             self._logger(f"Wake word: could not load model — {e}")
             self._notify("Wake word unavailable — use the WAKE NOW button.")
@@ -147,7 +197,7 @@ class WakeWordDetector:
         self._ready = True
         self._thread = threading.Thread(target=self._loop, daemon=True, name="WakeWordThread")
         self._thread.start()
-        self._logger("Wake word: listening for 'Hey Jarvis'.")
+        self._logger(f"Wake word: listening for '{wake_phrase_label()}' (model={model_id}).")
         return True
 
     def stop(self) -> None:
@@ -207,9 +257,13 @@ class WakeWordDetector:
                 scores = self._model.predict(np.asarray(frame, dtype=np.int16))
                 score = 0.0
                 if isinstance(scores, dict):
-                    # match the jarvis model regardless of exact key suffix
+                    # Prefer keys matching the active model / AYAT / jarvis fallback.
+                    needle = Path(getattr(self, "_model_id", active_wake_model())).stem.lower()
                     for k, v in scores.items():
-                        if "jarvis" in k.lower():
+                        kl = k.lower()
+                        if needle and needle in kl:
+                            score = max(score, float(v))
+                        elif "ayat" in kl or "jarvis" in kl:
                             score = max(score, float(v))
                     if score == 0.0 and scores:
                         score = max(float(v) for v in scores.values())

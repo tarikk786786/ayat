@@ -11,8 +11,9 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from gui.theme import BASE_DIR
+from core.paths import data_dir
 
+BASE_DIR = data_dir()
 DB_PATH = BASE_DIR / "memory" / "ayat_os.db"
 
 MIGRATIONS: list[tuple[int, str, list[str]]] = [
@@ -92,6 +93,51 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
             """CREATE TABLE IF NOT EXISTS system_events (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, topic TEXT NOT NULL,
                 source TEXT NOT NULL, payload_json TEXT NOT NULL
+            )""",
+        ],
+    ),
+    (
+        6,
+        "0006_ayat_evolve",
+        [
+            """CREATE TABLE IF NOT EXISTS evolve_candidates (
+                id TEXT PRIMARY KEY,
+                dedupe_key TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                source TEXT NOT NULL,
+                url TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL DEFAULT '',
+                license TEXT NOT NULL DEFAULT '',
+                version TEXT NOT NULL DEFAULT '',
+                stars INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'discovered',
+                score_total REAL NOT NULL DEFAULT 0,
+                scores_json TEXT NOT NULL DEFAULT '{}',
+                why_ayat TEXT NOT NULL DEFAULT '',
+                ayat_module TEXT NOT NULL DEFAULT '',
+                raw_json TEXT NOT NULL DEFAULT '{}',
+                first_seen REAL NOT NULL,
+                last_seen REAL NOT NULL,
+                decision_note TEXT NOT NULL DEFAULT ''
+            )""",
+            """CREATE TABLE IF NOT EXISTS evolve_runs (
+                id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL,
+                started_at REAL NOT NULL,
+                finished_at REAL NOT NULL DEFAULT 0,
+                status TEXT NOT NULL,
+                sources_json TEXT NOT NULL DEFAULT '{}',
+                summary_json TEXT NOT NULL DEFAULT '{}',
+                error TEXT NOT NULL DEFAULT ''
+            )""",
+            """CREATE TABLE IF NOT EXISTS evolve_capability_map (
+                key TEXT PRIMARY KEY,
+                area TEXT NOT NULL,
+                module_path TEXT NOT NULL,
+                status TEXT NOT NULL,
+                notes TEXT NOT NULL DEFAULT '',
+                updated_at REAL NOT NULL
             )""",
         ],
     ),

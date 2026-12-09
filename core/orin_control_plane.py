@@ -22,9 +22,81 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from gui.theme import BASE_DIR
+from core.paths import data_dir
 
+BASE_DIR = data_dir()
 DB_PATH = BASE_DIR / "memory" / "ayat_os.db"
+
+# Specialist agents are control-plane metadata. TaskEngine currently ships
+# `general` + `researcher` profiles — map honestly; never invent workers.
+_AGENT_TO_PROFILE = {
+    "NOVA": "researcher",
+    "ORIN": "general",
+    "VESK": "general",
+    "LUMA": "general",
+    "KIRA": "general",
+    "DASH": "general",
+    "LOOP": "general",
+}
+
+
+def task_engine_profile_for(agent_id: str) -> tuple[str, str]:
+    """Return (profile_name, honesty_note)."""
+    aid = (agent_id or "ORIN").strip().upper() or "ORIN"
+    profile = _AGENT_TO_PROFILE.get(aid, "general")
+    if aid == "NOVA" and profile == "researcher":
+        return profile, "NOVA mapped to TaskEngine researcher profile"
+    if aid in _AGENT_TO_PROFILE and profile == "general" and aid != "ORIN":
+        return profile, f"{aid} has no dedicated TaskEngine profile yet; using general"
+    return profile, f"Using TaskEngine profile '{profile}'"
+
+
+def dispatch_to_task_engine(task_record: dict[str, Any], db_path: Path = DB_PATH) -> dict[str, Any]:
+    """Run an authorized ORIN task through AYAT's singleton TaskEngine."""
+    from core.tasks.desktop import ensure
+
+    agent_id = str(task_record.get("agent_id") or "ORIN")
+    profile, note = task_engine_profile_for(agent_id)
+    try:
+        runtime = ensure().start(
+            task=str(task_record.get("title") or "").strip(),
+            agent=profile,
+            deliver="panel",
+            origin="dashboard",
+            title=str(task_record.get("title") or "ORIN task"),
+            extra={
+                "orin_task_id": task_record.get("id"),
+                "orin_agent_id": agent_id,
+                "profile_note": note,
+            },
+        )
+        record_task_runtime(
+            task_record["id"],
+            runtime["id"],
+            runtime.get("status", "queued"),
+            db_path=db_path,
+        )
+        return {
+            "runtime_task_id": runtime["id"],
+            "runtime_status": runtime.get("status", "queued"),
+            "agent_profile": profile,
+            "profile_note": note,
+        }
+    except Exception as exc:
+        record_task_runtime(
+            task_record["id"],
+            "",
+            "failed",
+            error=f"{type(exc).__name__}: {exc}",
+            db_path=db_path,
+        )
+        return {
+            "runtime_task_id": None,
+            "runtime_status": "dispatch_failed",
+            "error": f"{type(exc).__name__}: {exc}",
+            "agent_profile": profile,
+            "profile_note": note,
+        }
 
 NETWORK_MODES = ("offline", "local_network", "internet_research")
 
@@ -54,7 +126,8 @@ class AutonomyPolicyEngine:
 
     SENSITIVE_VERBS = ("install", "delete", "remove", "shutdown", "wipe", "registry", "sudo", "startup")
     CONTROLLED_VERBS = ("write", "edit", "run_test", "schedule", "git_commit")
-    ROUTINE_VERBS = ("search", "organise", "report", "summarize")
+    ROUTINE_VERBS = ("search", "organise", "organize", "report", "summarize", "summarise")
+    OBSERVE_VERBS = ("plan", "think", "read", "inspect", "analyze", "analyse", "view", "list", "check", "status")
 
     @classmethod
     def classify(cls, action: str) -> int:
@@ -65,7 +138,10 @@ class AutonomyPolicyEngine:
             return 2
         if any(v in a for v in cls.ROUTINE_VERBS):
             return 1
-        return 0
+        if any(v in a for v in cls.OBSERVE_VERBS):
+            return 0
+        # Unknown actions fail closed and require an explicit user approval.
+        return 3
 
     @classmethod
     def authorize(cls, agent_id: str, action: str, approved: bool = False) -> dict[str, Any]:
@@ -109,18 +185,21 @@ def _init_db(db_path: Path = DB_PATH) -> sqlite3.Connection:
 
 
 def create_task(title: str, agent_id: str = "ORIN", action: str = "plan", approved: bool = False, db_path: Path = DB_PATH) -> dict[str, Any]:
-    auth = AutonomyPolicyEngine.authorize(agent_id, action, approved=approved)
-    tid = f"task_{int(time.time() * 1000)}"
+    # Classify both the declared operation and the user-visible task text;
+    # a harmless action label must not hide a destructive instruction.
+    policy_action = f"{action} {title}"
+    auth = AutonomyPolicyEngine.authorize(agent_id, policy_action, approved=approved)
+    tid = f"task_{time.time_ns()}"
     status = "QUEUED" if auth["allowed"] else "WAITING_APPROVAL"
     conn = _init_db(db_path)
     try:
         conn.execute(
             "INSERT INTO tasks (id, title, agent_id, status, autonomy_level, created_at, result) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (tid, title.strip(), agent_id.upper(), status, auth["level"], time.time(), json.dumps(auth)),
+            (tid, title.strip(), agent_id.upper(), status, auth["level"], time.time(), json.dumps({"auth": auth, "action": policy_action, "requested_action": action})),
         )
         conn.execute(
             "INSERT INTO audit_events (ts, agent_id, action, decision, detail) VALUES (?, ?, ?, ?, ?)",
-            (time.time(), agent_id.upper(), action, "ALLOWED" if auth["allowed"] else "BLOCKED", auth["reason"]),
+            (time.time(), agent_id.upper(), policy_action, "ALLOWED" if auth["allowed"] else "BLOCKED", auth["reason"]),
         )
         conn.commit()
     finally:
@@ -128,17 +207,93 @@ def create_task(title: str, agent_id: str = "ORIN", action: str = "plan", approv
     return {"id": tid, "title": title, "agent_id": agent_id.upper(), "status": status, "auth": auth}
 
 
+
+def approve_task(task_id: str, db_path: Path = DB_PATH) -> dict[str, Any] | None:
+    """Approve one pending task as an explicit authenticated user action."""
+    conn = _init_db(db_path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT title, agent_id, status, autonomy_level, result FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        if row is None:
+            return None
+        title, agent_id, status, level, raw_result = row
+        if status != "WAITING_APPROVAL":
+            return {"ok": False, "id": task_id, "status": status, "reason": "Only a task waiting for approval can be approved"}
+        metadata = json.loads(raw_result or "{}")
+        action = str(metadata.get("action") or "")
+        auth = AutonomyPolicyEngine.authorize(agent_id, action, approved=True)
+        if not auth.get("allowed"):
+            return {"ok": False, "id": task_id, "status": status, "reason": auth.get("reason", "Approval policy rejected this task")}
+        metadata["auth"] = auth
+        metadata["approved_at"] = time.time()
+        conn.execute("UPDATE tasks SET status = 'APPROVED', result = ? WHERE id = ? AND status = 'WAITING_APPROVAL'", (json.dumps(metadata), task_id))
+        conn.execute("INSERT INTO audit_events (ts, agent_id, action, decision, detail) VALUES (?, ?, ?, ?, ?)", (time.time(), agent_id, action, "APPROVED", f"User approved task {task_id}: {title}"))
+        conn.commit()
+        return {"ok": True, "id": task_id, "title": title, "agent_id": agent_id, "status": "APPROVED", "autonomy_level": level, "action": action}
+    finally:
+        conn.close()
+
+def record_task_runtime(task_id: str, runtime_task_id: str, runtime_status: str, error: str = "", db_path: Path = DB_PATH) -> bool:
+    """Link an ORIN control-plane task to the shared TaskEngine record."""
+    conn = _init_db(db_path)
+    try:
+        row = conn.execute("SELECT result FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        if row is None:
+            return False
+        metadata = json.loads(row[0] or "{}")
+        metadata["runtime_task_id"] = runtime_task_id
+        metadata["runtime_status"] = runtime_status
+        if error:
+            metadata["dispatch_error"] = error[:500]
+        conn.execute("UPDATE tasks SET status = ?, result = ? WHERE id = ?", ("DISPATCHED" if runtime_task_id else "DISPATCH_FAILED", json.dumps(metadata), task_id))
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
+def sync_task_runtime_status(task_id: str, runtime_task: dict, db_path: Path = DB_PATH) -> bool:
+    """Mirror the shared TaskEngine's current lifecycle state into ORIN's dashboard row."""
+    runtime_status = str(runtime_task.get("status") or "unknown").lower()
+    status_map = {
+        "queued": "QUEUED", "scheduled": "QUEUED", "running": "RUNNING",
+        "waiting_quota": "WAITING_MODEL", "done": "COMPLETED",
+        "failed": "FAILED", "cancelled": "CANCELLED",
+    }
+    conn = _init_db(db_path)
+    try:
+        row = conn.execute("SELECT result FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        if row is None:
+            return False
+        metadata = json.loads(row[0] or "{}")
+        metadata["runtime_status"] = runtime_status
+        if runtime_task.get("result"):
+            metadata["runtime_result_preview"] = str(runtime_task.get("result"))[:1000]
+        conn.execute("UPDATE tasks SET status = ?, result = ? WHERE id = ?",
+                     (status_map.get(runtime_status, "DISPATCHED"), json.dumps(metadata), task_id))
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
 def list_recent_tasks(limit: int = 15, db_path: Path = DB_PATH) -> list[dict[str, Any]]:
     conn = _init_db(db_path)
     try:
         rows = conn.execute(
-            "SELECT id, title, agent_id, status, autonomy_level, created_at FROM tasks ORDER BY created_at DESC LIMIT ?",
+            "SELECT id, title, agent_id, status, autonomy_level, created_at, result FROM tasks ORDER BY created_at DESC LIMIT ?",
             (limit,),
         ).fetchall()
-        return [
-            {"id": r[0], "title": r[1], "agent_id": r[2], "status": r[3], "autonomy_level": r[4], "created_at": r[5]}
-            for r in rows
-        ]
+        items = []
+        for r in rows:
+            item = {"id": r[0], "title": r[1], "agent_id": r[2], "status": r[3], "autonomy_level": r[4], "created_at": r[5]}
+            try:
+                metadata = json.loads(r[6] or "{}")
+                item["runtime_task_id"] = metadata.get("runtime_task_id")
+                item["runtime_status"] = metadata.get("runtime_status")
+                item["dispatch_error"] = metadata.get("dispatch_error")
+            except (TypeError, ValueError):
+                pass
+            items.append(item)
+        return items
     finally:
         conn.close()
 

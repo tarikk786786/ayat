@@ -156,13 +156,21 @@ else:
 
 
 def protect(value: str, name: str) -> str:
-    """The string to store for `value` under setting `name`. "" stays ""."""
-    if not value or not available():
+    """The string to store for `value` under setting `name`. "" stays "".
+
+    Fail closed: never return plaintext when encryption was requested but failed.
+    Callers must handle OSError and keep the previous stored value.
+    """
+    if not value:
         return value
+    if not available():
+        raise OSError("secret protection unavailable on this platform/account")
     try:
         return _PREFIX + base64.b64encode(_protect(value.encode("utf-8"), name)).decode("ascii")
-    except Exception:
-        return value        # never lose a key because protection failed; stays readable as before
+    except OSError:
+        raise
+    except Exception as exc:
+        raise OSError(f"secret protection failed for {name!r}: {exc}") from exc
 
 
 # Opened values, by (name, stored form): the settings file is read many times a

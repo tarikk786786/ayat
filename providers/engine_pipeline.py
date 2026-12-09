@@ -267,9 +267,21 @@ class PipelineEngine:
         if samples.size == 0:
             return
         import numpy as np
+        import os
 
         rms = float(np.sqrt(np.mean(samples * samples)))
         ms = samples.size / _a.MIC_RATE * 1000.0
+
+        # Optional Silero specialist: refine speech/non-speech when enabled.
+        # Default remains energy VAD so AYAT stays runnable without torch.
+        use_silero = (os.getenv("AYAT_SILERO_VAD") or "").strip().lower() in ("1", "true", "yes", "on")
+        silero_speech = None
+        if use_silero:
+            try:
+                from core.human_voice.vad_silero import is_speech as _silero_is_speech
+                silero_speech = bool(_silero_is_speech(samples, sample_rate=_a.MIC_RATE).get("speech"))
+            except Exception:
+                silero_speech = None
 
         # The floor tracks downward quickly and upward slowly: a room that goes
         # quiet should be recognised at once, while one loud moment must not
@@ -280,8 +292,10 @@ class PipelineEngine:
             self._vad_floor += (rms - self._vad_floor) * 0.002
 
         threshold = max(self._vad_floor * _VAD_FLOOR_MARGIN, _VAD_ABSOLUTE_MIN)
+        energy_speech = rms >= threshold
+        speaking = energy_speech if silero_speech is None else (energy_speech and silero_speech)
 
-        if rms >= threshold:
+        if speaking:
             self._vad_speech_ms += ms
             self._vad_quiet_ms = 0.0
             if self._vad_speech_ms >= _VAD_MIN_SPEECH_MS:

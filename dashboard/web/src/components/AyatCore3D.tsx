@@ -1,7 +1,8 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { OrbitControls, Sparkles } from '@react-three/drei'
+import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
+import { ParticleOrb } from '../visual/ParticleOrb'
 
 export type AyatState =
   | 'idle'
@@ -35,6 +36,8 @@ interface CoreProps {
   gesture?: AyatGesture
   audioLevel?: number
   reducedMotion: boolean
+  /** Particle budget from Visual Experience quality tier */
+  particleCount?: number
   onCoreClick: () => void
 }
 
@@ -51,73 +54,6 @@ const STATE_COLORS: Record<AyatState, string> = {
   executing: '#C5A46D',
   completed: '#38B889',
   error: '#D9534F',
-}
-
-function LivingCoreMesh({ state, audioLevel = 0, reducedMotion, onCoreClick }: CoreProps) {
-  const outerRing = useRef<THREE.Mesh>(null)
-  const innerRing = useRef<THREE.Mesh>(null)
-  const coreOct = useRef<THREE.Mesh>(null)
-  const [hovered, setHovered] = useState(false)
-
-  const speed = useMemo(() => {
-    if (reducedMotion) return 0.05
-    switch (state) {
-      case 'thinking':
-      case 'responding':
-        return 1.55
-      case 'speaking':
-        return 1.15
-      case 'executing':
-        return 1.35
-      case 'listening':
-        return 0.8
-      case 'interrupted':
-        return 1.8
-      default:
-        return 0.35
-    }
-  }, [state, reducedMotion])
-
-  const accent = STATE_COLORS[state]
-
-  useFrame((clockState, delta) => {
-    const dt = Math.min(0.05, delta)
-    if (outerRing.current) {
-      outerRing.current.rotation.z += dt * speed * 0.65
-      outerRing.current.rotation.x = Math.PI / 2.6 + Math.sin(clockState.clock.elapsedTime * 0.4) * 0.1
-    }
-    if (innerRing.current) {
-      innerRing.current.rotation.y -= dt * speed * 0.9
-    }
-    if (coreOct.current) {
-      coreOct.current.rotation.y += dt * speed * 0.5
-      const baseScale = hovered ? 1.08 : 1.0
-      const audioBoost = state === 'speaking' ? audioLevel * 0.16 : 0
-      const breath = reducedMotion
-        ? 0
-        : Math.sin(clockState.clock.elapsedTime * (state === 'speaking' ? 6 : 2)) * (state === 'speaking' ? 0.05 : 0.025)
-      const s = baseScale + breath + audioBoost
-      coreOct.current.scale.set(s, s, s)
-    }
-  })
-
-  return (
-    <group>
-      <mesh ref={coreOct} onClick={onCoreClick} onPointerOver={() => setHovered(true)} onPointerOut={() => setHovered(false)}>
-        <octahedronGeometry args={[0.85, 0]} />
-        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={hovered ? 0.55 : 0.3} metalness={0.65} roughness={0.25} />
-      </mesh>
-      <mesh ref={outerRing}>
-        <torusGeometry args={[1.55, 0.025, 16, 96]} />
-        <meshStandardMaterial color="#C5A46D" emissive="#C5A46D" emissiveIntensity={0.25} metalness={0.8} roughness={0.2} />
-      </mesh>
-      <mesh ref={innerRing} rotation={[Math.PI / 3, 0, 0]}>
-        <torusGeometry args={[1.22, 0.018, 16, 80]} />
-        <meshStandardMaterial color="#103B36" emissive={accent} emissiveIntensity={0.35} />
-      </mesh>
-      {!reducedMotion && <Sparkles count={36} scale={4.2} size={1.7} speed={speed * 0.5} color={accent} opacity={0.5} />}
-    </group>
-  )
 }
 
 function AyatRiggedAvatar({
@@ -356,10 +292,12 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
   gesture = 'idle',
   audioLevel = 0,
   reducedMotion,
+  particleCount = 220,
   force2D = false,
   onCoreClick,
 }) => {
   const webglOk = useMemo(() => !force2D && hasWebGL(), [force2D])
+  const dprMax = reducedMotion ? 1 : particleCount > 300 ? 1.5 : 1.25
 
   if (!webglOk) {
     return (
@@ -391,8 +329,9 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
   }
 
   return (
-    <div style={{ width: '100%', height: '100%', minHeight: 300 }}>
-      <Canvas camera={{ position: [0, 0.25, 3.85], fov: 42 }} dpr={[1, 1.5]}>
+    <div style={{ width: '100%', height: '100%', minHeight: 300 }} data-ayat-vxe="companion">
+      <Canvas camera={{ position: [0, 0.25, 3.85], fov: 42 }} dpr={[1, dprMax]}>
+        <color attach="background" args={['#081412']} />
         <ambientLight intensity={0.6} />
         <pointLight position={[3, 4, 4]} intensity={1.3} color="#F7F2E7" />
         <pointLight position={[-3, -2, 2]} intensity={0.7} color="#103B36" />
@@ -407,7 +346,13 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
             onCoreClick={onCoreClick}
           />
         ) : (
-          <LivingCoreMesh state={state} audioLevel={audioLevel} reducedMotion={reducedMotion} onCoreClick={onCoreClick} />
+          <ParticleOrb
+            state={state}
+            audioLevel={audioLevel}
+            reducedMotion={reducedMotion}
+            particleCount={particleCount}
+            onCoreClick={onCoreClick}
+          />
         )}
         <OrbitControls enableZoom={false} enablePan={false} autoRotate={false} />
       </Canvas>

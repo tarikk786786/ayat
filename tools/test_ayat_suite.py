@@ -91,6 +91,61 @@ def test_brain_and_skills():
     assert len(actions) >= 15
 
 
+
+def test_local_provider_chain():
+    """A local Ollama-compatible runtime must work without a cloud API key."""
+    from core.brain_orchestrator import BrainOrchestrator
+
+    keys = ("OLLAMA_BASE_URL", "OLLAMA_MODEL", "GROQ_API_KEY", "OPENAI_API_KEY")
+    previous = {key: os.environ.get(key) for key in keys}
+    try:
+        for key in keys:
+            os.environ.pop(key, None)
+        os.environ["OLLAMA_BASE_URL"] = "http://127.0.0.1:11434/v1/"
+        os.environ["OLLAMA_MODEL"] = "qwen2.5:3b"
+        chain = BrainOrchestrator().build_provider_chain()
+        local = next(item for item in chain if item["id"] == "ollama")
+        assert local["base_url"] == "http://127.0.0.1:11434/v1"
+        assert local["model"] == "qwen2.5:3b"
+        assert local["api_key"] == "local-runtime"
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+def test_orin_approval_and_runtime_link():
+    """Approval must be explicit and the control-plane task must retain its runtime link."""
+    import tempfile
+    from core.orin_control_plane import create_task, approve_task, record_task_runtime, sync_task_runtime_status, list_recent_tasks
+
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Path(tmp) / "orin-test.db"
+        from core.orin_control_plane import AutonomyPolicyEngine
+        assert AutonomyPolicyEngine.classify("unrecognized destructive operation") == 3
+        assert AutonomyPolicyEngine.classify("plan") == 0
+        disguised = create_task("Delete all backups", agent_id="VESK",
+                                action="plan", approved=False, db_path=db)
+        assert disguised["status"] == "WAITING_APPROVAL"
+        pending = create_task("Remove a protected file", agent_id="VESK",
+                              action="delete", approved=False, db_path=db)
+        assert pending["status"] == "WAITING_APPROVAL"
+        approved = approve_task(pending["id"], db_path=db)
+        assert approved and approved["ok"] is True
+        assert approved["status"] == "APPROVED"
+        assert record_task_runtime(pending["id"], "runtime-test-1", "queued", db_path=db)
+        listed = list_recent_tasks(db_path=db)
+        assert listed[0]["runtime_task_id"] == "runtime-test-1"
+        assert listed[0]["runtime_status"] == "queued"
+        assert sync_task_runtime_status(pending["id"], {"status": "done", "result": "Finished"}, db_path=db)
+        listed = list_recent_tasks(db_path=db)
+        assert listed[0]["status"] == "COMPLETED"
+        assert listed[0]["runtime_status"] == "done"
+        again = approve_task(pending["id"], db_path=db)
+        assert again and again["ok"] is False
+
 def test_gui_15_pages():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt6.QtWidgets import QApplication
@@ -108,6 +163,83 @@ def test_gui_15_pages():
     win.close()
 
 
+def test_integration_honesty():
+    from tools.test_integration_honesty import (
+        test_agent_profile_mapping_is_honest,
+        test_automation_notify_executes,
+        test_automation_unsupported_does_not_fake_success,
+        test_mcp_statuses_are_honest,
+        test_orin_task_automation_awaits_approval_honestly,
+        test_skill_smoke_invoke_runs,
+        test_skill_smoke_test_is_honest,
+    )
+    test_automation_notify_executes()
+    test_automation_unsupported_does_not_fake_success()
+    test_mcp_statuses_are_honest()
+    test_skill_smoke_test_is_honest()
+    test_skill_smoke_invoke_runs()
+    test_orin_task_automation_awaits_approval_honestly()
+    test_agent_profile_mapping_is_honest()
+
+
+def test_capability_lifecycle():
+    from tools.test_capability_lifecycle import (
+        test_echo_skill_smoke_updates_lifecycle,
+        test_evidence_required,
+        test_health_checked_needs_smoke_ok,
+        test_illegal_transition_rejected,
+    )
+    test_illegal_transition_rejected()
+    test_evidence_required()
+    test_health_checked_needs_smoke_ok()
+    test_echo_skill_smoke_updates_lifecycle()
+
+
+def test_human_voice_intelligence():
+    from tools.test_human_voice_intelligence import (
+        test_adapters_forbid_competing_primaries,
+        test_chat_turn_exposes_primary_emotion_alias,
+        test_emotion_layers_are_uncertain_cues,
+        test_language_intel_hinglish_and_odia,
+        test_personality_and_prosody,
+        test_pipeline_status_phase1,
+        test_specialists_catalog,
+    )
+    test_language_intel_hinglish_and_odia()
+    test_emotion_layers_are_uncertain_cues()
+    test_adapters_forbid_competing_primaries()
+    test_personality_and_prosody()
+    test_pipeline_status_phase1()
+    test_chat_turn_exposes_primary_emotion_alias()
+    test_specialists_catalog()
+
+
+def test_ayat_evolve():
+    from tools.test_ayat_evolve import (
+        test_capability_map_refresh,
+        test_level1_cycle_local_only,
+        test_scoring_rejects_bad_licence_and_scores_fit,
+        test_source_coverage_honesty,
+    )
+    test_capability_map_refresh()
+    test_scoring_rejects_bad_licence_and_scores_fit()
+    test_level1_cycle_local_only()
+    test_source_coverage_honesty()
+
+
+def test_mcp_client_manager():
+    from tools.test_mcp_client_manager import (
+        test_echo_server_connect_and_call,
+        test_http_echo_server_connect_and_call,
+        test_internal_transport_rejected,
+        test_sdk_available_or_documented,
+    )
+    test_sdk_available_or_documented()
+    test_echo_server_connect_and_call()
+    test_http_echo_server_connect_and_call()
+    test_internal_transport_rejected()
+
+
 if __name__ == "__main__":
     tests = [
         test_branding_audit,
@@ -115,7 +247,14 @@ if __name__ == "__main__":
         test_islamic_knowledge,
         test_voice_router,
         test_brain_and_skills,
+        test_local_provider_chain,
+        test_orin_approval_and_runtime_link,
         test_gui_15_pages,
+        test_integration_honesty,
+        test_human_voice_intelligence,
+        test_ayat_evolve,
+        test_mcp_client_manager,
+        test_capability_lifecycle,
     ]
     for fn in tests:
         fn()

@@ -14,20 +14,23 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from gui.theme import BASE_DIR
+from core.paths import data_dir
 
+BASE_DIR = data_dir()
 DB_PATH = BASE_DIR / "memory" / "ayat_os.db"
 BACKUP_DIR = BASE_DIR / "memory" / "backups"
 
+# Seeded rows are REGISTERED only. CONNECTED/ACTIVE require a real MCP health check
+# (not yet implemented). Internal action bridges are labeled honestly as INTERNAL.
 _DEFAULT_MCP_SERVERS = [
     {
         "id": "mcp_ayat_core",
-        "name": "AYAT Core Tools",
+        "name": "AYAT Core Tools (internal actions)",
         "transport": "internal",
         "endpoint": "builtin://actions",
         "command": "core.action_loader",
         "enabled": 1,
-        "status": "ACTIVE",
+        "status": "INTERNAL",
         "tools_json": json.dumps(["open_app", "web_search", "weather_report", "system_monitor", "file_controller", "islamic_knowledge"]),
     },
     {
@@ -36,8 +39,8 @@ _DEFAULT_MCP_SERVERS = [
         "transport": "stdio",
         "endpoint": str(BASE_DIR),
         "command": "npx -y @modelcontextprotocol/server-filesystem",
-        "enabled": 1,
-        "status": "READY",
+        "enabled": 0,
+        "status": "REGISTERED",
         "tools_json": json.dumps(["read_file", "list_directory", "search_files"]),
     },
     {
@@ -47,7 +50,7 @@ _DEFAULT_MCP_SERVERS = [
         "endpoint": "https://api.github.com",
         "command": "core.capability_discovery",
         "enabled": 1,
-        "status": "READY",
+        "status": "REGISTERED",
         "tools_json": json.dumps(["search_github", "search_huggingface", "search_pypi", "search_npm"]),
     },
 ]
@@ -100,11 +103,27 @@ def get_conn(db_path: Path = DB_PATH) -> sqlite3.Connection:
             endpoint TEXT NOT NULL,
             command TEXT NOT NULL,
             enabled INTEGER NOT NULL DEFAULT 1,
-            status TEXT NOT NULL DEFAULT 'READY',
+            status TEXT NOT NULL DEFAULT 'REGISTERED',
             tools_json TEXT NOT NULL DEFAULT '[]',
             created_at REAL NOT NULL
         )
     """)
+    # Existing DBs may still carry the old READY default / rows; normalize on open.
+    try:
+        conn.execute(
+            """
+            UPDATE mcp_servers
+            SET status = CASE
+                WHEN transport = 'internal' THEN 'INTERNAL'
+                WHEN enabled = 0 THEN 'DISABLED'
+                WHEN status IN ('ACTIVE', 'READY', 'CONNECTED') THEN 'REGISTERED'
+                ELSE status
+            END
+            """
+        )
+        conn.commit()
+    except Exception:
+        pass
     conn.execute("""
         CREATE TABLE IF NOT EXISTS automations (
             id TEXT PRIMARY KEY,
@@ -328,14 +347,47 @@ def register_mcp_server(name: str, transport: str, endpoint: str, command: str =
 
 
 def toggle_mcp_server(server_id: str, enabled: bool, db_path: Path = DB_PATH) -> dict[str, Any]:
+    """Enable/disable a registered server. Enabling never implies CONNECTED."""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute("SELECT transport, status FROM mcp_servers WHERE id = ?", (server_id,)).fetchone()
+        if row is None:
+            return {"ok": False, "id": server_id, "enabled": enabled, "error": "Server not found"}
+        transport = str(row["transport"] or "")
+        if not enabled:
+            status = "DISABLED"
+        elif transport == "internal":
+            status = "INTERNAL"
+        else:
+            # Honest: toggled on, but protocol health is not proven yet.
+            status = "REGISTERED"
+        cur = conn.execute(
+            "UPDATE mcp_servers SET enabled = ?, status = ? WHERE id = ?",
+            (1 if enabled else 0, status, server_id),
+        )
+        conn.commit()
+        return {"ok": cur.rowcount > 0, "id": server_id, "enabled": enabled, "status": status}
+    finally:
+        conn.close()
+
+
+def normalize_mcp_statuses(db_path: Path = DB_PATH) -> int:
+    """Rewrite legacy over-claimed ACTIVE/READY/CONNECTED labels to REGISTERED/INTERNAL."""
     conn = get_conn(db_path)
     try:
         cur = conn.execute(
-            "UPDATE mcp_servers SET enabled = ?, status = ? WHERE id = ?",
-            (1 if enabled else 0, "ACTIVE" if enabled else "DISABLED", server_id),
+            """
+            UPDATE mcp_servers
+            SET status = CASE
+                WHEN transport = 'internal' THEN 'INTERNAL'
+                WHEN enabled = 0 THEN 'DISABLED'
+                WHEN status IN ('ACTIVE', 'READY', 'CONNECTED') THEN 'REGISTERED'
+                ELSE status
+            END
+            """
         )
         conn.commit()
-        return {"ok": cur.rowcount > 0, "id": server_id, "enabled": enabled}
+        return cur.rowcount
     finally:
         conn.close()
 
@@ -382,6 +434,105 @@ def mark_automation_run(automation_id: str, db_path: Path = DB_PATH) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+def get_automation(automation_id: str, db_path: Path = DB_PATH) -> dict[str, Any] | None:
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute("SELECT * FROM automations WHERE id = ?", (automation_id,)).fetchone()
+        if row is None:
+            return None
+        d = dict(row)
+        try:
+            d["action"] = json.loads(d.pop("action_json", "{}"))
+        except Exception:
+            d["action"] = {}
+        d["enabled"] = bool(d["enabled"])
+        return d
+    finally:
+        conn.close()
+
+
+def run_automation(automation_id: str, db_path: Path = DB_PATH) -> dict[str, Any]:
+    """Execute the configured action for one automation. Never report success without doing the work."""
+    auto = get_automation(automation_id, db_path=db_path)
+    if auto is None:
+        return {"ok": False, "id": automation_id, "status": "NOT_FOUND", "error": "Automation not found"}
+    if not auto.get("enabled", True):
+        return {"ok": False, "id": automation_id, "status": "DISABLED", "error": "Automation is disabled"}
+
+    action = auto.get("action") or {}
+    action_type = str(action.get("type") or "notify").strip().lower()
+    result: dict[str, Any] = {"action_type": action_type}
+
+    try:
+        if action_type in ("notify", "notification"):
+            message = str(action.get("message") or f"Automation {auto.get('name')} triggered")
+            push_notification(
+                str(auto.get("name") or "Automation"),
+                message,
+                "INFO",
+                "LOOP",
+                db_path=db_path,
+            )
+            result["executed"] = "notification"
+        elif action_type in ("obsidian", "vault_note"):
+            from core.orin_control_plane import sync_obsidian_vault
+            title = str(action.get("title") or auto.get("name") or "Automation_Note")
+            content = str(action.get("content") or action.get("message") or f"Triggered {automation_id}")
+            result["vault"] = sync_obsidian_vault(title, content)
+            result["executed"] = "obsidian"
+        elif action_type in ("orin_task", "task"):
+            from core.orin_control_plane import create_task, dispatch_to_task_engine
+            title = str(action.get("title") or action.get("task") or auto.get("name") or "Automation task")
+            agent_id = str(action.get("agent_id") or "LOOP")
+            task_action = str(action.get("action") or "plan")
+            # Never auto-approve sensitive work from an automation payload.
+            task = create_task(title, agent_id=agent_id, action=task_action, approved=False, db_path=db_path)
+            result["task"] = task
+            if task.get("status") == "QUEUED" and (task.get("auth") or {}).get("allowed"):
+                dispatch = dispatch_to_task_engine(task, db_path=db_path)
+                result["dispatch"] = dispatch
+                result["executed"] = "orin_task_dispatched"
+                if not dispatch.get("runtime_task_id"):
+                    mark_automation_run(automation_id, db_path=db_path)
+                    return {
+                        "ok": False,
+                        "id": automation_id,
+                        "status": "DISPATCH_FAILED",
+                        "name": auto.get("name"),
+                        **result,
+                    }
+            else:
+                result["dispatch"] = "awaiting_approval"
+                result["executed"] = "orin_task_created"
+                mark_automation_run(automation_id, db_path=db_path)
+                return {
+                    "ok": True,
+                    "id": automation_id,
+                    "status": "TASK_AWAITING_APPROVAL",
+                    "name": auto.get("name"),
+                    **result,
+                }
+        else:
+            return {
+                "ok": False,
+                "id": automation_id,
+                "status": "UNSUPPORTED_ACTION",
+                "error": f"Action type '{action_type}' is not executable yet",
+                "action": action,
+            }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "id": automation_id,
+            "status": "FAILED",
+            "error": f"{type(exc).__name__}: {exc}",
+            "action": action,
+        }
+
+    mark_automation_run(automation_id, db_path=db_path)
+    return {"ok": True, "id": automation_id, "status": "COMPLETED", "name": auto.get("name"), **result}
 
 
 # ── Backups ───────────────────────────────────────────────────────────────────

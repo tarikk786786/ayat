@@ -1,0 +1,24 @@
+{
+  "id": "ayat_echo_smoke",
+  "name": "ayat_echo_smoke",
+  "category": "Diagnostics",
+  "version": "1.0.0",
+  "enabled": true,
+  "purpose": "Phase D fixture skill with a real allowlisted smoke probe",
+  "permissions": [
+    "read"
+  ],
+  "dependencies": [],
+  "os": [
+    "Windows",
+    "macOS",
+    "Linux"
+  ],
+  "smoke": {
+    "module": "core.skill_smoke",
+    "callable": "probe_echo",
+    "kwargs": {
+      "message": "Assalamu Alaikum"
+    }
+  }
+}
