@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import { useAutoAnimate } from '@formkit/auto-animate/react'
 import {
   Activity,
   AlertTriangle,
@@ -10,6 +11,7 @@ import {
   RefreshCw,
   Shield,
 } from 'lucide-react'
+import { StaggerGrid, StaggerItem } from '../visual/MotionShell'
 
 interface Props {
   authHeaders: () => HeadersInit
@@ -57,6 +59,8 @@ export const CommandCenter: React.FC<Props> = ({
   const [logs, setLogs] = useState<any[]>([])
   const [desktop, setDesktop] = useState<any>(null)
   const [note, setNote] = useState('')
+  const [taskListRef] = useAutoAnimate()
+  const [agentListRef] = useAutoAnimate()
 
   const refresh = useCallback(async () => {
     if (!hasToken) {
@@ -145,13 +149,13 @@ export const CommandCenter: React.FC<Props> = ({
         </div>
       )}
 
-      <div className="ayat-cc-grid">
-        <div className="ayat-cc-cell ayat-cc-companion ayat-card ayat-glass">
+      <StaggerGrid className="ayat-cc-grid">
+        <StaggerItem className="ayat-cc-cell ayat-cc-companion ayat-card ayat-glass">
           <div className="ayat-cc-cell-h">Companion</div>
           <div className="ayat-cc-companion-body">{companion}</div>
-        </div>
+        </StaggerItem>
 
-        <div className="ayat-cc-cell ayat-card ayat-glass">
+        <StaggerItem className="ayat-cc-cell ayat-card ayat-glass">
           <div className="ayat-cc-cell-h">
             <Brain size={14} /> Models &amp; providers
             <button type="button" className="ayat-linkish" onClick={() => onOpenSection('brain')}>
@@ -176,9 +180,9 @@ export const CommandCenter: React.FC<Props> = ({
               )}
             </div>
           )}
-        </div>
+        </StaggerItem>
 
-        <div className="ayat-cc-cell ayat-card ayat-glass">
+        <StaggerItem className="ayat-cc-cell ayat-card ayat-glass">
           <div className="ayat-cc-cell-h">
             <Bot size={14} /> Agents on duty
             <button type="button" className="ayat-linkish" onClick={() => onOpenSection('office')}>
@@ -188,7 +192,7 @@ export const CommandCenter: React.FC<Props> = ({
           {!agents.length ? (
             <p className="ayat-cc-empty">No agents returned from `/api/agents`.</p>
           ) : (
-            <div className="ayat-cc-agent-grid">
+            <div className="ayat-cc-agent-grid" ref={agentListRef}>
               {agents.map((a) => (
                 <button
                   key={a.id}
@@ -205,9 +209,9 @@ export const CommandCenter: React.FC<Props> = ({
               ))}
             </div>
           )}
-        </div>
+        </StaggerItem>
 
-        <div className="ayat-cc-cell ayat-card ayat-glass">
+        <StaggerItem className="ayat-cc-cell ayat-card ayat-glass">
           <div className="ayat-cc-cell-h">
             <Shield size={14} /> Pending approvals
             <span className="ayat-cc-badge">{pending.length}</span>
@@ -215,7 +219,7 @@ export const CommandCenter: React.FC<Props> = ({
           {!pending.length ? (
             <p className="ayat-cc-empty">No tasks waiting for approval.</p>
           ) : (
-            <div className="ayat-cc-stack">
+            <div className="ayat-cc-stack" ref={taskListRef}>
               {pending.map((t) => (
                 <div key={t.id} className="ayat-cc-row">
                   <div>
@@ -229,9 +233,9 @@ export const CommandCenter: React.FC<Props> = ({
               ))}
             </div>
           )}
-        </div>
+        </StaggerItem>
 
-        <div className="ayat-cc-cell ayat-card ayat-glass">
+        <StaggerItem className="ayat-cc-cell ayat-card ayat-glass">
           <div className="ayat-cc-cell-h">
             <Activity size={14} /> Workflows &amp; tasks
             <button type="button" className="ayat-linkish" onClick={() => onOpenSection('agents')}>
@@ -253,9 +257,9 @@ export const CommandCenter: React.FC<Props> = ({
               ))}
             </div>
           )}
-        </div>
+        </StaggerItem>
 
-        <div className="ayat-cc-cell ayat-card ayat-glass">
+        <StaggerItem className="ayat-cc-cell ayat-card ayat-glass">
           <div className="ayat-cc-cell-h">
             <AlertTriangle size={14} /> Alerts
             <button type="button" className="ayat-linkish" onClick={() => onOpenWindow('notifications', 'Notifications')}>
@@ -278,9 +282,9 @@ export const CommandCenter: React.FC<Props> = ({
               ))}
             </div>
           )}
-        </div>
+        </StaggerItem>
 
-        <div className="ayat-cc-cell ayat-card ayat-glass">
+        <StaggerItem className="ayat-cc-cell ayat-card ayat-glass">
           <div className="ayat-cc-cell-h">
             <Database size={14} /> Memory snapshot
             <button type="button" className="ayat-linkish" onClick={() => onOpenSection('memory')}>
@@ -307,9 +311,9 @@ export const CommandCenter: React.FC<Props> = ({
               )}
             </div>
           )}
-        </div>
+        </StaggerItem>
 
-        <div className="ayat-cc-cell ayat-card ayat-glass">
+        <StaggerItem className="ayat-cc-cell ayat-card ayat-glass">
           <div className="ayat-cc-cell-h">
             <Plug size={14} /> MCP &amp; desktop
             <button type="button" className="ayat-linkish" onClick={() => onOpenSection('mcp')}>
@@ -336,14 +340,14 @@ export const CommandCenter: React.FC<Props> = ({
               </div>
             )}
           </div>
-        </div>
+        </StaggerItem>
 
-        <div className="ayat-cc-cell ayat-cc-wide ayat-card ayat-glass">
+        <StaggerItem className="ayat-cc-cell ayat-cc-wide ayat-card ayat-glass">
           <div className="ayat-cc-cell-h">Conversation</div>
           {conversation}
-        </div>
+        </StaggerItem>
 
-        <div className="ayat-cc-cell ayat-card ayat-glass">
+        <StaggerItem className="ayat-cc-cell ayat-card ayat-glass">
           <div className="ayat-cc-cell-h">
             <Activity size={14} /> Recent activity
             <button type="button" className="ayat-linkish" onClick={() => onOpenWindow('logs', 'Logs & Activity Center')}>
@@ -361,8 +365,8 @@ export const CommandCenter: React.FC<Props> = ({
               ))}
             </div>
           )}
-        </div>
-      </div>
+        </StaggerItem>
+      </StaggerGrid>
     </div>
   )
 }

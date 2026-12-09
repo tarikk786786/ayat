@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { useAutoAnimate } from '@formkit/auto-animate/react'
 import { Bot, Building2, Check, RefreshCw, Users } from 'lucide-react'
+import { SupportOrb } from '../visual/SupportOrb'
 
 interface Props {
   authHeaders: () => HeadersInit
@@ -26,6 +28,8 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, onError }) =>
   const [agentId, setAgentId] = useState('ORIN')
   const [action, setAction] = useState('plan')
   const [busy, setBusy] = useState(false)
+  const [activityRef] = useAutoAnimate()
+  const [chipRef] = useAutoAnimate()
 
   const load = async () => {
     try {
@@ -97,9 +101,17 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, onError }) =>
             Departments, coworkers, assignments and approvals — CrewSpace / Atlas / Mission Control patterns on AYAT ORIN agents.
           </p>
         </div>
-        <button type="button" className="ayat-btn" onClick={load}>
-          <RefreshCw size={14} /> Refresh
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <SupportOrb
+            state={busy || tasks.some((t) => String(t.status || '').includes('RUNNING')) ? 'executing' : 'idle'}
+            level={busy ? 0.4 : 0.08}
+            size={52}
+            label="Office pulse"
+          />
+          <button type="button" className="ayat-btn" onClick={load}>
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </div>
       </div>
 
       <div className="ayat-office-layout">
@@ -133,7 +145,7 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, onError }) =>
           ))}
           <div className="ayat-office-dept">
             <div className="ayat-cc-row-title">All registered</div>
-            <div className="ayat-office-chips">
+            <div className="ayat-office-chips" ref={chipRef}>
               {agents.map((a) => (
                 <button
                   key={a.id}
@@ -225,7 +237,7 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, onError }) =>
           <div className="ayat-cc-cell-h" style={{ marginTop: 16 }}>
             Org activity
           </div>
-          <div className="ayat-cc-stack" style={{ maxHeight: 220, overflow: 'auto' }}>
+          <div className="ayat-cc-stack" style={{ maxHeight: 220, overflow: 'auto' }} ref={activityRef}>
             {tasks.slice(0, 15).map((t) => (
               <div key={t.id} className="ayat-cc-row-meta">
                 <b>[{t.agent_id}]</b> {t.title} · {t.status}

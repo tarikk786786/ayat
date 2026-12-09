@@ -1446,6 +1446,27 @@ class CommandCenterPage(_BasePage):
         )
         self._win = win
         self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        companion = HoloPanel("COMPANION SUPPORT ORB", "VoiceOrbs-style · bounded")
+        row = QHBoxLayout()
+        try:
+            from gui.support_orb import SupportOrbWidget
+
+            self._orb = SupportOrbWidget(96)
+            row.addWidget(self._orb)
+        except Exception:
+            self._orb = None
+            row.addWidget(_lbl("Orb unavailable", 11, C.TEXT_DIM))
+        row.addWidget(
+            _lbl(
+                "Audio-reactive support chrome (emerald/champagne). Full HUD avatar stays on HOME. "
+                "Motion respects Appearance → motion profile.",
+                11,
+                C.TEXT_MED,
+            ),
+            1,
+        )
+        companion.body.addLayout(row)
+        self.body.addWidget(companion)
         self._brain = HoloPanel("MODELS & PROVIDERS", "brain")
         self._brain_box = QVBoxLayout()
         self._brain.body.addLayout(self._brain_box)
@@ -1473,6 +1494,12 @@ class CommandCenterPage(_BasePage):
     def refresh(self) -> None:
         for box in (self._brain_box, self._agents_box, self._tasks_box, self._mcp_box):
             self._clear(box)
+        if self._orb is not None:
+            st = str(getattr(self._win, "_assistant_state", None) or getattr(self._win, "_state", "idle") or "idle")
+            try:
+                self._orb.set_state(st, 0.15 if st in ("listening", "speaking") else 0.05)
+            except Exception:
+                pass
         try:
             from core.brain_orchestrator import get_brain_status
             st = get_brain_status() or {}

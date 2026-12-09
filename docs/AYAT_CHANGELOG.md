@@ -1,5 +1,15 @@
 # AYAT Changelog
 
+## Unreleased — Premium motion (web + EXE) (2026-12-09, Asia/Calcutta)
+
+### Added
+- `motion` + `@formkit/auto-animate` — panel stagger, section fade, list transitions
+- `visual/SupportOrb.tsx` + `gui/support_orb.py` — VoiceOrbs-style compact audio-reactive orb (header + Command Center)
+- `gui/motion_fx.py` — Qt page fade-in honouring LOOK.motion for desktop EXE
+
+### Changed
+- Command Center / AI Office use Motion + AutoAnimate; companion remains a bounded cell
+
 ## Unreleased — Dual-surface desktop EXE foundations (2026-12-09, Asia/Calcutta)
 
 ### Added

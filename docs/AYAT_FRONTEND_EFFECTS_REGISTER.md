@@ -76,11 +76,13 @@
 
 | Repo | Decision | Notes |
 |---|---|---|
-| Motion (Framer Motion) | **ADOPT V1** | App chrome, panels, message enter |
+| Motion (Framer Motion) | **ADOPTED V1** (`motion` npm, `visual/MotionShell.tsx`) | Section fade/slide, Command Center stagger; LazyMotion |
 | GSAP (+ ScrollTrigger) | EVALUATE V2 | Complex cinematic sequences only |
 | Anime.js / Mo.js / Popmotion | REJECT default | Overlap with Motion |
-| React Spring | EVALUATE | Alternative to Motion — choose one |
-| AutoAnimate | ADOPT V2 | List layout transitions |
+| React Spring | REJECT (chose Motion) | One React motion engine |
+| AutoAnimate | **ADOPTED V1** (`@formkit/auto-animate`) | Agent/task list transitions |
+| VoiceOrbs (amunozdev/voiceorbs) | **ADAPT** → `SupportOrb` (web + `gui/support_orb.py`) | Compact state orb — never full-bleed |
+| Desktop Qt `motion_fx` | **ADOPTED** | Page fade-in on EXE page switches; LOOK.motion aware |
 | Lenis | EVALUATE | Smooth scroll if marketing pages appear |
 | Theatre.js / Tween.js | EVALUATE | Timeline / low-level |
 

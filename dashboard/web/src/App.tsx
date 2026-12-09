@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { AyatCore3D, AyatGesture, AyatOutfit, AyatState, AyatVisualMode } from './components/AyatCore3D'
-import { useVisualExperience } from './visual'
+import { AyatMotionRoot, FadeSlideIn, SupportOrb, useVisualExperience } from './visual'
 import { FloatingWindow, WinState } from './components/FloatingWindow'
 import { MusicStudio } from './components/MusicStudio'
 import { SmartHomeCenter } from './components/SmartHomeCenter'
@@ -386,11 +386,15 @@ export function App() {
   ]
 
   return (
+    <AyatMotionRoot>
     <div className="ayat-shell" data-ayat-state={ayatState} data-ayat-vxe-tier={vxe.quality.tier}>
       <header className="ayat-header">
-        <div>
-          <div className="ayat-brand-title">AYAT</div>
-          <div className="ayat-brand-sub">YOUR WORLD, UNDERSTOOD. · CREATED BY TARIK ISLAM</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <SupportOrb state={ayatState} level={audioLevel} size={56} />
+          <div>
+            <div className="ayat-brand-title">AYAT</div>
+            <div className="ayat-brand-sub">YOUR WORLD, UNDERSTOOD. · CREATED BY TARIK ISLAM</div>
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {[1, 2, 3].map((ws) => (
@@ -475,6 +479,7 @@ export function App() {
         )}
 
         <section aria-label="Workspace Panel" className="ayat-card ayat-glass" style={{ overflowY: 'auto' }}>
+          <FadeSlideIn id={section} style={{ minHeight: '100%' }}>
           {section === 'core' && (
             <CommandCenter
               hasToken={Boolean(token)}
@@ -489,6 +494,7 @@ export function App() {
               companion={
                 <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
                   <div className="ayat-companion-toolbar">
+                    <SupportOrb state={ayatState} level={audioLevel} size={48} />
                     <button type="button" className="ayat-btn" onClick={() => setVisualMode((m) => (m === 'core' ? 'avatar' : 'core'))}>
                       {visualMode === 'core' ? 'Show avatar' : 'Show particle core'}
                     </button>
@@ -620,6 +626,7 @@ export function App() {
               onResetLayout={() => setWindows([])}
             />
           )}
+          </FadeSlideIn>
         </section>
       </main>
 
@@ -813,6 +820,7 @@ export function App() {
         ))}
       </footer>
     </div>
+    </AyatMotionRoot>
   )
 }
 

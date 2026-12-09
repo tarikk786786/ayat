@@ -1424,6 +1424,12 @@ class MainWindow(QMainWindow):
             return
         self._style_nav_btns(key)
         self._main_stack.setCurrentWidget(page)
+        try:
+            from gui.motion_fx import fade_in_widget
+
+            fade_in_widget(page, base_ms=260)
+        except Exception:
+            pass
         if hasattr(page, "on_show"):
             page.on_show()
         if hasattr(self, "_update_connectors"):
