@@ -1429,8 +1429,12 @@ class DashboardServer:
             if not _check_rate(req, "chat", limit=40, window=60.0):
                 return JSONResponse({"ok": False, "error": "Rate limit exceeded"}, status_code=429)
             body = await req.json()
+            import asyncio
             from core.conversation_engine import chat_turn
-            return chat_turn(
+            # Keep synchronous model/provider work off the ASGI event loop.
+            # This lets disconnects and concurrent mic/API requests be serviced.
+            return await asyncio.to_thread(
+                chat_turn,
                 str(body.get("message", "")),
                 conversation_id=str(body.get("conversation_id", "default")),
                 task_type=str(body.get("task_type", "main_conversation")),
@@ -1472,8 +1476,11 @@ class DashboardServer:
             if not _check_rate(req, "tts", limit=30, window=60.0):
                 return JSONResponse({"ok": False, "error": "Rate limit exceeded"}, status_code=429)
             body = await req.json()
+            import asyncio
             from core.voice_pipeline import synthesize_speech
-            return synthesize_speech(
+            # TTS providers perform blocking network and local model work.
+            return await asyncio.to_thread(
+                synthesize_speech,
                 str(body.get("text", "")),
                 preferred_voice=str(body.get("preferred_voice", "")),
                 style=str(body.get("style", "warm")),
