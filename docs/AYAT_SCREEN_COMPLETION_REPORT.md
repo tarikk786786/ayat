@@ -61,7 +61,7 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 
 ## Remaining highest leverage (honest blockers)
 
-1. Windows `qtwebview2` embed + EXE-5 smoke — EXE-4 CI onedir artifact is green; run `packaging/smoke_windows.ps1` on Win10/11 + WebView2 against the artifact
+1. Interactive desktop EXE-5 QA (optional residual) — CI soft-smoke green (`docs/AYAT_EXE_SMOKE_EVIDENCE.md`); deeper click-through still recommended on a user PC
 2. Licensed **persona-fitting** VRM companion mesh — place redistributable `ayat.vrm` under `dashboard/static/os/avatars/`; portrait-first humanoid already ships dual-surface without it  
 3. Hardware-mic Playwright capture smoke (browser permission + device) — mic-free listen→act→speak smoke is green (`tools/test_listen_command_speak_smoke.py`)  
 

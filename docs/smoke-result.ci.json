@@ -1,0 +1,16 @@
+﻿{
+    "ok":  true,
+    "exe":  "dist\\AYAT\\AYAT.exe",
+    "exe_exists":  true,
+    "webview2":  true,
+    "webview2_note":  [
+                          "WebView2 runtime registry pv=158.0.4370.45 at HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+                      ],
+    "launched":  true,
+    "stayed_up":  true,
+    "pid":  10168,
+    "exit_code":  null,
+    "observe_s":  20,
+    "mode":  "ci",
+    "timestamp_utc":  "2026-12-09T08:11:51.4399202Z"
+}
