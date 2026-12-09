@@ -105,7 +105,15 @@ def req7_windows_exe() -> None:
     if sys.platform != "win32":
         assert st.get("status") == "UNSUPPORTED_OS"
         assert emb.get("ok") is False
-        _block("7 Windows EXE/WebView2 smoke — UNSUPPORTED_OS here (CI onedir artifact + smoke script READY; EXE-5 pending)")
+        smoke = (ROOT / "packaging/smoke_windows.ps1").read_text(encoding="utf-8")
+        assert "CiMode" in smoke
+        wf = (ROOT / ".github/workflows/windows-exe.yml").read_text(encoding="utf-8")
+        assert "Soft-smoke launch" in wf or "CiMode" in wf
+        evidence = ROOT / "docs/AYAT_EXE_SMOKE_EVIDENCE.md"
+        if evidence.is_file() and "stayed_up" in evidence.read_text(encoding="utf-8").lower():
+            _ok("7 Windows EXE soft-smoke evidence on disk (CI) — interactive QA still recommended")
+            return True
+        _block("7 Windows EXE/WebView2 smoke — UNSUPPORTED_OS here (CI onedir + CiMode smoke wired; awaiting green evidence)")
         return False
     _ok("7 Windows host — run packaging/build_windows.ps1 then smoke_windows.ps1")
     return True

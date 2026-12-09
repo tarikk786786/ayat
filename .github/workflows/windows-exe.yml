@@ -46,6 +46,12 @@ jobs:
           python -m PyInstaller packaging/ayat.spec --noconfirm
           if (-not (Test-Path dist\AYAT\AYAT.exe)) { throw "dist/AYAT/AYAT.exe missing after PyInstaller" }
 
+      - name: Soft-smoke launch AYAT.exe
+        run: |
+          powershell -ExecutionPolicy Bypass -File packaging/smoke_windows.ps1 -ExePath dist\AYAT\AYAT.exe -CiMode -ObserveSeconds 20
+          if (-not (Test-Path packaging\smoke-result.json)) { throw "smoke-result.json missing" }
+          Get-Content packaging\smoke-result.json
+
       - name: Upload AYAT onedir
         uses: actions/upload-artifact@v4
         with:
@@ -54,10 +60,12 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload smoke script
+      - name: Upload smoke script + result
         uses: actions/upload-artifact@v4
         with:
-          name: AYAT-windows-smoke-script
-          path: packaging/smoke_windows.ps1
+          name: AYAT-windows-smoke
+          path: |
+            packaging/smoke_windows.ps1
+            packaging/smoke-result.json
           if-no-files-found: error
           retention-days: 14

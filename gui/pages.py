@@ -1830,6 +1830,10 @@ class CommandCenterPage(_BasePage):
         self._alerts_box = QVBoxLayout()
         self._alerts.body.addLayout(self._alerts_box)
         self.body.addWidget(self._alerts)
+        self._conv = HoloPanel("RECENT CONVERSATIONS", "ayat_store")
+        self._conv_box = QVBoxLayout()
+        self._conv.body.addLayout(self._conv_box)
+        self.body.addWidget(self._conv)
         self._cc_note = _lbl("", 11, C.TEXT_MED)
         self.body.addWidget(self._cc_note)
         self.body.addStretch()
@@ -1867,7 +1871,7 @@ class CommandCenterPage(_BasePage):
         self.refresh()
 
     def refresh(self) -> None:
-        for box in (self._brain_box, self._agents_box, self._tasks_box, self._mcp_box, self._memory_box, self._alerts_box):
+        for box in (self._brain_box, self._agents_box, self._tasks_box, self._mcp_box, self._memory_box, self._alerts_box, self._conv_box):
             self._clear(box)
         st = str(getattr(self._win, "_assistant_state", None) or getattr(self._win, "_state", "idle") or "idle")
         level = 0.35 if st in ("listening", "speaking") else 0.08
@@ -1965,6 +1969,20 @@ class CommandCenterPage(_BasePage):
                 )
         except Exception as exc:
             self._alerts_box.addWidget(_lbl(f"Alerts unavailable: {type(exc).__name__}", 11, C.AMB))
+        try:
+            from core.ayat_store import list_conversations
+            convs = list_conversations(limit=8) or []
+            if not convs:
+                self._conv_box.addWidget(_lbl("No conversations yet — speak or type in the chat panel.", 11, C.TEXT_DIM))
+            for c in convs[:8]:
+                self._conv_box.addWidget(
+                    DataRow(
+                        str(c.get("title") or c.get("id") or "Chat")[:36],
+                        str(c.get("summary") or c.get("language") or c.get("updated_at") or "")[:80],
+                    )
+                )
+        except Exception as exc:
+            self._conv_box.addWidget(_lbl(f"Conversations unavailable: {type(exc).__name__}", 11, C.AMB))
 
 
 class OrganisationOfficePage(_BasePage):
