@@ -181,6 +181,39 @@ def get_orchestrator() -> BrainOrchestrator:
     return _ORCHESTRATOR
 
 
+def get_gateway_tools_for_brain(agent_role: str = "owner", domain: str = "") -> list[dict[str, Any]]:
+    """Return unified FastMCP 4 tool declarations filtered by caller agent_role."""
+    try:
+        from core.mcp.gateway import get_gateway
+        gw = get_gateway()
+        gw.initialize()
+        if domain:
+            return gw.list_registry(agent_role=agent_role, domain=domain)
+        return gw.tool_declarations(agent_role=agent_role)
+    except Exception:
+        return []
+
+
+def execute_brain_tool(
+    tool_name: str,
+    arguments: dict[str, Any] | None = None,
+    *,
+    actor: str = "brain",
+    agent_role: str = "owner",
+    approval_id: str = "",
+) -> dict[str, Any]:
+    """Execute a tool through AYAT's FastMCP 4 central gateway for any AI brain."""
+    from core.mcp.gateway import get_gateway
+    return get_gateway().invoke_tool_sync(
+        tool_name,
+        arguments or {},
+        actor=actor,
+        agent_role=agent_role,
+        authenticated=True,
+        approval_id=approval_id,
+    )
+
+
 def get_brain_status() -> dict[str, Any]:
     """Return live configuration and per-role routing from memory/config_manager.py."""
     from memory.config_manager import get_thinking_enabled, is_configured, load_api_keys
@@ -215,6 +248,15 @@ def get_brain_status() -> dict[str, Any]:
         configured = (p["id"] == "gemini" and has_key) or (bool(p["env_key"]) and bool(os.getenv(p["env_key"], "").strip())) or p["local"]
         providers_status.append({**p, "configured": configured})
 
+    gw_summary: dict[str, Any] = {}
+    try:
+        from core.mcp.gateway import get_gateway
+        gw = get_gateway()
+        gw.initialize()
+        gw_summary = gw.health_snapshot()
+    except Exception as exc:
+        gw_summary = {"ok": False, "error": str(exc)}
+
     return {
         "active_provider": str(active_provider),
         "has_key": has_key,
@@ -229,6 +271,7 @@ def get_brain_status() -> dict[str, Any]:
         "roles": roles_out,
         "providers": providers_status,
         "observability": _ORCHESTRATOR.observability_snapshot(),
+        "gateway": gw_summary,
     }
 
 

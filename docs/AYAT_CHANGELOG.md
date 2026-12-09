@@ -1,5 +1,14 @@
 # AYAT Changelog
 
+## Unreleased — FastMCP 4 Central AI Tool & API Connectivity Gateway (`cursor/phase-zero-to-e-sync`, 2026-12-09, Asia/Calcutta)
+
+### Added & Connected
+- Added central FastMCP 4 gateway (`core/mcp/gateway.py`, `fastmcp>=4.2,<5`, `mcp>=1.9,<3`) mounting modular `FastMCP` domain servers (`core`, `memory`, `browser`, `agents`, `actions`, `plugins`, `ext`) behind one unified tool registry and `AyatGatewayMiddleware`.
+- Enforced middleware authentication, agent-role RBAC (blocking web agents such as `researcher` from private `memory_*` discovery/invocation), fail-closed two-step server-bound approvals (`approval_id` bound to tool + arguments SHA-256), bounded retries with backoff, timeouts, task progress/cancellation, and observability logging (`core.backend_intelligence`, `core.desktop_services`, `core.event_bus`).
+- Mounted FastMCP 4 streamable-HTTP ASGI app at `/mcp-gateway` with lifespan management & Bearer token auth alongside `/api/gateway/*` REST + SSE endpoints in `dashboard/server.py`, and synced newly connected external MCP tools automatically into `ext`.
+- Wired `core/brain_orchestrator.py`, `core/tasks/tools.py`, `main.py` Live fallback execution, `dashboard/web/src/components/PluginCenterPanel.tsx` (`0. FastMCP Gateway` tab), and `command-center/services/ayatClient.ts` typed gateway client methods.
+- Added integration & HTTP/ASGI test suite `tools/test_fastmcp_gateway.py` (6/6) wired into `tools/test_ayat_suite.py` (`test_fastmcp_gateway_suite`).
+
 ## Unreleased — Phase Zero→E Unification, Windows Launcher & OS Polish (`cursor/phase-zero-to-e-sync`, 2026-12-09, Asia/Calcutta)
 
 ### Added & Unified

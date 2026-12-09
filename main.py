@@ -1784,7 +1784,17 @@ class JarvisLive:
                     )
                     result = r or "Done."
                 else:
-                    result = f"Unknown tool: {name}"
+                    try:
+                        from core.mcp.gateway import get_gateway
+                        gw = get_gateway()
+                        gw.initialize()
+                        gw_res = await gw.invoke_tool(name, args, actor="live", agent_role="owner", source="live")
+                        if gw_res.get("ok"):
+                            result = str(gw_res.get("text") or gw_res.get("output") or "Done.")
+                        else:
+                            result = str(gw_res.get("error") or f"Unknown tool: {name}")
+                    except Exception:
+                        result = f"Unknown tool: {name}"
 
         except Exception as e:
             result = f"Tool '{name}' failed: {e}"

@@ -44,4 +44,48 @@ export class AyatClient {
   del<T = any>(path: string): Promise<T> {
     return this.request<T>(path, { method: 'DELETE' })
   }
+
+  gatewayHealth<T = any>(): Promise<T> {
+    return this.get<T>('/api/gateway')
+  }
+
+  gatewayRefresh<T = any>(): Promise<T> {
+    return this.post<T>('/api/gateway/refresh', {})
+  }
+
+  gatewayTools<T = any>(domain = '', agentRole = 'owner'): Promise<T> {
+    const q = new URLSearchParams()
+    if (domain) q.set('domain', domain)
+    if (agentRole) q.set('agent_role', agentRole)
+    const qs = q.toString()
+    return this.get<T>(`/api/gateway/tools${qs ? `?${qs}` : ''}`)
+  }
+
+  gatewayInvoke<T = any>(tool: string, args: Record<string, any> = {}, approvalId = ''): Promise<T> {
+    return this.post<T>('/api/gateway/invoke', { tool, arguments: args, approval_id: approvalId })
+  }
+
+  gatewaySubmitTask<T = any>(tool: string, args: Record<string, any> = {}, approvalId = ''): Promise<T> {
+    return this.post<T>('/api/gateway/tasks', { tool, arguments: args, approval_id: approvalId })
+  }
+
+  gatewayTasks<T = any>(limit = 30): Promise<T> {
+    return this.get<T>(`/api/gateway/tasks?limit=${limit}`)
+  }
+
+  gatewayCancelTask<T = any>(runId: string): Promise<T> {
+    return this.post<T>(`/api/gateway/tasks/${encodeURIComponent(runId)}/cancel`, {})
+  }
+
+  gatewayApprovals<T = any>(limit = 40): Promise<T> {
+    return this.get<T>(`/api/gateway/approvals?limit=${limit}`)
+  }
+
+  gatewayDecideApproval<T = any>(approvalId: string, approve: boolean): Promise<T> {
+    return this.post<T>(`/api/gateway/approvals/${encodeURIComponent(approvalId)}/${approve ? 'approve' : 'reject'}`, {})
+  }
+
+  gatewayLogs<T = any>(limit = 50): Promise<T> {
+    return this.get<T>(`/api/gateway/logs?limit=${limit}`)
+  }
 }

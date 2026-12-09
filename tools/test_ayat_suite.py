@@ -307,6 +307,23 @@ def test_dashboard_security_and_session_gates():
     assert "no-store" in os_resp.headers.get("cache-control", "")
 
 
+def test_fastmcp_gateway_suite():
+    from tools.test_fastmcp_gateway import (
+        test_async_task_execution_and_cancellation,
+        test_brain_and_task_tools_integration,
+        test_external_mcp_sync_to_gateway,
+        test_fastapi_gateway_endpoints_and_asgi_mount,
+        test_gateway_discovery_and_mounts,
+        test_middleware_auth_rbac_and_fail_closed_approvals,
+    )
+    test_gateway_discovery_and_mounts()
+    test_middleware_auth_rbac_and_fail_closed_approvals()
+    test_brain_and_task_tools_integration()
+    test_async_task_execution_and_cancellation()
+    test_fastapi_gateway_endpoints_and_asgi_mount()
+    test_external_mcp_sync_to_gateway()
+
+
 if __name__ == "__main__":
     tests = [
         test_branding_audit,
@@ -324,6 +341,7 @@ if __name__ == "__main__":
         test_capability_lifecycle,
         test_memory_facade_and_routing,
         test_dashboard_security_and_session_gates,
+        test_fastmcp_gateway_suite,
     ]
     for fn in tests:
         fn()

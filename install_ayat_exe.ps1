@@ -41,7 +41,7 @@ if ($LASTEXITCODE -ge 8) {
     throw "robocopy failed copying dist\AYAT (exit code $LASTEXITCODE)"
 }
 
-foreach ($dirName in @("config", "data", "locales", "models", "skills", "templates", "assets")) {
+foreach ($dirName in @("actions", "agents", "config", "data", "locales", "models", "plugins", "skills", "templates", "assets")) {
     $src = Join-Path $RepoRoot $dirName
     $dst = Join-Path $InstallDir $dirName
     if (Test-Path $src) {

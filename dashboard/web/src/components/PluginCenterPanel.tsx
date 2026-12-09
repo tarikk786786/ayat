@@ -7,6 +7,7 @@ interface Props {
 }
 
 const PAGES = [
+  ['gateway', '0. FastMCP Gateway'],
   ['discover', '1. Discover'],
   ['installed', '2. Installed'],
   ['mcp', '3. MCP Servers'],
@@ -45,12 +46,17 @@ export const PluginCenterPanel: React.FC<Props> = ({ authHeaders, onError }) => 
   const [specJson, setSpecJson] = useState('')
   const [credKey, setCredKey] = useState('')
   const [credVal, setCredVal] = useState('')
+  const [gwHealth, setGwHealth] = useState<any>(null)
+  const [gwTools, setGwTools] = useState<any[]>([])
+  const [gwDomain, setGwDomain] = useState<string>('')
+  const [gwResult, setGwResult] = useState<string>('')
 
   const load = async () => {
     try {
-      const [r1, r2] = await Promise.all([
+      const [r1, r2, r3] = await Promise.all([
         fetch('/api/plugins', { headers: authHeaders() }),
         fetch('/api/plugins/logs?limit=40', { headers: authHeaders() }),
+        fetch('/api/gateway', { headers: authHeaders() }),
       ])
       if (!r1.ok) throw new Error(`Plugins HTTP ${r1.status}`)
       const d1 = await r1.json()
@@ -58,6 +64,12 @@ export const PluginCenterPanel: React.FC<Props> = ({ authHeaders, onError }) => 
       setTools(d1.tools || [])
       if (!selectedId && d1.plugins?.length) setSelectedId(d1.plugins[0].id)
       if (r2.ok) setLogs((await r2.json()).logs || [])
+      if (r3.ok) {
+        const g = await r3.json()
+        setGwHealth(g)
+        const rt = await fetch('/api/gateway/tools', { headers: authHeaders() })
+        if (rt.ok) setGwTools((await rt.json()).tools || [])
+      }
     } catch (e: any) {
       onError(e.message)
     }
@@ -133,7 +145,60 @@ export const PluginCenterPanel: React.FC<Props> = ({ authHeaders, onError }) => 
         ))}
       </div>
 
-      {page === 'history' ? (
+      {page === 'gateway' ? (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <div style={{ padding: 8, borderRadius: 7, background: '#171A1E', border: '1px solid rgba(197,164,109,0.28)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: 11 }}>
+            <span>
+              <b style={{ color: '#C5A46D' }}>{gwHealth?.gateway || 'FastMCP 4'} v{gwHealth?.version || '4.2.7'}</b> · {gwHealth?.total_tools || gwTools.length} Unified Tools · Calls {gwHealth?.metrics?.calls_total ?? 0} (OK {gwHealth?.metrics?.calls_ok ?? 0})
+            </span>
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+              {['', ...(gwHealth?.mounted_servers || [])].map((dom) => (
+                <button key={dom || 'all'} onClick={() => setGwDomain(dom)} style={{ padding: '2px 6px', fontSize: 10, borderRadius: 4, border: '1px solid rgba(197,164,109,0.3)', background: gwDomain === dom ? '#103B36' : '#122422', color: '#F7F2E7', cursor: 'pointer' }}>
+                  {dom || 'All'}
+                </button>
+              ))}
+              <button onClick={async () => { await fetch('/api/gateway/refresh', { method: 'POST', headers: authHeaders() }); load() }} style={{ padding: '2px 7px', fontSize: 10, borderRadius: 4, background: '#C5A46D', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Sync Registry</button>
+            </div>
+          </div>
+
+          {(gwHealth?.approvals || []).filter((a: any) => a.status === 'PENDING').map((a: any) => (
+            <div key={a.approval_id} style={{ padding: 7, borderRadius: 6, background: '#261C12', border: '1px solid #C5A46D', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <span><b>Approval Needed:</b> {a.tool_name} ({a.actor}) · {a.reason}</span>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button onClick={async () => { await fetch(`/api/gateway/approvals/${a.approval_id}/approve`, { method: 'POST', headers: authHeaders() }); load() }} style={{ padding: '3px 8px', background: '#38B889', color: '#171A1E', border: 'none', borderRadius: 4, fontWeight: 700, cursor: 'pointer' }}>Approve</button>
+                <button onClick={async () => { await fetch(`/api/gateway/approvals/${a.approval_id}/reject`, { method: 'POST', headers: authHeaders() }); load() }} style={{ padding: '3px 8px', background: 'transparent', color: '#D9534F', border: '1px solid #D9534F', borderRadius: 4, cursor: 'pointer' }}>Reject</button>
+              </div>
+            </div>
+          ))}
+
+          {gwResult && (
+            <pre style={{ margin: 0, padding: 8, borderRadius: 6, background: '#101417', color: '#DDE3ED', fontSize: 10, maxHeight: 110, overflow: 'auto', border: '1px solid rgba(56,184,137,0.35)' }}>{gwResult}</pre>
+          )}
+
+          <div style={{ display: 'grid', gap: 4, maxHeight: 220, overflowY: 'auto' }}>
+            {gwTools.filter((t) => !gwDomain || t.domain === gwDomain).map((t) => (
+              <div key={t.gateway_name} style={{ padding: 6, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div>
+                  <b style={{ color: '#F7F2E7' }}>{t.gateway_name}</b> <span style={{ color: '#C5A46D' }}>[{t.domain}]</span> {t.sensitive && <span style={{ color: '#E09F3E' }}>[GATED]</span>}
+                  <div style={{ fontSize: 10, color: '#9BA5B4' }}>{t.description}</div>
+                </div>
+                {Object.keys(t.parameters?.properties || {}).length === 0 && (
+                  <button
+                    onClick={async () => {
+                      const r = await fetch('/api/gateway/invoke', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ tool: t.gateway_name, arguments: {} }) })
+                      setGwResult(JSON.stringify(await r.json(), null, 2))
+                      load()
+                    }}
+                    style={{ padding: '3px 8px', borderRadius: 4, background: '#122422', color: '#38B889', border: '1px solid #38B889', fontSize: 10, cursor: 'pointer' }}
+                  >
+                    Run
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : page === 'history' ? (
         <div style={{ display: 'grid', gap: 4, maxHeight: 230, overflowY: 'auto' }}>
           {logs.map((l) => (
             <div key={l.id} style={{ padding: 6, borderRadius: 5, background: '#171A1E', fontSize: 11 }}>

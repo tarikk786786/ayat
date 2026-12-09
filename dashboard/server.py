@@ -22,7 +22,7 @@ from typing import Annotated
 _DEPS_OK = False
 try:
     from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
-    from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
+    from fastapi.responses import HTMLResponse, JSONResponse, FileResponse, StreamingResponse
     import uvicorn
     _DEPS_OK = True
 except ImportError:
@@ -897,7 +897,36 @@ class DashboardServer:
     # ── FastAPI app ───────────────────────────────────────────────────────
 
     def _build_app(self) -> "FastAPI":
-        app = FastAPI(docs_url=None, redoc_url=None)
+        def _valid(tok: str) -> bool:
+            """Is this token live? Expired ones are dropped as they are found,
+            which keeps the sweep free and needs no background timer."""
+            if not tok:
+                return False
+            issued = self._tokens.get(tok)
+            if issued is None:
+                return False
+            if time.time() - issued > _TOKEN_TTL_SECONDS:
+                self._tokens.pop(tok, None)
+                self._token_keys.pop(tok, None)
+                return False
+            return True
+
+        def _auth(req: Request) -> bool:
+            return _valid(req.headers.get("authorization", "")
+                          .removeprefix("Bearer ").strip())
+
+        _gw_asgi = None
+        _gw_lifespan = None
+        try:
+            from core.mcp.gateway import get_gateway
+            _gw = get_gateway()
+            _gw_asgi, _gw_lifespan = _gw.create_http_app(auth_verifier=_valid)
+        except Exception as _gw_err:
+            print(f"[Gateway] FastMCP mount skipped: {_gw_err}")
+
+        app = FastAPI(docs_url=None, redoc_url=None, lifespan=_gw_lifespan)
+        if _gw_asgi is not None:
+            app.mount("/mcp-gateway", _gw_asgi)
 
         @app.middleware("http")
         async def _trace_middleware(req: Request, call_next):
@@ -916,24 +945,6 @@ class DashboardServer:
             except Exception:
                 pass
             return resp
-
-        def _valid(tok: str) -> bool:
-            """Is this token live? Expired ones are dropped as they are found,
-            which keeps the sweep free and needs no background timer."""
-            if not tok:
-                return False
-            issued = self._tokens.get(tok)
-            if issued is None:
-                return False
-            if time.time() - issued > _TOKEN_TTL_SECONDS:
-                self._tokens.pop(tok, None)
-                self._token_keys.pop(tok, None)
-                return False
-            return True
-
-        def _auth(req: Request) -> bool:
-            return _valid(req.headers.get("authorization", "")
-                          .removeprefix("Bearer ").strip())
 
         def _who(req: Request) -> str:
             """The client address a throttle counts against."""
@@ -2101,11 +2112,19 @@ class DashboardServer:
             if blocked is not None:
                 return blocked
             from core.ayat_store import list_mcp_servers
-            from core.mcp import get_mcp_manager
+            from core.mcp import get_gateway, get_mcp_manager
             server = next((s for s in list_mcp_servers() if s["id"] == server_id), None)
             if server is None:
                 return JSONResponse({"ok": False, "error": "Server not found"}, status_code=404)
-            return await get_mcp_manager().connect(server)
+            res = await get_mcp_manager().connect(server)
+            if res.get("ok"):
+                try:
+                    gw = get_gateway()
+                    gw.initialize()
+                    res["gateway_tools_added"] = gw._sync_external_tools(server, res.get("tool_schemas") or [])
+                except Exception:
+                    pass
+            return res
 
         @app.post("/api/mcp/{server_id}/disconnect")
         async def api_mcp_disconnect(req: Request, server_id: str):
@@ -2668,6 +2687,184 @@ class DashboardServer:
                 pass
             finally:
                 self._clients.discard(websocket)
+
+        # ── FastMCP 4 Central Gateway REST & SSE Bridge ──────────────────────
+        @app.get("/api/gateway")
+        async def api_gateway_health(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            gw = get_gateway()
+            snap = gw.initialize()
+            return {
+                **snap,
+                "mcp_http_path": "/mcp-gateway",
+                "logs": gw.recent_logs(25),
+                "approvals": gw.list_approvals(20),
+                "tasks": gw.list_tasks(20),
+            }
+
+        @app.post("/api/gateway/refresh")
+        async def api_gateway_refresh(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked:
+                return blocked
+            from core.mcp.gateway import get_gateway
+            return await asyncio.to_thread(lambda: get_gateway().initialize(force_refresh=True))
+
+        @app.get("/api/gateway/tools")
+        async def api_gateway_tools(req: Request, domain: str = "", agent_role: str = "owner"):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            gw = get_gateway()
+            gw.initialize()
+            tools = gw.list_registry(agent_role=agent_role, domain=domain)
+            return {"ok": True, "count": len(tools), "tools": tools}
+
+        @app.post("/api/gateway/invoke")
+        async def api_gateway_invoke(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked:
+                return blocked
+            body = await req.json()
+            tool_name = str(body.get("tool") or body.get("tool_name") or "").strip()
+            if not tool_name:
+                return JSONResponse({"ok": False, "error": "tool is required"}, status_code=400)
+            res = await get_gateway().invoke_tool(
+                tool_name,
+                body.get("arguments") or {},
+                actor=str(body.get("actor") or "owner"),
+                agent_role=str(body.get("agent_role") or "owner"),
+                authenticated=True,
+                approval_id=str(body.get("approval_id") or ""),
+                max_retries=int(body.get("max_retries") if body.get("max_retries") is not None else 1),
+                timeout_s=float(body.get("timeout_s") or 45.0),
+                source="dashboard_api",
+            )
+            status_code = 403 if res.get("status") == "APPROVAL_REQUIRED" else (200 if res.get("ok") else 400)
+            return JSONResponse(res, status_code=status_code)
+
+        @app.post("/api/gateway/tasks")
+        async def api_gateway_submit_task(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked:
+                return blocked
+            body = await req.json()
+            tool_name = str(body.get("tool") or body.get("tool_name") or "").strip()
+            if not tool_name:
+                return JSONResponse({"ok": False, "error": "tool is required"}, status_code=400)
+            from core.mcp.gateway import get_gateway
+            run = get_gateway().submit_task(
+                tool_name,
+                body.get("arguments") or {},
+                actor=str(body.get("actor") or "owner"),
+                agent_role=str(body.get("agent_role") or "owner"),
+                approval_id=str(body.get("approval_id") or ""),
+                max_retries=int(body.get("max_retries") if body.get("max_retries") is not None else 1),
+                timeout_s=float(body.get("timeout_s") or 45.0),
+            )
+            return JSONResponse({"ok": True, "task": run}, status_code=202)
+
+        @app.get("/api/gateway/tasks")
+        async def api_gateway_tasks_list(req: Request, limit: int = 30):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            return {"ok": True, "tasks": get_gateway().list_tasks(limit=limit)}
+
+        @app.get("/api/gateway/tasks/{run_id}")
+        async def api_gateway_task_get(req: Request, run_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            run = get_gateway().get_task(run_id)
+            if not run:
+                return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
+            return {"ok": True, "task": run}
+
+        @app.post("/api/gateway/tasks/{run_id}/cancel")
+        async def api_gateway_task_cancel(req: Request, run_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked:
+                return blocked
+            from core.mcp.gateway import get_gateway
+            run = get_gateway().cancel_task(run_id)
+            if not run:
+                return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
+            return {"ok": True, "task": run}
+
+        @app.get("/api/gateway/approvals")
+        async def api_gateway_approvals_list(req: Request, limit: int = 40):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            return {"ok": True, "approvals": get_gateway().list_approvals(limit=limit)}
+
+        @app.post("/api/gateway/approvals/{approval_id}/approve")
+        async def api_gateway_approval_approve(req: Request, approval_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked:
+                return blocked
+            from core.mcp.gateway import get_gateway
+            res = get_gateway().decide_approval(approval_id, approve=True, decided_by="owner")
+            if not res:
+                return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
+            return JSONResponse(res, status_code=200 if res.get("ok") else 409)
+
+        @app.post("/api/gateway/approvals/{approval_id}/reject")
+        async def api_gateway_approval_reject(req: Request, approval_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked:
+                return blocked
+            from core.mcp.gateway import get_gateway
+            res = get_gateway().decide_approval(approval_id, approve=False, decided_by="owner")
+            if not res:
+                return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
+            return JSONResponse(res, status_code=200 if res.get("ok") else 409)
+
+        @app.get("/api/gateway/logs")
+        async def api_gateway_logs(req: Request, limit: int = 50):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            return {"ok": True, "logs": get_gateway().recent_logs(limit=limit)}
+
+        @app.get("/api/gateway/stream")
+        async def api_gateway_stream(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            gw = get_gateway()
+            q = gw.subscribe()
+
+            async def _gen():
+                try:
+                    yield f"data: {json.dumps({'event': 'gateway.connected', 'health': gw.health_snapshot()})}\n\n"
+                    while True:
+                        if await req.is_disconnected():
+                            break
+                        try:
+                            ev = await asyncio.wait_for(q.get(), timeout=15.0)
+                            yield f"data: {json.dumps(ev)}\n\n"
+                        except asyncio.TimeoutError:
+                            yield ": keepalive\n\n"
+                finally:
+                    gw.unsubscribe(q)
+
+            return StreamingResponse(_gen(), media_type="text/event-stream")
 
         return app
 

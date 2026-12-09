@@ -159,16 +159,30 @@ class TaskTools:
             if name == "write_file":
                 return self._write(args)
             if name == "recall_memory":
-                from memory.memory_manager import search_memory
-                return search_memory(str(args.get("query") or ""), limit=8)
-            from core.action_loader import _call_handler
+                from core.mcp.gateway import get_gateway
+                gw = get_gateway()
+                role = "researcher" if self.has_web else "executor"
+                gw_res = gw.invoke_tool_sync("memory_recall", {"query": str(args.get("query") or ""), "limit": 8}, actor="task_engine", agent_role=role)
+                if gw_res.get("ok"):
+                    return str(gw_res.get("text") or gw_res.get("output") or "")
+                return outcome.failed(name, str(gw_res.get("error") or "Memory access denied"))
             if name == "file_processor":
                 if str(args.get("action") or "").lower() in ("run", "test"):
                     return outcome.failed(name, "running code is not available to background tasks")
                 if not args.get("file_path"):
                     return outcome.failed(name, "file_path is required")
                 args["file_path"] = str(_inside(self.workdir, args["file_path"]))
-            result = str(_call_handler(self._action(name)["handler"], args, {}) or "Done.")
+            from core.mcp.gateway import get_gateway
+            gw = get_gateway()
+            role = "researcher" if self.has_web else "executor"
+            gw_res = gw.invoke_tool_sync(name, args, actor="task_engine", agent_role=role)
+            if gw_res.get("ok"):
+                result = str(gw_res.get("text") or gw_res.get("output") or "Done.")
+            elif gw_res.get("status") == "APPROVAL_REQUIRED":
+                return outcome.failed(name, str(gw_res.get("error") or "Approval required"))
+            else:
+                from core.action_loader import _call_handler
+                result = str(_call_handler(self._action(name)["handler"], args, {}) or "Done.")
             if "<<<UNTRUSTED" not in result and name in ("file_processor", "web_search"):
                 result = outcome.untrusted("file" if name == "file_processor" else "web", result)
             return result
