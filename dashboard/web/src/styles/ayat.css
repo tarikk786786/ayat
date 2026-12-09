@@ -320,7 +320,7 @@ select:focus-visible {
   animation: ayatVxeError 520ms ease-in-out 2;
 }
 
-.ayat-vxe-stage > div:first-of-type {
+.ayat-vxe-canvas {
   position: relative;
   z-index: 1;
   width: 100%;
