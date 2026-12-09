@@ -89,8 +89,22 @@ def test_middleware_auth_rbac_and_fail_closed_approvals() -> None:
 
 
 def test_brain_and_task_tools_integration() -> None:
-    from core.brain_orchestrator import execute_brain_tool, get_brain_status, get_gateway_tools_for_brain
+    from core.brain_orchestrator import (
+        PROVIDER_REGISTRY,
+        discover_provider_models,
+        execute_brain_tool,
+        get_brain_status,
+        get_gateway_tools_for_brain,
+    )
     from core.tasks.tools import TaskTools
+
+    assert len(PROVIDER_REGISTRY) >= 17
+    for expected in ("mistral", "xai", "cerebras", "together", "fireworks", "sambanova", "gemini", "openai", "anthropic", "openrouter", "deepseek", "groq", "ollama"):
+        assert any(p["id"] == expected for p in PROVIDER_REGISTRY), f"Missing provider {expected}"
+
+    # Unconfigured provider returns honest NOT_CONFIGURED without fabricating models
+    unconf = discover_provider_models("nonexistent_prov_xyz")
+    assert unconf["ok"] is False
 
     st = get_brain_status()
     assert st["gateway"]["ok"] is True
@@ -160,6 +174,16 @@ def test_fastapi_gateway_endpoints_and_asgi_mount() -> None:
     assert r.status_code == 200
     body = r.json()
     assert body["ok"] is True and body["gateway"] == "FastMCP 4"
+
+    # Bootstrap, session check, desktop browser probe, and brain discovery endpoints
+    assert client.get("/api/bootstrap").json()["authenticated"] is False
+    assert client.get("/api/bootstrap", headers=hdrs).json()["authenticated"] is True
+    assert client.get("/api/session/check").status_code == 401
+    assert client.get("/api/session/check", headers=hdrs).status_code == 200
+    db_r = client.get("/api/desktop/browser", headers=hdrs)
+    assert db_r.status_code == 200 and "webview2_runtime" in db_r.json()
+    disc_r = client.post("/api/brain/discover", headers=hdrs, json={"provider_id": "nonexistent_x"})
+    assert disc_r.status_code == 200 and disc_r.json()["ok"] is False
 
     r_tools = client.get("/api/gateway/tools?domain=core", headers=hdrs)
     assert r_tools.status_code == 200 and r_tools.json()["count"] >= 4

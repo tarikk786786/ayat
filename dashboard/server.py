@@ -1036,6 +1036,21 @@ class DashboardServer:
             from core.brain_orchestrator import test_provider_connection
             return await asyncio.to_thread(test_provider_connection, str(body.get("provider_id", "")))
 
+        @app.post("/api/brain/discover")
+        async def api_brain_discover(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.brain_orchestrator import discover_provider_models
+            return await asyncio.to_thread(discover_provider_models, str(body.get("provider_id", "")))
+
+        @app.get("/api/desktop/browser")
+        async def api_desktop_browser(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.desktop_browser import browser_backend_status
+            return browser_backend_status()
+
         @app.get("/api/brain/policy")
         async def api_brain_policy_get(req: Request):
             if not _auth(req):

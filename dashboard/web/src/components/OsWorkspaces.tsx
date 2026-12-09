@@ -415,6 +415,9 @@ export const McpAutomationsPanel: React.FC<CommonProps> = ({ authHeaders, onErro
   const [mcpName, setMcpName] = useState('')
   const [mcpEndpoint, setMcpEndpoint] = useState('')
   const [autoName, setAutoName] = useState('')
+  const [autoAction, setAutoAction] = useState('notify')
+  const [autoResult, setAutoResult] = useState<string>('')
+  const [mcpBusy, setMcpBusy] = useState<string>('')
 
   const load = async () => {
     try {
@@ -456,19 +459,34 @@ export const McpAutomationsPanel: React.FC<CommonProps> = ({ authHeaders, onErro
     load()
   }
 
+  const connectMcp = async (id: string, connected: boolean) => {
+    setMcpBusy(id)
+    try {
+      const path = connected ? `/api/mcp/${encodeURIComponent(id)}/disconnect` : `/api/mcp/${encodeURIComponent(id)}/connect`
+      const r = await fetch(path, { method: 'POST', headers: authHeaders() })
+      const d = await r.json().catch(() => ({}))
+      setAutoResult(JSON.stringify(d))
+      load()
+    } finally {
+      setMcpBusy('')
+    }
+  }
+
   const addAuto = async () => {
     if (!autoName.trim()) return
     await fetch('/api/automations', {
       method: 'POST',
       headers: authHeaders(),
-      body: JSON.stringify({ name: autoName, trigger_type: 'manual', schedule_or_event: 'on_demand' }),
+      body: JSON.stringify({ name: autoName, trigger_type: 'manual', schedule_or_event: 'on_demand', action: autoAction }),
     })
     setAutoName('')
     load()
   }
 
   const runAuto = async (id: string) => {
-    await fetch(`/api/automations/${encodeURIComponent(id)}/run`, { method: 'POST', headers: authHeaders() })
+    const r = await fetch(`/api/automations/${encodeURIComponent(id)}/run`, { method: 'POST', headers: authHeaders() })
+    const d = await r.json().catch(() => ({}))
+    setAutoResult(JSON.stringify(d))
     load()
   }
 
@@ -481,30 +499,53 @@ export const McpAutomationsPanel: React.FC<CommonProps> = ({ authHeaders, onErro
         <button onClick={addMcp} style={{ padding: '6px 10px', borderRadius: 6, background: '#C5A46D', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Add MCP</button>
       </div>
       <div style={{ display: 'grid', gap: 6 }}>
-        {servers.map((s) => (
-          <div key={s.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <b style={{ color: '#C5A46D' }}>{s.name}</b> ({s.transport}) · <span style={{ color: '#8E9994' }}>{s.endpoint}</span>
+        {servers.map((s) => {
+          const isConn = String(s.status || '').toUpperCase() === 'CONNECTED'
+          return (
+            <div key={s.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <div>
+                <b style={{ color: '#C5A46D' }}>{s.name}</b> ({s.transport}) · <span style={{ color: '#8E9994' }}>{s.endpoint || s.command}</span>
+                {Array.isArray(s.tools) && s.tools.length > 0 && <div style={{ fontSize: 10, color: '#38B889' }}>Tools: {s.tools.join(', ')}</div>}
+              </div>
+              <div style={{ display: 'flex', gap: 4 }}>
+                {s.transport !== 'internal' && (
+                  <button
+                    disabled={mcpBusy === s.id}
+                    onClick={() => connectMcp(s.id, isConn)}
+                    style={{ padding: '3px 8px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.4)', background: '#122422', color: '#C5A46D', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    {mcpBusy === s.id ? '...' : isConn ? 'Disconnect' : 'Connect'}
+                  </button>
+                )}
+                <button
+                  onClick={() => toggleMcp(s.id, !s.enabled)}
+                  title="Enabled only means the catalogue entry is on — not a live MCP session"
+                  style={{ padding: '3px 8px', borderRadius: 4, border: 'none', background: s.enabled ? '#38B889' : '#D9534F', color: '#171A1E', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  {String(s.status || (s.enabled ? 'REGISTERED' : 'DISABLED')).toUpperCase()}
+                </button>
+              </div>
             </div>
-            <button
-              onClick={() => toggleMcp(s.id, !s.enabled)}
-              title="Enabled only means the catalogue entry is on — not a live MCP session"
-              style={{ padding: '3px 8px', borderRadius: 4, border: 'none', background: s.enabled ? '#38B889' : '#D9534F', color: '#171A1E', fontWeight: 700, cursor: 'pointer' }}
-            >
-              {String(s.status || (s.enabled ? 'REGISTERED' : 'DISABLED')).toUpperCase()}
-            </button>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
-      <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+      <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+        <select value={autoAction} onChange={(e) => setAutoAction(e.target.value)} style={{ padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}>
+          <option value="notify">notify</option>
+          <option value="obsidian">obsidian</option>
+          <option value="orin_task">orin_task</option>
+        </select>
         <input value={autoName} onChange={(e) => setAutoName(e.target.value)} placeholder="New automation routine..." style={{ flex: 1, padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }} />
         <button onClick={addAuto} style={{ padding: '6px 10px', borderRadius: 6, background: '#38B889', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}><Plus size={12} /> Create</button>
       </div>
+      {autoResult && (
+        <div style={{ padding: 6, borderRadius: 5, background: '#101417', fontSize: 10, color: '#A6B4AE', fontFamily: 'monospace' }}>{autoResult}</div>
+      )}
       <div style={{ display: 'grid', gap: 6 }}>
         {autos.map((a) => (
           <div key={a.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span><b>{a.name}</b> ({a.trigger_type})</span>
+            <span><b>{a.name}</b> ({a.action || a.trigger_type})</span>
             <button onClick={() => runAuto(a.id)} style={{ padding: '3px 8px', borderRadius: 4, background: '#C5A46D', color: '#171A1E', border: 'none', fontWeight: 700, cursor: 'pointer' }}><Play size={11} /> Run</button>
           </div>
         ))}

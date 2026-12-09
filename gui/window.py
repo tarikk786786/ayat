@@ -1344,6 +1344,7 @@ class MainWindow(QMainWindow):
             ("agents", "AGENTS & TASKS"),
             ("memory", "MEMORY"),
             ("islamic", "ISLAMIC"),
+            ("browser", "BROWSER"),
             ("research", "RESEARCH"),
             ("system", "SYSTEM"),
             ("desktop", "DESKTOP"),
@@ -1383,7 +1384,7 @@ class MainWindow(QMainWindow):
 
     def _init_os_pages(self) -> None:
         from gui.pages import (
-            AIBrainPage, AgentTaskPage, AvatarStudioPage, DesktopManagerPage,
+            AIBrainPage, AgentTaskPage, AvatarStudioPage, BrowserPage, DesktopManagerPage,
             IslamicKnowledgePage, MCPCenterPage, MemoryPage, ResearchPage,
             SecurityPage, SelfHealingPage, SettingsPage, SkillCenterPage,
             SystemMonitorPage, VoiceStudioPage,
@@ -1397,6 +1398,7 @@ class MainWindow(QMainWindow):
             "agents": AgentTaskPage(self),
             "memory": MemoryPage(self),
             "islamic": IslamicKnowledgePage(self),
+            "browser": BrowserPage(self),
             "research": ResearchPage(self),
             "system": SystemMonitorPage(self),
             "desktop": DesktopManagerPage(self),

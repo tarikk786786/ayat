@@ -55,6 +55,12 @@ PROVIDER_REGISTRY: tuple[dict[str, Any], ...] = (
     {"id": "openrouter", "name": "OpenRouter", "env_key": "OPENROUTER_API_KEY", "base_url": "https://openrouter.ai/api/v1", "default_model": "openai/gpt-4o-mini", "local": False, "multimodal": True},
     {"id": "nvidia", "name": "NVIDIA NIM", "env_key": "NVIDIA_API_KEY", "base_url": "https://integrate.api.nvidia.com/v1", "default_model": "meta/llama-3.1-70b-instruct", "local": False, "multimodal": False},
     {"id": "deepseek", "name": "DeepSeek", "env_key": "DEEPSEEK_API_KEY", "base_url": "https://api.deepseek.com/v1", "default_model": "deepseek-chat", "local": False, "multimodal": False},
+    {"id": "mistral", "name": "Mistral AI", "env_key": "MISTRAL_API_KEY", "base_url": "https://api.mistral.ai/v1", "default_model": "mistral-small-latest", "local": False, "multimodal": False},
+    {"id": "xai", "name": "xAI Grok", "env_key": "XAI_API_KEY", "base_url": "https://api.x.ai/v1", "default_model": "grok-2-latest", "local": False, "multimodal": True},
+    {"id": "cerebras", "name": "Cerebras", "env_key": "CEREBRAS_API_KEY", "base_url": "https://api.cerebras.ai/v1", "default_model": "llama-3.3-70b", "local": False, "multimodal": False},
+    {"id": "together", "name": "Together AI", "env_key": "TOGETHER_API_KEY", "base_url": "https://api.together.xyz/v1", "default_model": "meta-llama/Llama-3.3-70B-Instruct-Turbo", "local": False, "multimodal": False},
+    {"id": "fireworks", "name": "Fireworks AI", "env_key": "FIREWORKS_API_KEY", "base_url": "https://api.fireworks.ai/inference/v1", "default_model": "accounts/fireworks/models/llama-v3p3-70b-instruct", "local": False, "multimodal": False},
+    {"id": "sambanova", "name": "SambaNova", "env_key": "SAMBANOVA_API_KEY", "base_url": "https://api.sambanova.ai/v1", "default_model": "Meta-Llama-3.3-70B-Instruct", "local": False, "multimodal": False},
     {"id": "huggingface", "name": "Hugging Face Inference", "env_key": "HUGGINGFACE_TOKEN", "base_url": "https://router.huggingface.co/v1", "default_model": "Qwen/Qwen2.5-72B-Instruct", "local": False, "multimodal": False},
     {"id": "aimlapi", "name": "AI/ML API", "env_key": "AIMLAPI_KEY", "base_url": "https://api.aimlapi.com/v1", "default_model": "gpt-4o-mini", "local": False, "multimodal": True},
     {"id": "gemini", "name": "Google Gemini", "env_key": "GEMINI_API_KEY", "base_url": "", "default_model": "gemini-2.5-flash", "local": False, "multimodal": True},
@@ -351,3 +357,63 @@ def test_provider_connection(provider_id: str) -> dict[str, Any]:
     except Exception as exc:
         ms = round((time.perf_counter() - t0) * 1000.0, 1)
         return {"ok": False, "provider": pid, "name": spec["name"], "status": "FAILED", "model": spec["default_model"], "latency_ms": ms, "error": type(exc).__name__}
+
+
+def discover_provider_models(provider_id: str) -> dict[str, Any]:
+    """Query live model listing from an AI provider without inventing unavailable models."""
+    import httpx
+    from memory.config_manager import load_api_keys
+
+    pid = (provider_id or "").strip().lower()
+    spec = next((p for p in PROVIDER_REGISTRY if p["id"] == pid), None)
+    if not spec:
+        return {"ok": False, "provider": pid, "models": [], "error": f"Unknown provider: {pid}"}
+
+    cfg = load_api_keys()
+    env_key = spec.get("env_key", "")
+    api_key = (os.getenv(env_key, "") or "").strip() if env_key else ""
+    if pid == "gemini" and not api_key:
+        api_key = str(cfg.get("gemini_api_key", "") or "").strip()
+    if " " in api_key:
+        api_key = api_key.split()[0].strip()
+
+    if not spec.get("local") and not api_key:
+        return {"ok": False, "provider": pid, "status": "NOT_CONFIGURED", "models": [], "error": f"Missing {env_key}"}
+
+    try:
+        if pid == "ollama":
+            r = httpx.get("http://127.0.0.1:11434/api/tags", timeout=4.0, trust_env=False)
+            if r.status_code == 200:
+                models = [{"id": m.get("name", ""), "owned_by": "ollama"} for m in r.json().get("models", []) if m.get("name")]
+                return {"ok": True, "provider": pid, "status": "DISCOVERED", "models": models[:40]}
+            return {"ok": False, "provider": pid, "status": "FAILED", "models": [], "error": f"HTTP {r.status_code}"}
+
+        if pid == "gemini":
+            if not api_key.startswith("AIza"):
+                return {"ok": False, "provider": pid, "status": "FAILED", "models": [], "error": "Gemini REST key must start with AIza"}
+            r = httpx.get(f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}", timeout=8.0)
+            if r.status_code == 200:
+                models = [
+                    {"id": str(m.get("name", "")).removeprefix("models/"), "context_window": m.get("inputTokenLimit")}
+                    for m in r.json().get("models", [])
+                    if m.get("name")
+                ]
+                return {"ok": True, "provider": pid, "status": "DISCOVERED", "models": models[:50]}
+            return {"ok": False, "provider": pid, "status": "FAILED", "models": [], "error": f"HTTP {r.status_code}"}
+
+        base_url = spec.get("base_url", "").rstrip("/")
+        if not base_url:
+            return {"ok": False, "provider": pid, "status": "NOT_SUPPORTED", "models": [], "error": "No OpenAI-compatible /models endpoint"}
+
+        r = httpx.get(
+            f"{base_url}/models",
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=10.0,
+        )
+        if r.status_code == 200:
+            rows = r.json().get("data", []) or []
+            models = [{"id": str(m.get("id", "")), "owned_by": m.get("owned_by", pid)} for m in rows if m.get("id")]
+            return {"ok": True, "provider": pid, "status": "DISCOVERED", "models": models[:60]}
+        return {"ok": False, "provider": pid, "status": "FAILED", "models": [], "error": f"HTTP {r.status_code}"}
+    except Exception as exc:
+        return {"ok": False, "provider": pid, "status": "FAILED", "models": [], "error": type(exc).__name__}

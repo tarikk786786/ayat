@@ -1459,3 +1459,105 @@ class SettingsPage(_BasePage):
         about.body.addWidget(_lbl("Design Language: Deep Emerald (#103B36) · Champagne Gold (#C5A46D) · Warm Ivory (#F7F2E7) · Charcoal (#171A1E)", 10, C.TEXT_DIM))
         self.body.addWidget(about)
         self.body.addStretch()
+
+
+# ── 16. BUILT-IN DESKTOP BROWSER (ADR-EXE-2 / WebView2 Honest Probe) ──────────
+class BrowserPage(_BasePage):
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "AYAT BROWSER & WEB OS",
+            "Built-in Windows WebView2 surface + local Web OS launcher",
+            parent,
+        )
+        self._win = win
+        self._history: list[str] = ["http://127.0.0.1:8765/os/"]
+        self._hist_idx = 0
+        self._webview = None
+
+        bar = QHBoxLayout()
+        bar.addWidget(_btn("◀", self._back))
+        bar.addWidget(_btn("▶", self._forward))
+        bar.addWidget(_btn("↻", self._reload))
+        self._url_inp = QLineEdit(self._history[0])
+        self._url_inp.setPlaceholderText("Enter URL (https://... or http://127.0.0.1:8765/os/)...")
+        self._url_inp.returnPressed.connect(self._go)
+        bar.addWidget(self._url_inp, 1)
+        bar.addWidget(_btn("GO", self._go, primary=True))
+        bar.addWidget(_btn("OPEN WEB OS", lambda: self._open_url("http://127.0.0.1:8765/os/")))
+        bar.addWidget(_btn("SYSTEM BROWSER", self._open_external))
+        self.body.addLayout(bar)
+
+        from core.desktop_browser import browser_backend_status
+        st = browser_backend_status()
+        status_p = HoloPanel("WEBVIEW2 RUNTIME & DATA DIR", st.get("status", "UNKNOWN"))
+        status_p.body.addWidget(_lbl(
+            f"Backend: {st.get('backend')} · Status: {st.get('status')} · Data Dir: {BASE_DIR}",
+            11,
+            C.GREEN if st.get("status") == "READY" else C.PRI,
+        ))
+        wv2 = st.get("webview2_runtime") or {}
+        if wv2.get("guidance"):
+            status_p.body.addWidget(_lbl(wv2["guidance"], 10, C.TEXT_DIM))
+        elif st.get("status") != "READY":
+            status_p.body.addWidget(_lbl(
+                "Embedded qtwebview2 widget not installed; use SYSTEM BROWSER or pip install qtwebview2.",
+                10,
+                C.TEXT_DIM,
+            ))
+        self.body.addWidget(status_p)
+
+        if st.get("backend") == "qtwebview2":
+            try:
+                from qtwebview2 import QWebView2  # type: ignore
+                self._webview = QWebView2(self)
+                self._webview.setMinimumHeight(340)
+                self.body.addWidget(self._webview, 1)
+                self._webview.load_url(self._history[0])
+            except Exception as exc:
+                self._webview = None
+                self.body.addWidget(_lbl(f"WebView2 widget init failed: {exc}", 11, C.RED))
+        else:
+            self.body.addStretch()
+
+    def _open_url(self, url: str) -> None:
+        u = (url or "").strip()
+        if not u:
+            return
+        if not (u.startswith("http://") or u.startswith("https://")):
+            u = "https://" + u
+        self._url_inp.setText(u)
+        self._history = self._history[: self._hist_idx + 1] + [u]
+        self._hist_idx = len(self._history) - 1
+        if self._webview is not None and hasattr(self._webview, "load_url"):
+            self._webview.load_url(u)
+        else:
+            import webbrowser
+            webbrowser.open(u)
+
+    def _go(self) -> None:
+        self._open_url(self._url_inp.text())
+
+    def _back(self) -> None:
+        if self._hist_idx > 0:
+            self._hist_idx -= 1
+            u = self._history[self._hist_idx]
+            self._url_inp.setText(u)
+            if self._webview is not None and hasattr(self._webview, "load_url"):
+                self._webview.load_url(u)
+
+    def _forward(self) -> None:
+        if self._hist_idx + 1 < len(self._history):
+            self._hist_idx += 1
+            u = self._history[self._hist_idx]
+            self._url_inp.setText(u)
+            if self._webview is not None and hasattr(self._webview, "load_url"):
+                self._webview.load_url(u)
+
+    def _reload(self) -> None:
+        if self._webview is not None and hasattr(self._webview, "load_url"):
+            self._webview.load_url(self._url_inp.text())
+
+    def _open_external(self) -> None:
+        import webbrowser
+        u = self._url_inp.text().strip() or "http://127.0.0.1:8765/os/"
+        webbrowser.open(u)

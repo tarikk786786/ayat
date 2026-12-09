@@ -112,7 +112,10 @@ export function App() {
   const [brainData, setBrainData] = useState<any>(null)
   const [modelsData, setModelsData] = useState<any>(null)
   const [providerTests, setProviderTests] = useState<Record<string, any>>({})
+  const [providerModels, setProviderModels] = useState<Record<string, any>>({})
   const [testingProv, setTestingProv] = useState<string>('')
+  const [discoveringProv, setDiscoveringProv] = useState<string>('')
+  const [skillTests, setSkillTests] = useState<Record<string, any>>({})
   const [policyMode, setPolicyMode] = useState<'strict' | 'balanced' | 'flexible'>('balanced')
   const [skillsData, setSkillsData] = useState<any>(null)
   const [newSkillName, setNewSkillName] = useState('')
@@ -720,34 +723,62 @@ export function App() {
                       <div style={{ fontSize: 11, fontWeight: 700, color: '#C5A46D' }}>Providers &amp; Live Connection Tests</div>
                       {(modelsData.providers || []).map((p: any) => {
                         const tr = providerTests[p.id]
+                        const dm = providerModels[p.id]
                         return (
-                          <div key={p.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(197,164,109,0.18)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            <div style={{ fontSize: 11 }}>
-                              <b>{p.name}</b> · <span style={{ color: p.configured ? '#38B889' : '#8E9994' }}>{p.configured ? 'Configured' : 'Unconfigured'}</span>
-                              {tr && (
-                                <span style={{ marginLeft: 8, color: tr.ok ? '#38B889' : '#D9534F' }}>
-                                  [{tr.status}{tr.latency_ms ? ` · ${tr.latency_ms}ms` : ''}{tr.error ? ` · ${tr.error}` : ''}]
-                                </span>
-                              )}
+                          <div key={p.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(197,164,109,0.18)', display: 'grid', gap: 4 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              <div style={{ fontSize: 11 }}>
+                                <b>{p.name}</b> · <span style={{ color: p.configured ? '#38B889' : '#8E9994' }}>{p.configured ? 'Configured' : 'Unconfigured'}</span>
+                                {tr && (
+                                  <span style={{ marginLeft: 8, color: tr.ok ? '#38B889' : '#D9534F' }}>
+                                    [{tr.status}{tr.latency_ms ? ` · ${tr.latency_ms}ms` : ''}{tr.error ? ` · ${tr.error}` : ''}]
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ display: 'flex', gap: 4 }}>
+                                <button
+                                  disabled={discoveringProv === p.id}
+                                  onClick={async () => {
+                                    setDiscoveringProv(p.id)
+                                    try {
+                                      const r = await fetch('/api/brain/discover', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ provider_id: p.id }) })
+                                      if (r.ok) {
+                                        const d = await r.json()
+                                        setProviderModels((prev) => ({ ...prev, [p.id]: d }))
+                                      }
+                                    } finally {
+                                      setDiscoveringProv('')
+                                    }
+                                  }}
+                                  style={{ fontSize: 10, padding: '4px 8px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.45)', background: 'transparent', color: '#C5A46D', fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                  {discoveringProv === p.id ? 'Scanning...' : 'Discover Models'}
+                                </button>
+                                <button
+                                  disabled={testingProv === p.id}
+                                  onClick={async () => {
+                                    setTestingProv(p.id)
+                                    try {
+                                      const r = await fetch('/api/brain/test', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ provider_id: p.id }) })
+                                      if (r.ok) {
+                                        const d = await r.json()
+                                        setProviderTests((prev) => ({ ...prev, [p.id]: d }))
+                                      }
+                                    } finally {
+                                      setTestingProv('')
+                                    }
+                                  }}
+                                  style={{ fontSize: 10, padding: '4px 9px', borderRadius: 4, border: '1px solid rgba(56,184,137,0.45)', background: 'transparent', color: '#38B889', fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                  {testingProv === p.id ? 'Testing...' : 'Test Connection'}
+                                </button>
+                              </div>
                             </div>
-                            <button
-                              disabled={testingProv === p.id}
-                              onClick={async () => {
-                                setTestingProv(p.id)
-                                try {
-                                  const r = await fetch('/api/brain/test', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ provider_id: p.id }) })
-                                  if (r.ok) {
-                                    const d = await r.json()
-                                    setProviderTests((prev) => ({ ...prev, [p.id]: d }))
-                                  }
-                                } finally {
-                                  setTestingProv('')
-                                }
-                              }}
-                              style={{ fontSize: 10, padding: '4px 9px', borderRadius: 4, border: '1px solid rgba(56,184,137,0.45)', background: 'transparent', color: '#38B889', fontWeight: 700, cursor: 'pointer' }}
-                            >
-                              {testingProv === p.id ? 'Testing...' : 'Test Connection'}
-                            </button>
+                            {dm && (
+                              <div style={{ fontSize: 10, color: dm.ok ? '#A6B4AE' : '#D9534F' }}>
+                                {dm.ok ? `Discovered (${dm.models?.length || 0}): ${(dm.models || []).slice(0, 6).map((m: any) => m.id).join(', ')}` : `Discovery ${dm.status}: ${dm.error || 'unavailable'}`}
+                              </div>
+                            )}
                           </div>
                         )
                       })}
@@ -787,14 +818,33 @@ export function App() {
               </div>
               {!skillsData ? <p style={{ fontSize: 12, color: '#8E9994' }}>Authenticate to inspect registered skills.</p> : (
                 <div style={{ display: 'grid', gap: 8, maxHeight: 290, overflowY: 'auto' }}>
-                  {(skillsData.skills || []).map((s: any) => (
-                    <div key={s.name} style={{ padding: 10, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(197,164,109,0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>{s.name} <span style={{ color: '#38B889', fontSize: 11 }}>({s.status})</span></div>
-                        <div style={{ fontSize: 11, color: '#8E9994' }}>{s.purpose}</div>
+                  {(skillsData.skills || []).map((s: any) => {
+                    const slug = s.slug || s.name
+                    const st = skillTests[slug]
+                    return (
+                      <div key={s.name} style={{ padding: 10, borderRadius: 6, background: '#171A1E', border: '1px solid rgba(197,164,109,0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <div>
+                          <div style={{ fontWeight: 600, fontSize: 13 }}>
+                            {s.name} <span style={{ color: '#38B889', fontSize: 11 }}>({s.status})</span>
+                            {st && <span style={{ marginLeft: 8, fontSize: 10, color: st.ok ? '#38B889' : '#D9A441' }}>[{st.status || (st.ok ? 'SMOKE_PASSED' : 'FAILED')}]</span>}
+                          </div>
+                          <div style={{ fontSize: 11, color: '#8E9994' }}>{s.purpose}</div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            const r = await fetch(`/api/skills/${encodeURIComponent(slug)}/test`, { method: 'POST', headers: authHeaders() })
+                            if (r.ok) {
+                              const d = await r.json()
+                              setSkillTests((prev) => ({ ...prev, [slug]: d }))
+                            }
+                          }}
+                          style={{ fontSize: 10, padding: '4px 8px', borderRadius: 4, border: '1px solid rgba(56,184,137,0.45)', background: 'transparent', color: '#38B889', fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          Smoke Test
+                        </button>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </div>
