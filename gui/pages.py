@@ -1957,14 +1957,61 @@ class BrowserPage(_BasePage):
         panel.body.addWidget(self._status)
         panel.body.addWidget(
             _lbl(
-                "Embedded WebView2 host lands in EXE-3 (qtwebview2) on Windows. On Linux this page stays "
-                "external-browser only (UNSUPPORTED_OS) — never a fake CONNECTED pane.",
+                "EXE-3: try qtwebview2 embed on Windows/macOS. Linux stays external-browser only "
+                "(UNSUPPORTED_OS) — never a fake CONNECTED pane.",
                 10,
                 C.TEXT_DIM,
             )
         )
         self.body.addWidget(panel)
-        self.body.addStretch()
+
+        self._embed_host = QWidget()
+        self._embed_host.setMinimumHeight(280)
+        self._embed_host.setStyleSheet(f"background:{C.PANEL2}; border:1px solid {C.BORDER};")
+        self._embed_lay = QVBoxLayout(self._embed_host)
+        self._embed_lay.setContentsMargins(0, 0, 0, 0)
+        self._webview = None
+        self._embed_placeholder = _lbl("Embed host idle — REFRESH / GO attempts qtwebview2 when available.", 11, C.TEXT_DIM)
+        self._embed_lay.addWidget(self._embed_placeholder)
+        self.body.addWidget(self._embed_host, 1)
+        self._hdr_right.addWidget(_btn("TRY EMBED", self._try_embed))
+
+    def _clear_embed(self) -> None:
+        while self._embed_lay.count():
+            it = self._embed_lay.takeAt(0)
+            w = it.widget()
+            if w:
+                w.deleteLater()
+        self._webview = None
+
+    def _try_embed(self) -> None:
+        url = (self._url.text() or "https://example.com").strip()
+        if "://" not in url:
+            url = "https://" + url
+            self._url.setText(url)
+        try:
+            from core.desktop_browser import try_create_qt_webview
+
+            res = try_create_qt_webview(parent=self._embed_host, url=url)
+            self._engine_row.set_value(
+                f"{res.get('status')} · {res.get('engine') or 'none'}",
+                "GREEN" if res.get("ok") else "AMB",
+            )
+            self._status.setText(str(res.get("note") or ""))
+            if not res.get("ok") or res.get("widget") is None:
+                self._clear_embed()
+                self._embed_placeholder = _lbl(str(res.get("note") or "Embed unavailable"), 11, C.AMB)
+                self._embed_lay.addWidget(self._embed_placeholder)
+                return
+            self._clear_embed()
+            self._webview = res["widget"]
+            self._embed_lay.addWidget(self._webview)
+            if hasattr(self._win, "write_log"):
+                self._win.write_log(f"Browser embed OK via {res.get('engine')}: {url}")
+        except Exception as exc:
+            self._clear_embed()
+            self._embed_placeholder = _lbl(f"Embed error: {type(exc).__name__}: {exc}", 11, C.AMB)
+            self._embed_lay.addWidget(self._embed_placeholder)
 
     def refresh(self) -> None:
         try:
@@ -1981,6 +2028,8 @@ class BrowserPage(_BasePage):
                 str(auto.get("status") or "UNKNOWN"),
                 "GREEN" if auto.get("ok") else "AMB",
             )
+            if st.get("ok") and st.get("engine") == "qtwebview2" and self._webview is None:
+                self._try_embed()
         except Exception as exc:
             self._engine_row.set_value(f"ERROR · {type(exc).__name__}", "AMB")
             self._status.setText(str(exc)[:240])
@@ -1992,10 +2041,24 @@ class BrowserPage(_BasePage):
         if "://" not in url:
             url = "https://" + url
             self._url.setText(url)
-        # Until WebView2 widget is wired, fall back to system browser honestly.
+        if self._webview is not None:
+            for meth in ("navigate", "load", "setUrl", "set_url"):
+                fn = getattr(self._webview, meth, None)
+                if callable(fn):
+                    try:
+                        fn(url)
+                        if hasattr(self._win, "write_log"):
+                            self._win.write_log(f"Browser embed navigate: {url}")
+                        return
+                    except Exception:
+                        pass
+            # Widget present but no navigate API — recreate with URL.
+            self._try_embed()
+            return
+        # Honest external fallback when embed unavailable (Linux / missing package).
         self._open_external()
         if hasattr(self._win, "write_log"):
-            self._win.write_log(f"Browser navigate requested: {url} (system/external until WebView2 host)")
+            self._win.write_log(f"Browser navigate requested: {url} (external — embed unavailable)")
 
     def _open_external(self) -> None:
         url = (self._url.text() or "").strip()

@@ -25,7 +25,7 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | 14 | Evolve | `EvolvePanel` | `EvolvePage` | evolve store | **DONE** | Dual-surface; no auto-install |
 | 15 | Capabilities | `CapabilityCenter` | `CapabilitiesPage` | capability_adapter | **DONE** | Dual-surface |
 | 16 | Terminal | floating win | `TerminalPage` | `/api/terminal/run` + approved | **DONE** | Dual-surface; OS-aware shell; approval path |
-| 17 | Browser | `BrowserPanel` | `BrowserPage` | desktop status | **PARTIAL** | WebView2 embed pending Win; Linux honest UNSUPPORTED_OS |
+| 17 | Browser | `BrowserPanel` | `BrowserPage` | desktop status + `try_create_qt_webview` | **PARTIAL** | Embed path wired; needs Win/macOS + `qtwebview2`; Linux honest UNSUPPORTED_OS |
 | 18 | Files | `FileManagerPanel` | `FilesPage` | files API / workspace browse | **DONE** | Dual-surface read/preview |
 | 19 | Desktop Manager | — | `DesktopManagerPage` | desktop services | **PARTIAL** | |
 | 20 | Logs | floating | `LogsPage` | `/api/logs` + list_events | **DONE** | Dual-surface |
