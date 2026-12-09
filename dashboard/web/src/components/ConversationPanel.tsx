@@ -43,6 +43,9 @@ export const ConversationPanel: React.FC<Props> = ({
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const chatAbortRef = useRef<AbortController | null>(null)
   const speechAbortRef = useRef<AbortController | null>(null)
+  const transcriptionAbortRef = useRef<AbortController | null>(null)
+  // Monotonic generation: only the newest turn may update state or start playback.
+  const turnGenerationRef = useRef(0)
 
   const loadConversations = async () => {
     try {
@@ -70,8 +73,10 @@ export const ConversationPanel: React.FC<Props> = ({
       loadMessages(convId)
     }
     return () => {
+      turnGenerationRef.current += 1
       chatAbortRef.current?.abort()
       speechAbortRef.current?.abort()
+      transcriptionAbortRef.current?.abort()
       if (micRafRef.current !== null) cancelAnimationFrame(micRafRef.current)
       mediaRecorderRef.current?.state !== 'inactive' && mediaRecorderRef.current?.stop()
       mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
@@ -99,20 +104,31 @@ export const ConversationPanel: React.FC<Props> = ({
   }
 
   const cancelCurrentTurn = () => {
+    // Invalidate first: any promise that resolves during abort is already stale.
+    turnGenerationRef.current += 1
     chatAbortRef.current?.abort()
     chatAbortRef.current = null
     speechAbortRef.current?.abort()
     speechAbortRef.current = null
+    transcriptionAbortRef.current?.abort()
+    transcriptionAbortRef.current = null
     stopAudioPlayback()
+    setSending(false)
   }
 
   const interruptAyat = () => {
     cancelCurrentTurn()
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop()
+    }
     onStateChange('interrupted')
-    setTimeout(() => onStateChange('idle'), 900)
+    const interruptedGeneration = turnGenerationRef.current
+    window.setTimeout(() => {
+      if (turnGenerationRef.current === interruptedGeneration) onStateChange('idle')
+    }, 900)
   }
 
-  const playSynthesizedAudio = async (text: string, emotion: string) => {
+  const playSynthesizedAudio = async (text: string, emotion: string, turnGeneration: number) => {
     speechAbortRef.current?.abort()
     const controller = new AbortController()
     speechAbortRef.current = controller
@@ -131,13 +147,13 @@ export const ConversationPanel: React.FC<Props> = ({
         }),
         signal: controller.signal,
       })
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted || turnGenerationRef.current !== turnGeneration) return
       if (!r.ok) {
         onStateChange('idle')
         return
       }
       const d = await r.json()
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted || turnGenerationRef.current !== turnGeneration) return
       if (!d.ok || !d.audio_b64) {
         onStateChange('idle')
         return
@@ -174,12 +190,15 @@ export const ConversationPanel: React.FC<Props> = ({
       }
 
       audio.onended = () => {
+        if (turnGenerationRef.current !== turnGeneration) return
         stopAudioPlayback()
         onStateChange('calm')
-        setTimeout(() => onStateChange('idle'), 1200)
+        window.setTimeout(() => {
+          if (turnGenerationRef.current === turnGeneration) onStateChange('idle')
+        }, 1200)
       }
     } catch (error: any) {
-      if (error?.name !== 'AbortError') onStateChange('idle')
+      if (error?.name !== 'AbortError' && turnGenerationRef.current === turnGeneration) onStateChange('idle')
     } finally {
       if (speechAbortRef.current === controller) speechAbortRef.current = null
     }
@@ -188,6 +207,7 @@ export const ConversationPanel: React.FC<Props> = ({
   const sendMessage = async (overrideText?: string) => {
     const text = (overrideText ?? input).trim()
     if (!text || sending) return
+    const turnGeneration = ++turnGenerationRef.current
     if (!overrideText) setInput('')
     setSending(true)
     onError('')
@@ -207,29 +227,33 @@ export const ConversationPanel: React.FC<Props> = ({
         body: JSON.stringify({ message: text, conversation_id: convId }),
         signal: controller.signal,
       })
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted || turnGenerationRef.current !== turnGeneration) return
       if (!r.ok) throw new Error(`Chat HTTP ${r.status} — sign in or paste bearer token in Settings`)
       const d = await r.json()
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted || turnGenerationRef.current !== turnGeneration) return
       setLastMeta(d)
       await loadMessages(convId)
+      if (controller.signal.aborted || turnGenerationRef.current !== turnGeneration) return
       await loadConversations()
+      if (controller.signal.aborted || turnGenerationRef.current !== turnGeneration) return
 
       const emo = d.emotion?.emotion || 'calm'
       if (autoSpeak && d.reply) {
-        await playSynthesizedAudio(d.reply, emo)
+        await playSynthesizedAudio(d.reply, emo, turnGeneration)
       } else {
         onStateChange(emo === 'happy' ? 'happy' : emo === 'sad' ? 'concerned' : 'calm')
-        setTimeout(() => onStateChange('idle'), 1500)
+        window.setTimeout(() => {
+          if (turnGenerationRef.current === turnGeneration) onStateChange('idle')
+        }, 1500)
       }
     } catch (e: any) {
-      if (e?.name !== 'AbortError') {
+      if (e?.name !== 'AbortError' && turnGenerationRef.current === turnGeneration) {
         onError(e.message)
         onStateChange('error')
       }
     } finally {
       if (chatAbortRef.current === controller) chatAbortRef.current = null
-      setSending(false)
+      if (turnGenerationRef.current === turnGeneration) setSending(false)
     }
   }
 
@@ -242,6 +266,7 @@ export const ConversationPanel: React.FC<Props> = ({
 
     // Barge-in cancels pending chat/TTS requests as well as current playback.
     cancelCurrentTurn()
+    const micGeneration = turnGenerationRef.current
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       onError('This browser cannot capture microphone audio for multilingual recognition. Use the AYAT dashboard in current Chrome or Edge over HTTPS/localhost.')
       return
@@ -256,6 +281,10 @@ export const ConversationPanel: React.FC<Props> = ({
           autoGainControl: true,
         },
       })
+      if (turnGenerationRef.current !== micGeneration) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
       mediaStreamRef.current = stream
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
@@ -292,6 +321,7 @@ export const ConversationPanel: React.FC<Props> = ({
 
       const transcribeBlob = async (blob: Blob) => {
         cleanupMic()
+        if (turnGenerationRef.current !== micGeneration) return
         if (blob.size < 1200) {
           setLiveTranscript('')
           onStateChange('idle')
@@ -300,6 +330,8 @@ export const ConversationPanel: React.FC<Props> = ({
         }
         setLiveTranscript('Recognising Hinglish / Urdu…')
         onStateChange('thinking')
+        const transcriptionController = new AbortController()
+        transcriptionAbortRef.current = transcriptionController
         try {
           const dataUrl = await new Promise<string>((resolve, reject) => {
             const reader = new FileReader()
@@ -311,9 +343,12 @@ export const ConversationPanel: React.FC<Props> = ({
             method: 'POST',
             headers: authHeaders(),
             body: JSON.stringify({ audio_b64: dataUrl, language: 'auto' }),
+            signal: transcriptionController.signal,
           })
+          if (transcriptionController.signal.aborted || turnGenerationRef.current !== micGeneration) return
           if (!response.ok) throw new Error(`Speech recognition HTTP ${response.status}`)
           const result = await response.json()
+          if (transcriptionController.signal.aborted || turnGenerationRef.current !== micGeneration) return
           const transcript = String(result.text || '').trim()
           if (!result.ok || !transcript) {
             throw new Error(result.error || 'No clear speech detected. Please repeat the unclear part.')
@@ -321,9 +356,13 @@ export const ConversationPanel: React.FC<Props> = ({
           setLiveTranscript('')
           await sendMessage(transcript)
         } catch (error: any) {
-          setLiveTranscript('')
-          onStateChange('idle')
-          onError(error?.message || 'Speech recognition failed. Please try again.')
+          if (error?.name !== 'AbortError' && turnGenerationRef.current === micGeneration) {
+            setLiveTranscript('')
+            onStateChange('idle')
+            onError(error?.message || 'Speech recognition failed. Please try again.')
+          }
+        } finally {
+          if (transcriptionAbortRef.current === transcriptionController) transcriptionAbortRef.current = null
         }
       }
 
