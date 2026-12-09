@@ -317,6 +317,9 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
     return (
       <button
         type="button"
+        className="ayat-vxe-fallback"
+        data-ayat-state={state}
+        data-ayat-reduced-motion={reducedMotion ? 'true' : 'false'}
         onClick={onCoreClick}
         aria-label={`AYAT Core (${state})`}
         style={{
@@ -342,8 +345,28 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean }> = ({
     )
   }
 
+  const meterLevel = Math.max(0, Math.min(1, audioLevel))
+  const meterFactors = [0.42, 0.68, 0.9, 1, 0.76, 0.58, 0.36]
+
   return (
-    <div style={{ width: '100%', height: '100%', minHeight: 300 }} data-ayat-vxe="companion">
+    <div
+      className="ayat-vxe-stage"
+      data-ayat-vxe="companion"
+      data-ayat-state={state}
+      data-ayat-mode={mode}
+      data-ayat-reduced-motion={reducedMotion ? 'true' : 'false'}
+    >
+      <div className="ayat-vxe-meter" aria-hidden="true">
+        {meterFactors.map((factor, index) => (
+          <i
+            key={index}
+            style={{
+              transform: `scaleY(${0.12 + meterLevel * factor})`,
+              transitionDelay: `${index * 12}ms`,
+            }}
+          />
+        ))}
+      </div>
       <Canvas
         camera={{ position: [0, 0.25, 3.85], fov: 42 }}
         dpr={[1, dprMax]}
