@@ -30,3 +30,18 @@ Append below. Never report a check as passing unless its output was observed.
 - Verification: GitHub branch tree and PR metadata inspected; GitHub Actions quality workflow observed queued/in progress for the latest push. Local test commands and Windows microphone/speaker tests: `NOT RUN`.
 - Known limits: agents can share committed/pushed work, PR diffs and ledger entries; they cannot automatically see another workstation's uncommitted edits or private runtime state.
 - Next action: wait for the latest quality workflow, inspect job results, run local validation if a checkout is available, and keep PR #6 draft until all required checks are green.
+
+
+### 2026-12-09 — Open-source research, requirements alignment and VXE animation upgrade
+- Agent/tool: ChatGPT GitHub coding workflow
+- Branch: `fix/ayat-mainline-stabilization-20261209`
+- PR: [#6](https://github.com/tarikk786786/ayat/pull/6) (open, draft, not merged)
+- Base: `main`; branch head before this ledger append: `c450885544890dbf82700dcb55c4e8af1937a1c9`
+- Research: reviewed GitHub candidates across local/streaming voice, WebRTC/barge-in, avatar visemes, GPU VFX, durable agent harnesses, memory/evals and Urdu/Hinglish ASR/TTS. Added a source-linked adoption/rejection map in `docs/AYAT_OPEN_SOURCE_UPGRADE_RESEARCH.md`.
+- Runtime changes: added state-driven VXE aura/orbit effects, listening meter, 2D fallback state effects and runtime reduced-motion behavior; hardened visual quality detection for SSR/test environments.
+- Voice contract: added supported spoken-language list (Hinglish + Urdu), updated benchmark scope and regression assertions; aligned requirements and voice documentation. Additional-language heuristics are not advertised as AYAT supported modes.
+- Changed paths include: `dashboard/web/src/components/AyatCore3D.tsx`, `dashboard/web/src/styles/ayat.css`, `dashboard/web/src/visual/quality.ts`, `core/human_voice/pipeline.py`, `core/human_voice/benchmark.py`, `tools/test_human_voice_intelligence.py`, `docs/AYAT_OPEN_SOURCE_UPGRADE_RESEARCH.md`, `docs/AYAT_HUMAN_VOICE_INTELLIGENCE.md`, `docs/AYAT_REQUIREMENTS_LEDGER.md`, `docs/AYAT_FRONTEND_EFFECTS_REGISTER.md`, `docs/AYAT_VISUAL_EXPERIENCE_ENGINE.md`, `docs/AYAT_CURRENT_FEATURE_MATRIX.md`, `AGENTS.md`, `ANTIGRAVITY_START_HERE.md`, `GEMINI.md`, `CLAUDE.md`.
+- Verification: Python compile job passed on earlier code-containing workflow run `e775c7cf4821bb3c16bc146753a83df11d956601`; latest complete frontend build has not yet been observed. Human-voice functional tests, browser visual regression and Windows mic/speaker tests: `NOT RUN`.
+- Adoption decisions: no new runtime dependencies installed. High-memory local S2S, WebRTC transport, rig/viseme packages and WebGPU effects remain optional research candidates until measured and tested.
+- Known gaps: current jaw animation is still an approximation, no true timed viseme pipeline; full-duplex voice barge-in remains partial; the UI visual graph must be wired to real ORIN/task events.
+- Next action: inspect latest CI run, run human-voice regression suite and frontend build, then capture browser screenshots/performance on Windows before making PR ready.
