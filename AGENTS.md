@@ -106,6 +106,29 @@ a small built-in fallback — instead of crashing.
   `gui/style.py` — `hud_font(size)`, `mono_font(size)`, `px_font(px)` — never a
   hard-coded family.
 
+## AYAT React / Agentic OS Frontend
+
+For any change to `dashboard/web/`, the React dashboard, navigation, 3D companion,
+or workspace UX, coding agents MUST first read:
+
+- `.agents/skills/ayat-agentic-os-frontend/SKILL.md`
+- `.agents/skills/ayat-3d-frontend/SKILL.md`
+- `.agents/skills/ui-ux-product-adaptation/SKILL.md`
+- `.agents/skills/reference-project-research/SKILL.md`
+- `.agents/skills/ayat-ui-testing/SKILL.md`
+
+Use Onlook Desktop as the preferred visual editor for the real
+`dashboard/web` codebase when available. It is an optional visual-design tool,
+not a replacement for Antigravity's repository-wide coding, backend integration,
+or tests. Keep all work on a branch/worktree and preserve the existing project.
+
+A frontend redesign must cover the whole product: Command Center, agent
+organisation/tasks, companion/voice workspace, and all existing operational
+workspaces. A particle orb, avatar-only screen, static mockup, or single
+redesigned homepage is not an acceptable completion. Every visible control must
+map to a real action or be removed; every status must come from a real source.
+Run the Vite/TypeScript build and relevant Playwright/backend regression tests.
+
 ## General
 
 - Never send a child process's output to `DEVNULL` without logging it, and
