@@ -76,7 +76,7 @@
 
 | Repo | Decision | Notes |
 |---|---|---|
-| Motion (Framer Motion) | **ADOPT V1** | App chrome, panels, message enter |
+| Motion (Framer Motion) | EVALUATE V2 | Only if CSS transitions are insufficient; not installed in current package set |
 | GSAP (+ ScrollTrigger) | EVALUATE V2 | Complex cinematic sequences only |
 | Anime.js / Mo.js / Popmotion | REJECT default | Overlap with Motion |
 | React Spring | EVALUATE | Alternative to Motion — choose one |
