@@ -105,7 +105,7 @@ def req7_windows_exe() -> None:
     if sys.platform != "win32":
         assert st.get("status") == "UNSUPPORTED_OS"
         assert emb.get("ok") is False
-        _block("7 Windows EXE/WebView2 smoke — UNSUPPORTED_OS on this host (scaffold + CI + smoke script READY)")
+        _block("7 Windows EXE/WebView2 smoke — UNSUPPORTED_OS here (CI onedir artifact + smoke script READY; EXE-5 pending)")
         return False
     _ok("7 Windows host — run packaging/build_windows.ps1 then smoke_windows.ps1")
     return True

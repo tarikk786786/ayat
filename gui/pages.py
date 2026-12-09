@@ -436,7 +436,14 @@ class VoiceStudioPage(_BasePage):
             self._v_rows["ACTIVE VOICE"].set_value(v, "PRI")
             self._v_rows["PERSONA"].set_value("Indian Female (Warm, Multilingual)" if v in ("Aoede", "Kore") else v)
             self._v_rows["SUPPORTED LANGUAGES"].set_value("English, Hindi, Hinglish, Urdu (Auto-detect)", "GREEN")
-            self._v_rows["WAKE WORD"].set_value("ENABLED ('Hey Ayat')" if ww else "DISABLED", "GREEN" if ww else "TEXT_DIM")
+            wake_lbl = "DISABLED"
+            if ww:
+                try:
+                    from core.wake_word import wake_phrase_label
+                    wake_lbl = f"ENABLED ({wake_phrase_label()})"
+                except Exception:
+                    wake_lbl = "ENABLED ('Hey Ayat')"
+            self._v_rows["WAKE WORD"].set_value(wake_lbl, "GREEN" if ww else "TEXT_DIM")
             self._v_rows["PUSH-TO-TALK"].set_value("ENABLED" if ptt else "DISABLED")
         except Exception as e:
             self._v_rows["ACTIVE VOICE"].set_value(f"UNAVAILABLE ({e})", "RED")
