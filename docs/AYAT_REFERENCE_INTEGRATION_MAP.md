@@ -207,6 +207,32 @@ Evidence via GitHub API `GET /repos/{owner}/{repo}` this session. Licence = API 
 **Honesty:** Default home is **humanoid companion**, not particle nebula. Particle / VXE orb is **support-only**. Badge is `API ONLINE · AUTHED` / `AUTH REQUIRED`, never fake `BACKEND CONNECTED`. Licensed modest hijab VRM remains user-supplied at `static/os/avatars/ayat.vrm` (no forbidden VRoid redistrib).
 
 
+
+## Verification log (2026-12-09 Asia/Calcutta)
+
+Commands run on agent host (pass):
+
+- `tools/test_screen_matrix.py`
+- `tools/test_companion_portrait.py`
+- `tools/test_listen_command_speak_smoke.py`
+- `tools/test_voice_e2e_separate_systems.py`
+- `tools/test_human_neural_voice.py`
+- `tools/test_plugin_catalog.py`
+- `tools/test_desktop_browser_embed.py` → honest `UNSUPPORTED_OS`
+- `tools/test_web_3d_os.py` → humanoid Command Center + AUTHED badge
+
+Pattern adaptations now in tree (not full upstream vendor):
+
+| Upstream pattern | AYAT evidence |
+|---|---|
+| CrewSpace / Mission Control / Agency office | `OrganisationOffice.tsx` + `OrganisationOfficePage` (depts, profiles, relationships, kanban, delegate, events) |
+| agent-status-dashboard tiles | `CommandCenter.tsx` agents/approvals + ORIN presence |
+| VoiceOrbs 7-state | `SupportOrb.tsx` / `gui/support_orb.py` **support-only** |
+| AIRI / Hannah / ARPAHLS companion | `ModestCompanionPortrait.tsx` + `gui/companion_portrait.py` + optional `VrmCompanion.tsx` |
+| playwright | automation + E2E tests (never visible browser pane) |
+| WebView2 / qtwebview2 | probe + Browser page TRY EMBED; Windows verification still required |
+
+
 ## Implementation progress
 
 | Item | State |

@@ -1,0 +1,18 @@
+# AYAT Windows packaging
+
+| Artifact | Path | Status |
+|---|---|---|
+| PyInstaller spec | `packaging/ayat.spec` | Scaffolded |
+| Build script | `packaging/build_windows.ps1` | Windows-only |
+| Desktop plan | `docs/AYAT_DESKTOP_EXE_PLAN.md` | EXE-0…EXE-2 done; EXE-3/4/5 need Windows |
+
+## Honest blockers on this Linux agent host
+
+- Cannot produce a verified `AYAT.exe` here (`UNSUPPORTED_OS` for WebView2 embed).
+- Run `build_windows.ps1` on the user Windows machine after `pip install qtwebview2` and Edge WebView2 Runtime.
+
+## Expected launch path
+
+1. Build on Windows → `dist/AYAT/AYAT.exe`
+2. Double-click EXE (starts Qt shell + local dashboard; does **not** open Chrome as the shell)
+3. Optional: place redistributable `ayat.vrm` under `dashboard/static/os/avatars/`

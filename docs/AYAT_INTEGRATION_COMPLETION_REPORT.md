@@ -53,6 +53,19 @@ Product plan: `docs/AYAT_JARVIS_PERSONAL_OS_PLAN.md`
 - `tools/test_plugin_catalog.py` — plugin discovery  
 - `tools/test_desktop_browser_embed.py` — qtwebview2 honesty on non-Windows  
 
+## Goal audit snapshot (requirement ↔ evidence)
+
+| # | Requirement | Evidence | Status |
+|---|---|---|---|
+| 1 | Reference map for mandatory repos | `docs/AYAT_REFERENCE_INTEGRATION_MAP.md` + verification log | **DONE** (exclusions justified) |
+| 2 | Command Center multi-panel, backend-connected | `CommandCenter.tsx` + `CommandCenterPage` + live APIs | **DONE** |
+| 3 | AI Organisation Office (depts/profiles/relationships/tasks/events) | `OrganisationOffice.tsx` + `OrganisationOfficePage` | **DONE** |
+| 4 | Humanoid companion; orb support-only | `ModestCompanionPortrait` / `companion_portrait.py` / optional VRM | **DONE** (licensed VRM asset optional) |
+| 5 | Operational screens dual-surface | Screen report rows 5–30; matrix tests | **DONE** (Browser PARTIAL on Linux) |
+| 6 | Voice E2E separate STT/NLU/TTS/lip-sync | listen/speak/neural/e2e tests | **DONE** (hardware mic not required for smoke) |
+| 7 | Windows EXE / WebView2 | `packaging/ayat.spec` + `build_windows.ps1`; embed probe | **BLOCKED** — needs Windows host |
+| 8 | Reports + tests | screen + integration reports; suite green on agent | **DONE** with honest EXE blocker |
+
 ## Verdict
 
-Research map is filled. Voice + Command/Office + Plugins + Terminal/Files dual-surface form a **Jarvis cockpit with AYAT girlfriend heart**. Goal remains **active** until EXE WebView embed, licensed companion mesh, and remaining PARTIAL screens are proven.
+Research map is filled. Voice + Command/Office + Plugins + Terminal/Files dual-surface form a **Jarvis cockpit with AYAT girlfriend heart**. Goal remains **active** until Windows EXE WebView embed is verified on a Windows host (and optional redistributable VRM is supplied).

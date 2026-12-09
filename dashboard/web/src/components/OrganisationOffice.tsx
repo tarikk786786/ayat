@@ -270,6 +270,29 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, hasToken, onE
               {selectedAgent.profile_note && (
                 <p style={{ fontSize: 12, color: '#8E9994', margin: 0 }}>{selectedAgent.profile_note}</p>
               )}
+              <div className="ayat-cc-cell-h">Relationships</div>
+              <div className="ayat-cc-stack">
+                {(() => {
+                  const sid = String(selectedAgent.id || '').toUpperCase()
+                  const home = DEPTS.find((d) => d.agentIds.includes(sid))
+                  const peers = (home?.agentIds || []).filter((id) => id !== sid)
+                  const reportsTo = sid === 'ORIN' ? [] : sid === 'KIRA' ? ['ORIN'] : ['ORIN']
+                  const lines: string[] = []
+                  if (home) lines.push(`Department: ${home.name} — ${home.brief}`)
+                  reportsTo.forEach((id) => {
+                    const boss = byId.get(id)
+                    lines.push(`Reports to: ${id}${boss ? ` (${boss.role || boss.name || 'lead'})` : ''}`)
+                  })
+                  peers.forEach((id) => {
+                    const peer = byId.get(id)
+                    lines.push(`Collaborates with: ${id}${peer ? ` · ${String(peer.status || 'idle').toUpperCase()}` : ' · offline'}`)
+                  })
+                  if (!lines.length) lines.push('No department mapping for this agent.')
+                  return lines.map((line) => (
+                    <div key={line} className="ayat-cc-row-meta">{line}</div>
+                  ))
+                })()}
+              </div>
               <pre className="ayat-cc-pre">{JSON.stringify(selectedAgent, null, 2).slice(0, 1200)}</pre>
               <div className="ayat-cc-cell-h">Assigned / recent tasks</div>
               {!agentTasks.length ? (

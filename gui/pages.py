@@ -1816,6 +1816,10 @@ class OrganisationOfficePage(_BasePage):
         self._assign_out = _lbl("", 11, C.TEXT_MED)
         self._delegate.body.addWidget(self._assign_out)
         self.body.addWidget(self._delegate)
+        self._rels = HoloPanel("RELATIONSHIPS", "dept peers · reports-to")
+        self._rels_box = QVBoxLayout()
+        self._rels.body.addLayout(self._rels_box)
+        self.body.addWidget(self._rels)
         self._events = HoloPanel("COLLABORATION / EVENT HISTORY", "tasks + list_events")
         self._events_box = QVBoxLayout()
         self._events.body.addLayout(self._events_box)
@@ -1851,16 +1855,16 @@ class OrganisationOfficePage(_BasePage):
             self._assign_out.setText(f"Assign failed: {type(exc).__name__}: {exc}")
 
     def refresh(self) -> None:
-        for box in (self._depts_box, self._board_box, self._kanban_box, self._events_box):
+        for box in (self._depts_box, self._board_box, self._kanban_box, self._events_box, self._rels_box):
             self._clear(box)
         depts = [
-            ("Executive", "ORIN, KIRA"),
-            ("Operations", "VESK, DASH"),
-            ("Research", "NOVA, LUMA"),
-            ("Growth / Loop", "LOOP"),
+            ("Executive", ["ORIN", "KIRA"]),
+            ("Operations", ["VESK", "DASH"]),
+            ("Research", ["NOVA", "LUMA"]),
+            ("Growth / Loop", ["LOOP"]),
         ]
         for name, agents in depts:
-            self._depts_box.addWidget(DataRow(name, agents))
+            self._depts_box.addWidget(DataRow(name, ", ".join(agents)))
         try:
             from core.orin_control_plane import agent_presence_board, list_recent_tasks
             agents = agent_presence_board()
@@ -1875,6 +1879,19 @@ class OrganisationOfficePage(_BasePage):
                 self._board_box.addWidget(DataRow(aid or "?", label))
             if not agents:
                 self._board_box.addWidget(_lbl("No agents registered.", 11, C.TEXT_DIM))
+            # Relationships derived from department map + live presence
+            present = {str(a.get("id") or "").upper(): a for a in agents}
+            for dept_name, members in depts:
+                for mid in members:
+                    peers = [p for p in members if p != mid]
+                    boss = "—" if mid == "ORIN" else "ORIN"
+                    peer_txt = ", ".join(
+                        f"{p}({str(present[p].get('status') or 'idle').upper() if p in present else 'OFFLINE'})"
+                        for p in peers
+                    ) or "solo"
+                    self._rels_box.addWidget(
+                        DataRow(f"{mid} · {dept_name}", f"reports→{boss} · peers {peer_txt}")
+                    )
             tasks = list_recent_tasks(limit=24)
             buckets = {"QUEUED": [], "WORKING": [], "WAITING": [], "DONE": [], "OTHER": []}
             for t in tasks:

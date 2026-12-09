@@ -10,7 +10,7 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | # | Screen | Web | GUI | API / core | Status | Notes |
 |---|---|---|---|---|---|---|
 | 1 | Command Center | `CommandCenter.tsx` | `CommandCenterPage` | brain/agents/tasks/mcp/logs/memory/desktop | **DONE** | Multi-panel; humanoid portrait hero + SupportOrb support-only |
-| 2 | AI Organisation Office | `OrganisationOffice.tsx` | `OrganisationOfficePage` | agents/tasks/logs + create/approve | **DONE** | Depts + kanban + delegate + collaboration event history |
+| 2 | AI Organisation Office | `OrganisationOffice.tsx` | `OrganisationOfficePage` | agents/tasks/logs + create/approve | **DONE** | Depts + profiles + relationships + kanban + delegate + event history |
 | 3 | Home / HUD avatar | `AyatCore3D` + `ModestCompanionPortrait` | `CompanionPortraitWidget` + HUD | Live session | **DONE** (mesh PARTIAL) | Portrait-first dual-surface; optional Three-VRM; licensed hijab VRM still user-supplied |
 | 4 | Avatar Studio | `AvatarStudioPanel` | `AvatarStudioPage` | outfit/gesture/state | **DONE** | Dual-surface; VRM still gated |
 | 5 | AI Brain | `BrainPanel` | `AIBrainPage` | `/api/brain/status` | **DONE** | |
