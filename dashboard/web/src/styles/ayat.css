@@ -232,6 +232,17 @@ select:focus-visible {
   }
 }
 
+
+.ayat-vxe-stage[data-ayat-reduced-motion='true']::before,
+.ayat-vxe-stage[data-ayat-reduced-motion='true']::after,
+.ayat-vxe-fallback[data-ayat-reduced-motion='true'] {
+  animation: none !important;
+}
+.ayat-vxe-stage[data-ayat-reduced-motion='true'] .ayat-vxe-meter,
+.ayat-vxe-stage[data-ayat-reduced-motion='true'] .ayat-vxe-meter i {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
