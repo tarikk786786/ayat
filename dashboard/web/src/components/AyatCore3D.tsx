@@ -396,23 +396,44 @@ export const AyatCore3D: React.FC<CoreProps & { force2D?: boolean; vrmUrl?: stri
     )
   }
 
+  // Support-core mode: portrait remains the readable hero; particles are a small corner chrome only.
   return (
-    <div style={{ width: '100%', height: '100%', minHeight: 360 }} data-ayat-vxe="companion" data-ayat-mode="particle">
-      {webglOk ? (
-        <Canvas camera={{ position: [0, 0.25, 3.4], fov: 40 }} dpr={[1, dprMax]}>
-          <color attach="background" args={['#071411']} />
-          <ambientLight intensity={0.6} />
-          <ParticleOrb
-            state={state}
-            audioLevel={audioLevel}
-            reducedMotion={reducedMotion}
-            particleCount={particleCount}
-            onCoreClick={onCoreClick}
-          />
-          <OrbitControls enableZoom={false} enablePan={false} autoRotate={false} />
-        </Canvas>
-      ) : (
-        <ModestCompanionPortrait state={state} audioLevel={audioLevel} hijab={hijab} gesture={gesture} />
+    <div
+      style={{ width: '100%', height: '100%', minHeight: 360, position: 'relative' }}
+      data-ayat-vxe="companion"
+      data-ayat-mode="humanoid-support-core"
+      onClick={onCoreClick}
+      role="img"
+      aria-label={`AYAT companion (${state}) with support core`}
+    >
+      <ModestCompanionPortrait state={state} audioLevel={audioLevel} hijab={hijab} gesture={gesture} />
+      {webglOk && (
+        <div
+          style={{
+            position: 'absolute',
+            right: 10,
+            bottom: 10,
+            width: 96,
+            height: 96,
+            borderRadius: 12,
+            overflow: 'hidden',
+            border: '1px solid rgba(197,164,109,0.35)',
+            background: '#071411',
+            pointerEvents: 'none',
+          }}
+          aria-hidden
+        >
+          <Canvas camera={{ position: [0, 0.25, 3.4], fov: 40 }} dpr={[1, 1.25]}>
+            <color attach="background" args={['#071411']} />
+            <ambientLight intensity={0.6} />
+            <ParticleOrb
+              state={state}
+              audioLevel={audioLevel}
+              reducedMotion={reducedMotion}
+              particleCount={Math.min(particleCount, 80)}
+            />
+          </Canvas>
+        </div>
       )}
     </div>
   )
