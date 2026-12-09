@@ -129,6 +129,22 @@ html, body {
   text-shadow: 0 0 18px rgba(217, 83, 79, 0.45);
 }
 
+/* State-aware companion glow: CSS-only, no animation loop or extra JS work. */
+.ayat-shell[data-ayat-state='listening'] .ayat-brand-title,
+.ayat-shell[data-ayat-state='speaking'] .ayat-brand-title {
+  animation: ayatCompanionPulse 2.4s ease-in-out infinite;
+}
+
+.ayat-shell[data-ayat-state='thinking'] .ayat-brand-title,
+.ayat-shell[data-ayat-state='executing'] .ayat-brand-title {
+  animation: ayatCompanionPulse 3.2s ease-in-out infinite;
+}
+
+@keyframes ayatCompanionPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.22); }
+}
+
 .ayat-btn {
   display: inline-flex;
   align-items: center;
