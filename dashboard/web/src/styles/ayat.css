@@ -86,93 +86,12 @@ html, body {
 
 .ayat-nav-rail {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  gap: 7px;
+  flex-wrap: wrap;
+  align-items: center;
   padding: 10px 20px;
-  background: rgba(10, 24, 21, 0.78);
+  background: rgba(12, 28, 25, 0.72);
   border-bottom: 1px solid rgba(197, 164, 109, 0.16);
-}
-
-.ayat-nav-tier {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.ayat-nav-apps {
-  padding-top: 6px;
-  border-top: 1px solid rgba(197, 164, 109, 0.1);
-}
-
-.ayat-tier-label {
-  font-family: var(--ayat-font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.4px;
-  color: var(--ayat-gold);
-  opacity: 0.85;
-  padding-right: 4px;
-}
-
-.ayat-stage {
-  flex: 1;
-  min-height: 330px;
-  border-radius: 12px;
-  background: radial-gradient(circle at 50% 42%, rgba(22, 68, 60, 0.55) 0%, rgba(10, 24, 21, 0.85) 62%, rgba(7, 16, 14, 0.96) 100%);
-  border: 1px solid rgba(197, 164, 109, 0.18);
-  box-shadow: inset 0 0 48px rgba(0, 0, 0, 0.45);
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.ayat-stage-dock {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 10px;
-  background: rgba(8, 20, 18, 0.72);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid rgba(197, 164, 109, 0.16);
-}
-
-.ayat-welcome-card {
-  margin: auto;
-  max-width: 440px;
-  padding: 20px 22px;
-  border-radius: 12px;
-  background: radial-gradient(circle at top left, rgba(16, 59, 54, 0.45), rgba(14, 34, 31, 0.75));
-  border: 1px solid rgba(197, 164, 109, 0.25);
-  text-align: center;
-}
-
-.ayat-msg-actions {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
-  opacity: 0.78;
-}
-
-.ayat-msg-actions button {
-  background: transparent;
-  border: 1px solid rgba(197, 164, 109, 0.22);
-  color: var(--ayat-muted);
-  border-radius: 5px;
-  padding: 2px 6px;
-  font-size: 10px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.ayat-msg-actions button:hover {
-  border-color: var(--ayat-gold);
-  color: var(--ayat-gold);
 }
 
 .ayat-main-grid {
@@ -208,6 +127,22 @@ html, body {
 
 .ayat-shell[data-ayat-state='error'] .ayat-brand-title {
   text-shadow: 0 0 18px rgba(217, 83, 79, 0.45);
+}
+
+/* State-aware companion glow: CSS-only, no animation loop or extra JS work. */
+.ayat-shell[data-ayat-state='listening'] .ayat-brand-title,
+.ayat-shell[data-ayat-state='speaking'] .ayat-brand-title {
+  animation: ayatCompanionPulse 2.4s ease-in-out infinite;
+}
+
+.ayat-shell[data-ayat-state='thinking'] .ayat-brand-title,
+.ayat-shell[data-ayat-state='executing'] .ayat-brand-title {
+  animation: ayatCompanionPulse 3.2s ease-in-out infinite;
+}
+
+@keyframes ayatCompanionPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.22); }
 }
 
 .ayat-btn {
@@ -297,61 +232,15 @@ select:focus-visible {
   }
 }
 
-html[data-theme='light'],
-html[data-theme='light'] body {
-  --ayat-bg: #f4f1ea;
-  --ayat-surface: rgba(255, 252, 245, 0.92);
-  --ayat-surface-solid: #fcfaf4;
-  --ayat-surface-elevated: rgba(255, 255, 255, 0.96);
-  --ayat-ink: #13221f;
-  --ayat-muted: #425953;
-  --ayat-gold: #8c6a2b;
-  --ayat-gold-soft: rgba(140, 106, 43, 0.28);
-  --ayat-jade: #157a55;
-  --ayat-jade-soft: rgba(21, 122, 85, 0.14);
-  background: radial-gradient(circle at 18% 12%, #ebe4d5 0%, #f4f1ea 60%, #e7dfd0 100%);
-  color: #13221f;
-}
 
-html[data-theme='light'] .ayat-header,
-html[data-theme='light'] .ayat-nav-rail,
-html[data-theme='light'] .ayat-taskbar {
-  background: rgba(252, 250, 244, 0.92);
+.ayat-vxe-stage[data-ayat-reduced-motion='true']::before,
+.ayat-vxe-stage[data-ayat-reduced-motion='true']::after,
+.ayat-vxe-fallback[data-ayat-reduced-motion='true'] {
+  animation: none !important;
 }
-
-html[data-theme='light'] .ayat-btn {
-  background: rgba(255, 255, 255, 0.92);
-  color: #13221f;
-  border-color: rgba(140, 106, 43, 0.35);
-}
-
-html[data-theme='light'] .ayat-btn-active {
-  background: linear-gradient(135deg, #b68e47 0%, #cfb072 100%);
-  color: #0e1917;
-  border-color: transparent;
-}
-
-html[data-theme='light'] .ayat-btn-app {
-  color: #0f6847;
-  border-color: rgba(21, 122, 85, 0.35);
-}
-
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(197, 164, 109, 0.3);
-  border-radius: 99px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(197, 164, 109, 0.52);
+.ayat-vxe-stage[data-ayat-reduced-motion='true'] .ayat-vxe-meter,
+.ayat-vxe-stage[data-ayat-reduced-motion='true'] .ayat-vxe-meter i {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -359,4 +248,165 @@ html[data-theme='light'] .ayat-btn-app {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+
+/* AYAT VXE companion stage — state-driven ornament, no extra animation library. */
+.ayat-vxe-stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  --ayat-vxe-accent: var(--ayat-gold);
+}
+
+.ayat-vxe-stage[data-ayat-state='listening'] { --ayat-vxe-accent: var(--ayat-jade); }
+.ayat-vxe-stage[data-ayat-state='thinking'],
+.ayat-vxe-stage[data-ayat-state='executing'] { --ayat-vxe-accent: #d8be8b; }
+.ayat-vxe-stage[data-ayat-state='speaking'],
+.ayat-vxe-stage[data-ayat-state='responding'] { --ayat-vxe-accent: var(--ayat-ink); }
+.ayat-vxe-stage[data-ayat-state='happy'],
+.ayat-vxe-stage[data-ayat-state='completed'] { --ayat-vxe-accent: var(--ayat-jade); }
+.ayat-vxe-stage[data-ayat-state='concerned'],
+.ayat-vxe-stage[data-ayat-state='interrupted'] { --ayat-vxe-accent: #e09f3e; }
+.ayat-vxe-stage[data-ayat-state='error'] { --ayat-vxe-accent: var(--ayat-danger); }
+
+.ayat-vxe-stage::before,
+.ayat-vxe-stage::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  width: min(82%, 430px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ayat-vxe-accent) 34%, transparent);
+}
+
+.ayat-vxe-stage::before {
+  box-shadow: 0 0 34px color-mix(in srgb, var(--ayat-vxe-accent) 12%, transparent),
+    inset 0 0 28px color-mix(in srgb, var(--ayat-vxe-accent) 7%, transparent);
+  opacity: 0.55;
+}
+
+.ayat-vxe-stage::after {
+  width: min(88%, 462px);
+  border-color: transparent;
+  border-top-color: color-mix(in srgb, var(--ayat-vxe-accent) 55%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--ayat-vxe-accent) 18%, transparent);
+  opacity: 0.45;
+  animation: ayatVxeOrbit 28s linear infinite;
+}
+
+.ayat-vxe-stage[data-ayat-state='listening']::before {
+  animation: ayatVxeListen 1.8s ease-in-out infinite;
+  opacity: 0.8;
+}
+
+.ayat-vxe-stage[data-ayat-state='speaking']::before,
+.ayat-vxe-stage[data-ayat-state='responding']::before {
+  animation: ayatVxeSpeak 1.15s ease-in-out infinite;
+  opacity: 0.9;
+}
+
+.ayat-vxe-stage[data-ayat-state='thinking']::after,
+.ayat-vxe-stage[data-ayat-state='executing']::after {
+  animation-duration: 7s;
+  opacity: 0.75;
+}
+
+.ayat-vxe-stage[data-ayat-state='happy']::before {
+  animation: ayatVxeListen 2.8s ease-in-out infinite;
+}
+
+.ayat-vxe-stage[data-ayat-state='completed']::before {
+  animation: ayatVxeSuccess 720ms ease-out 1;
+}
+
+.ayat-vxe-stage[data-ayat-state='error']::before {
+  animation: ayatVxeError 520ms ease-in-out 2;
+}
+
+.ayat-vxe-canvas {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
+
+.ayat-vxe-meter {
+  position: absolute;
+  z-index: 3;
+  bottom: 7%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ayat-motion-panel) ease;
+}
+
+.ayat-vxe-meter i {
+  display: block;
+  width: 3px;
+  height: 20px;
+  border-radius: 99px;
+  background: var(--ayat-vxe-accent);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--ayat-vxe-accent) 45%, transparent);
+  transform-origin: center;
+  transition: transform 80ms linear;
+}
+
+.ayat-vxe-stage[data-ayat-state='listening'] .ayat-vxe-meter { opacity: 0.85; }
+
+.ayat-vxe-fallback[data-ayat-state='listening'] {
+  animation: ayatVxeListen 1.8s ease-in-out infinite;
+}
+.ayat-vxe-fallback[data-ayat-state='speaking'] {
+  animation: ayatVxeSpeak 1.15s ease-in-out infinite;
+}
+.ayat-vxe-fallback[data-ayat-state='thinking'],
+.ayat-vxe-fallback[data-ayat-state='executing'] {
+  box-shadow: 0 0 34px rgba(197, 164, 109, 0.24);
+}
+.ayat-vxe-fallback[data-ayat-state='error'] {
+  box-shadow: 0 0 30px rgba(217, 83, 79, 0.35);
+}
+
+@keyframes ayatVxeOrbit { to { transform: rotate(360deg); } }
+@keyframes ayatVxeListen {
+  0%, 100% { transform: scale(0.985); opacity: 0.42; }
+  50% { transform: scale(1.025); opacity: 0.88; }
+}
+@keyframes ayatVxeSpeak {
+  0%, 100% { transform: scale(0.99); opacity: 0.5; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+@keyframes ayatVxeSuccess {
+  0% { transform: scale(0.92); opacity: 0.2; }
+  55% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.55; }
+}
+@keyframes ayatVxeError {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ayat-vxe-stage::before,
+  .ayat-vxe-stage::after,
+  .ayat-vxe-fallback {
+    animation: none !important;
+  }
+  .ayat-vxe-meter,
+  .ayat-vxe-meter i { transition: none !important; }
 }
