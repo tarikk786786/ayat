@@ -121,6 +121,21 @@ export const ConversationPanel: React.FC<Props> = ({
     speechAbortRef.current = null
     transcriptionAbortRef.current?.abort()
     transcriptionAbortRef.current = null
+    if (micRafRef.current !== null) {
+      cancelAnimationFrame(micRafRef.current)
+      micRafRef.current = null
+    }
+    const recorder = mediaRecorderRef.current
+    if (recorder && recorder.state !== 'inactive') {
+      try { recorder.stop() } catch {}
+    }
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
+    mediaStreamRef.current = null
+    audioContextRef.current?.close().catch(() => {})
+    audioContextRef.current = null
+    mediaRecorderRef.current = null
+    setMicActive(false)
+    setLiveTranscript('')
     stopAudioPlayback()
     setSending(false)
   }
@@ -312,6 +327,13 @@ export const ConversationPanel: React.FC<Props> = ({
       const context = new AudioContext()
       audioContextRef.current = context
       await context.resume()
+      if (turnGenerationRef.current !== micGeneration) {
+        stream.getTracks().forEach((track) => track.stop())
+        await context.close().catch(() => {})
+        if (mediaStreamRef.current === stream) mediaStreamRef.current = null
+        if (audioContextRef.current === context) audioContextRef.current = null
+        return
+      }
       const source = context.createMediaStreamSource(stream)
       const analyser = context.createAnalyser()
       analyser.fftSize = 2048
@@ -432,10 +454,12 @@ export const ConversationPanel: React.FC<Props> = ({
       audioContextRef.current?.close().catch(() => {})
       audioContextRef.current = null
       setMicActive(false)
-      onStateChange('idle')
-      onError(error?.name === 'NotAllowedError'
-        ? 'Microphone permission was denied. Allow microphone access for this AYAT site.'
-        : (error?.message || 'Could not start the microphone. Check your input device.'))
+      if (turnGenerationRef.current === micGeneration) {
+        onStateChange('idle')
+        onError(error?.name === 'NotAllowedError'
+          ? 'Microphone permission was denied. Allow microphone access for this AYAT site.'
+          : (error?.message || 'Could not start the microphone. Check your input device.'))
+      }
     }
   }
 
