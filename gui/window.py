@@ -1281,6 +1281,8 @@ class MainWindow(QMainWindow):
                 ("Research & Reports", lambda: self._switch_page("research")),
                 ("Live System Monitor", lambda: self._switch_page("system")),
                 ("Command Center", lambda: self._switch_page("command")),
+                ("Terminal", lambda: self._switch_page("terminal")),
+                ("Files", lambda: self._switch_page("files")),
                 ("Desktop & Window Manager", lambda: self._switch_page("desktop")),
                 ("Built-in Browser (WebView2)", lambda: self._switch_page("browser")),
                 ("Web OS Host", lambda: self._switch_page("webos")),
@@ -1359,6 +1361,8 @@ class MainWindow(QMainWindow):
             ("music", "MUSIC"),
             ("smarthome", "SMART HOME"),
             ("evolve", "EVOLVE"),
+            ("terminal", "TERMINAL"),
+            ("files", "FILES"),
             ("desktop", "DESKTOP"),
             ("browser", "BROWSER"),
             ("webos", "WEB OS"),
@@ -1406,8 +1410,8 @@ class MainWindow(QMainWindow):
             WebOSPage,
         )
         from gui.ops_pages import (
-            DevicesPage, EvolvePage, LogsPage, MusicPage, NewsPage,
-            PerceptionPage, SmartHomePage,
+            DevicesPage, EvolvePage, FilesPage, LogsPage, MusicPage, NewsPage,
+            PerceptionPage, SmartHomePage, TerminalPage,
         )
         mapping = {
             "brain": AIBrainPage(self),
@@ -1430,6 +1434,8 @@ class MainWindow(QMainWindow):
             "music": MusicPage(self),
             "smarthome": SmartHomePage(self),
             "evolve": EvolvePage(self),
+            "terminal": TerminalPage(self),
+            "files": FilesPage(self),
             "desktop": DesktopManagerPage(self),
             "browser": BrowserPage(self),
             "webos": WebOSPage(self),

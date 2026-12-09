@@ -94,6 +94,11 @@ function AyatRiggedAvatar({
       targetYaw = 0.16 + Math.sin(t * 0.8) * 0.08
       targetPitch = -0.06
       targetRoll = -0.06
+    } else if (state === 'executing') {
+      // Working / automation focus — slight forward lean, steady gaze
+      targetPitch = 0.05
+      targetYaw = Math.sin(t * 1.4) * 0.04
+      targetRoll = 0
     } else if (state === 'interrupted') {
       targetPitch = -0.08
       targetYaw = -0.1
@@ -102,9 +107,6 @@ function AyatRiggedAvatar({
     } else if (state === 'concerned') {
       targetPitch = 0.06
       targetRoll = 0.05
-    } else if (state === 'executing') {
-      targetYaw = Math.sin(t * 1.4) * 0.12
-      targetPitch = -0.04
     } else if (state === 'completed') {
       targetPitch = 0.05
       targetYaw = 0.04

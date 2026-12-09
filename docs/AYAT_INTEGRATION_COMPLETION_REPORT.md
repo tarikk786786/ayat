@@ -16,6 +16,9 @@ Product plan: `docs/AYAT_JARVIS_PERSONAL_OS_PLAN.md`
 | Browser Web Speech | ConversationPanel live mic | web build |
 | Playwright (automation only) | `core/desktop_browser.py` | desktop status API |
 | Drop-in plugins (Jarvis tools) | `core/plugin_catalog` + `/api/plugins` | `companion_checkin`, `jarvis_status` |
+| Localhost preview auth (honest) | `POST /api/dev/session` + badge AUTHED/AUTH REQUIRED | `AYAT_DEV_AUTH=1` loopback only |
+| Authorised terminal dual-surface | Web float + `TerminalPage` | `approved` body flag + APPROVAL_REQUIRED |
+| Workspace files dual-surface | `FileManagerPanel` + `FilesPage` | browse/preview under BASE_DIR |
 
 ## Justified exclusion / study-only
 
@@ -36,15 +39,15 @@ Product plan: `docs/AYAT_JARVIS_PERSONAL_OS_PLAN.md`
 | `xiaosuawa/QtWebView` embed | Needs Windows verification |
 | Full VRM girlfriend mesh | Licensed asset + lip-sync wiring |
 | Silero as primary VAD | Flagged; not yet primary path |
-| Every floating OS window mirrored in gui | Dual-surface debt listed in screen report |
+| Capabilities / API Market / Alerts GUI mirrors | Still PARTIAL in screen report |
 
 ## Tests run this arc
 
 - `tools/test_human_neural_voice.py` — Edge SwaraNeural MP3  
 - `tools/test_voice_pipeline.py` — language routing  
-- `tools/test_screen_matrix.py` — nav/API surface smoke  
+- `tools/test_screen_matrix.py` — nav/API/auth/terminal dual-surface smoke  
 - `tools/test_plugin_catalog.py` — plugin discovery  
 
 ## Verdict
 
-Research map is filled. Voice + Command/Office + Plugins form a **Jarvis cockpit with AYAT girlfriend heart**. Goal remains **active** until remaining dual-surface screens, EXE WebView embed, and companion mesh are proven.
+Research map is filled. Voice + Command/Office + Plugins + Terminal/Files dual-surface form a **Jarvis cockpit with AYAT girlfriend heart**. Goal remains **active** until EXE WebView embed, licensed companion mesh, and remaining PARTIAL screens are proven.

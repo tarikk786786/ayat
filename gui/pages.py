@@ -1850,8 +1850,8 @@ class BrowserPage(_BasePage):
         panel.body.addWidget(self._status)
         panel.body.addWidget(
             _lbl(
-                "Embedded WebView2 host lands in EXE-3 (qtwebview2). Until then GO uses the system browser "
-                "when the engine is unavailable — never a fake CONNECTED browser pane.",
+                "Embedded WebView2 host lands in EXE-3 (qtwebview2) on Windows. On Linux this page stays "
+                "external-browser only (UNSUPPORTED_OS) — never a fake CONNECTED pane.",
                 10,
                 C.TEXT_DIM,
             )

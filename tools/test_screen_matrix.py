@@ -34,10 +34,14 @@ def test_gui_office_plugins_pages():
     for cls in (
         "NewsPage", "LogsPage", "DevicesPage", "MusicPage",
         "SmartHomePage", "PerceptionPage", "EvolvePage",
+        "TerminalPage", "FilesPage",
     ):
         assert f"class {cls}" in ops, cls
     win = (ROOT / "gui/window.py").read_text(encoding="utf-8")
-    for key in ('"office"', '"plugins"', '"news"', '"music"', '"smarthome"', '"evolve"', '"perception"'):
+    for key in (
+        '"office"', '"plugins"', '"news"', '"music"', '"smarthome"',
+        '"evolve"', '"perception"', '"terminal"', '"files"',
+    ):
         assert key in win, key
     print("PASS  gui Office + Plugins + world ops dual-surface")
 
@@ -46,7 +50,9 @@ def test_api_plugins_route_defined():
     server = (ROOT / "dashboard/server.py").read_text(encoding="utf-8")
     assert '/api/plugins' in server
     assert "api_plugins_toggle" in server or "plugins/{name}/toggle" in server
-    print("PASS  /api/plugins routes present")
+    assert '/api/dev/session' in server
+    assert 'approved=approved' in server or 'approved = bool(body.get("approved"' in server
+    print("PASS  /api/plugins + /api/dev/session + terminal approved path")
 
 
 def test_reports_exist():
@@ -66,7 +72,11 @@ def test_companion_persona_markers():
     assert "girlfriend" in prompt.lower() or "Girlfriend" in prompt
     companion = (ROOT / "agents/companion.md").read_text(encoding="utf-8")
     assert "girlfriend" in companion.lower()
-    print("PASS  girlfriend-companion persona markers")
+    app = (ROOT / "dashboard/web/src/App.tsx").read_text(encoding="utf-8")
+    assert "AUTH REQUIRED" in app
+    assert "/api/dev/session" in app
+    assert "SupportOrb" in app and "AyatCore3D" in app
+    print("PASS  girlfriend-companion persona + auth honesty + orb support")
 
 
 if __name__ == "__main__":

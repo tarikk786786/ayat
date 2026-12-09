@@ -897,6 +897,35 @@ class DashboardServer:
         async def api_health():
             return {"ok": True, "product": "AYAT", "creator": "Tarik Islam"}
 
+        @app.post("/api/dev/session")
+        async def api_dev_session(req: Request):
+            """Localhost-only session mint when AYAT_DEV_AUTH=1.
+
+            Never grants silent always-auth. Loopback clients only; explicit env gate.
+            Used by Web OS preview so Command Center / AI Office can load live panels
+            without faking BACKEND CONNECTED.
+            """
+            who = _who(req)
+            loopback = who in ("127.0.0.1", "::1", "localhost", "testclient")
+            enabled = os.environ.get("AYAT_DEV_AUTH", "").strip().lower() in ("1", "true", "yes", "on")
+            if not (loopback and enabled):
+                return JSONResponse(
+                    {
+                        "ok": False,
+                        "error": "Dev session disabled. Set AYAT_DEV_AUTH=1 and call from localhost, or use /login.",
+                    },
+                    status_code=403,
+                )
+            tok = secrets.token_urlsafe(32)
+            self._tokens[tok] = time.time()
+            self._token_keys[tok] = "DEV_LOCAL"
+            return {
+                "ok": True,
+                "token": tok,
+                "mode": "dev_localhost",
+                "note": "Dev session — not a production remote-control login.",
+            }
+
         @app.get("/api/desktop/status")
         async def api_desktop_status(req: Request):
             """Honest desktop host / WebView2 status — mirrors gui Browser + Web OS pages."""
@@ -1329,11 +1358,12 @@ class DashboardServer:
             import asyncio
             body = await req.json()
             from core.desktop_services import execute_terminal
+            approved = bool(body.get("approved", False))
             res = await asyncio.to_thread(
                 execute_terminal,
                 str(body.get("command", "")),
                 cwd=body.get("cwd"),
-                approved=False,
+                approved=approved,
             )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)

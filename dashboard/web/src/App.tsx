@@ -86,10 +86,14 @@ export function App() {
     }
   })
   const [topZ, setTopZ] = useState(20)
-  const [termCmd, setTermCmd] = useState('Get-Date')
+  const [termCmd, setTermCmd] = useState(() =>
+    typeof navigator !== 'undefined' && /Win/i.test(navigator.platform || '') ? 'Get-Date' : 'uname -a',
+  )
   const [termHistory, setTermHistory] = useState<string[]>([])
   const [termHistIdx, setTermHistIdx] = useState(-1)
   const [termOut, setTermOut] = useState<any>(null)
+  const [termNeedsApproval, setTermNeedsApproval] = useState(false)
+  const shellLabel = typeof navigator !== 'undefined' && /Win/i.test(navigator.platform || '') ? 'PowerShell' : 'sh'
   const [newsCat, setNewsCat] = useState('World')
   const [newsData, setNewsData] = useState<any>(null)
   const [newsSummary, setNewsSummary] = useState('')
@@ -115,6 +119,21 @@ export function App() {
       .then((r) => r.json())
       .then((d) => setHealth(d))
       .catch(() => setHealth({ ok: false }))
+
+    // Localhost preview: mint a real Bearer when AYAT_DEV_AUTH=1 (never fake CONNECTED).
+    const existing = sessionStorage.getItem('ayat_token') || sessionStorage.getItem('jarvis_token')
+    if (!existing) {
+      fetch('/api/dev/session', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+        .then(async (r) => {
+          if (!r.ok) return
+          const d = await r.json()
+          if (d?.ok && d.token) {
+            sessionStorage.setItem('ayat_token', d.token)
+            setToken(d.token)
+          }
+        })
+        .catch(() => {})
+    }
   }, [])
 
   useEffect(() => {
@@ -209,18 +228,29 @@ export function App() {
     setWindows((prev) => prev.map((w) => (w.id === id ? { ...w, z } : w)))
   }
 
-  const runTerminal = async () => {
+  const runTerminal = async (approved = false) => {
     if (!termCmd.trim()) return
+    if (!token) {
+      setTermOut({ ok: false, stderr: 'Authenticate first (Settings token or /login / dev session).' })
+      setAyatState('error')
+      return
+    }
     setAyatState('executing')
     setTermHistory((h) => [termCmd, ...h.slice(0, 29)])
     setTermHistIdx(-1)
     try {
-      const r = await fetch('/api/terminal/run', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ command: termCmd }) })
+      const r = await fetch('/api/terminal/run', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ command: termCmd, approved }),
+      })
       const data = await r.json()
       setTermOut(data)
-      setAyatState(data.ok ? 'completed' : 'error')
+      setTermNeedsApproval(data.status === 'APPROVAL_REQUIRED' || r.status === 403)
+      setAyatState(data.ok ? 'completed' : data.status === 'APPROVAL_REQUIRED' ? 'idle' : 'error')
     } catch (e: any) {
       setTermOut({ ok: false, stderr: e.message })
+      setTermNeedsApproval(false)
       setAyatState('error')
     }
   }
@@ -352,8 +382,22 @@ export function App() {
               Workspace {ws}
             </button>
           ))}
-          <span style={{ fontSize: 11, fontFamily: 'var(--ayat-font-mono)', padding: '4px 11px', borderRadius: 99, border: '1px solid rgba(197,164,109,0.35)', background: health?.ok ? 'var(--ayat-jade-soft)' : 'rgba(217,164,65,0.12)', color: health?.ok ? '#38B889' : '#D9A441' }}>
-            {health?.ok ? '● BACKEND CONNECTED' : '○ BACKEND OFFLINE / PREVIEW'}
+          <span
+            style={{
+              fontSize: 11,
+              fontFamily: 'var(--ayat-font-mono)',
+              padding: '4px 11px',
+              borderRadius: 99,
+              border: '1px solid rgba(197,164,109,0.35)',
+              background: health?.ok && token ? 'var(--ayat-jade-soft)' : health?.ok ? 'rgba(217,164,65,0.12)' : 'rgba(217,164,65,0.12)',
+              color: health?.ok && token ? '#38B889' : '#D9A441',
+            }}
+          >
+            {!health?.ok
+              ? '○ BACKEND OFFLINE / PREVIEW'
+              : token
+                ? '● API ONLINE · AUTHED'
+                : '○ API ONLINE · AUTH REQUIRED'}
           </span>
         </div>
       </header>
@@ -480,7 +524,9 @@ export function App() {
             />
           )}
 
-          {section === 'office' && <OrganisationOffice authHeaders={authHeaders} onError={setErrorMsg} />}
+          {section === 'office' && (
+            <OrganisationOffice hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
+          )}
 
           {section === 'brain' && (
             <BrainPanel hasToken={Boolean(token)} authHeaders={authHeaders} onError={setErrorMsg} />
@@ -550,29 +596,39 @@ export function App() {
         >
           {win.id === 'terminal' && (
             <div style={{ display: 'grid', gap: 8 }}>
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div style={{ fontSize: 11, color: '#8E9994' }}>Authorised {shellLabel} · destructive commands need Approve & Run</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <input
                   value={termCmd}
                   onChange={(e) => setTermCmd(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') runTerminal()
+                    if (e.key === 'Enter') runTerminal(false)
                     if (e.key === 'ArrowUp' && termHistory.length) {
                       const next = Math.min(termHistory.length - 1, termHistIdx + 1)
                       setTermHistIdx(next)
                       setTermCmd(termHistory[next])
                     }
                   }}
-                  aria-label="PowerShell Command"
-                  style={{ flex: 1, padding: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)', borderRadius: 4, fontFamily: 'monospace' }}
+                  aria-label={`${shellLabel} command`}
+                  style={{ flex: 1, minWidth: 180, padding: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)', borderRadius: 4, fontFamily: 'monospace' }}
                 />
-                <button onClick={runTerminal} style={{ padding: '6px 12px', background: '#C5A46D', color: '#171A1E', border: 'none', borderRadius: 4, fontWeight: 700, cursor: 'pointer' }}>Run</button>
+                <button onClick={() => runTerminal(false)} style={{ padding: '6px 12px', background: '#C5A46D', color: '#171A1E', border: 'none', borderRadius: 4, fontWeight: 700, cursor: 'pointer' }}>Run</button>
+                {termNeedsApproval && (
+                  <button onClick={() => runTerminal(true)} style={{ padding: '6px 12px', background: '#D9A441', color: '#171A1E', border: 'none', borderRadius: 4, fontWeight: 700, cursor: 'pointer' }}>
+                    Approve &amp; Run
+                  </button>
+                )}
                 {termOut && (
                   <button onClick={downloadTerminalLog} title="Download Log" style={{ padding: '6px 8px', background: '#171A1E', color: '#38B889', border: '1px solid #38B889', borderRadius: 4, cursor: 'pointer' }}>
                     <Download size={13} />
                   </button>
                 )}
               </div>
-              {termOut && <pre style={{ fontSize: 11, background: '#171A1E', padding: 8, borderRadius: 4, whiteSpace: 'pre-wrap' }}>{termOut.stdout || termOut.stderr || JSON.stringify(termOut)}</pre>}
+              {termOut && (
+                <pre style={{ fontSize: 11, background: '#171A1E', padding: 8, borderRadius: 4, whiteSpace: 'pre-wrap' }}>
+                  {termOut.stdout || termOut.stderr || JSON.stringify(termOut, null, 2)}
+                </pre>
+              )}
             </div>
           )}
 
@@ -705,9 +761,28 @@ export function App() {
                 </div>
               )}
               {obsTab === 'system' && obsSys && (
-                <pre style={{ margin: 0, padding: 8, background: '#171A1E', borderRadius: 6, fontSize: 11, color: '#F7F2E7', overflowX: 'auto' }}>
-                  {JSON.stringify(obsSys, null, 2)}
-                </pre>
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8 }}>
+                    {[
+                      ['CPU', obsSys.cpu_pct, '%'],
+                      ['RAM', obsSys.ram_pct, '%'],
+                      ['GPU', obsSys.gpu_pct, typeof obsSys.gpu_pct === 'number' ? '%' : ''],
+                      ['Disk', obsSys.disk_pct, typeof obsSys.disk_pct === 'number' ? '%' : ''],
+                      ['Net', obsSys.net_mb_s, ' MB/s'],
+                      ['Procs', obsSys.processes, ''],
+                    ].map(([label, val, unit]) => (
+                      <div key={String(label)} style={{ padding: 10, background: '#171A1E', borderRadius: 6, border: '1px solid rgba(197,164,109,0.25)' }}>
+                        <div style={{ fontSize: 10, color: '#8E9994', letterSpacing: 1 }}>{label}</div>
+                        <div style={{ fontSize: 18, fontWeight: 700, color: '#C5A46D', marginTop: 4 }}>
+                          {val == null ? '—' : `${val}${unit}`}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ fontSize: 11, color: '#8E9994' }}>
+                    Host: {obsSys.source || 'unknown'} · GUI System Monitor page has process / display / audio tabs (dual-surface).
+                  </div>
+                </div>
               )}
             </div>
           )}

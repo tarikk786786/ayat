@@ -398,11 +398,19 @@ export const AgentsTasksPanel: React.FC<CommonProps> = ({ authHeaders, onError }
   const [title, setTitle] = useState('')
   const [agentId, setAgentId] = useState('ORIN')
   const [action, setAction] = useState('plan')
+  const [authNote, setAuthNote] = useState('')
 
   const load = async () => {
     try {
       const r = await fetch('/api/agents', { headers: authHeaders() })
+      if (r.status === 401) {
+        setAuthNote('Authenticate to load ORIN agents and the task queue.')
+        setAgents([])
+        setTasks([])
+        return
+      }
       if (!r.ok) throw new Error(`Agents HTTP ${r.status}`)
+      setAuthNote('')
       const d = await r.json()
       setAgents(d.agents || [])
       setTasks(d.recent_tasks || [])
@@ -436,6 +444,11 @@ export const AgentsTasksPanel: React.FC<CommonProps> = ({ authHeaders, onError }
   return (
     <div style={{ display: 'grid', gap: 10 }}>
       <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>ORIN 7-Agent Control Plane &amp; Task Queue</h2>
+      {authNote && (
+        <div style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid rgba(217,164,65,0.45)', background: 'rgba(217,164,65,0.12)', fontSize: 12 }}>
+          {authNote}
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         <select value={agentId} onChange={(e) => setAgentId(e.target.value)} style={{ padding: 6, borderRadius: 6, background: '#171A1E', color: '#F7F2E7', border: '1px solid rgba(197,164,109,0.3)' }}>
           {agents.map((a) => (

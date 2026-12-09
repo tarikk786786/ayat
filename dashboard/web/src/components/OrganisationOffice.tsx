@@ -5,6 +5,7 @@ import { SupportOrb } from '../visual/SupportOrb'
 
 interface Props {
   authHeaders: () => HeadersInit
+  hasToken: boolean
   onError: (msg: string) => void
 }
 
@@ -20,7 +21,7 @@ const DEPTS: { id: string; name: string; agentIds: string[]; brief: string }[] =
  * AI Organisation / coworker office — not a single orb.
  * Uses live `/api/agents` + `/api/tasks` with department structure and delegation.
  */
-export const OrganisationOffice: React.FC<Props> = ({ authHeaders, onError }) => {
+export const OrganisationOffice: React.FC<Props> = ({ authHeaders, hasToken, onError }) => {
   const [agents, setAgents] = useState<any[]>([])
   const [tasks, setTasks] = useState<any[]>([])
   const [selected, setSelected] = useState<string | null>(null)
@@ -28,15 +29,27 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, onError }) =>
   const [agentId, setAgentId] = useState('ORIN')
   const [action, setAction] = useState('plan')
   const [busy, setBusy] = useState(false)
+  const [authNote, setAuthNote] = useState('')
   const [activityRef] = useAutoAnimate()
   const [chipRef] = useAutoAnimate()
 
   const load = async () => {
+    if (!hasToken) {
+      setAuthNote('Sign in via /login, paste a bearer in Settings, or enable AYAT_DEV_AUTH=1 for localhost preview.')
+      setAgents([])
+      setTasks([])
+      return
+    }
+    setAuthNote('')
     try {
       const [ra, rt] = await Promise.all([
         fetch('/api/agents', { headers: authHeaders() }),
         fetch('/api/tasks', { headers: authHeaders() }),
       ])
+      if (ra.status === 401) {
+        setAuthNote('Unauthorized — authenticate to load coworkers and assignments.')
+        return
+      }
       if (!ra.ok) throw new Error(`Agents HTTP ${ra.status}`)
       const da = await ra.json()
       setAgents(da.agents || [])
@@ -50,7 +63,7 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, onError }) =>
 
   useEffect(() => {
     load()
-  }, [])
+  }, [hasToken])
 
   const byId = useMemo(() => {
     const m = new Map<string, any>()
@@ -107,6 +120,21 @@ export const OrganisationOffice: React.FC<Props> = ({ authHeaders, onError }) =>
 
   return (
     <div className="ayat-office">
+      {authNote && (
+        <div
+          style={{
+            marginBottom: 12,
+            padding: '10px 12px',
+            borderRadius: 8,
+            border: '1px solid rgba(217,164,65,0.45)',
+            background: 'rgba(217,164,65,0.12)',
+            color: '#F7F2E7',
+            fontSize: 13,
+          }}
+        >
+          {authNote}
+        </div>
+      )}
       <div className="ayat-cc-toolbar">
         <div>
           <h2 className="ayat-cc-title">

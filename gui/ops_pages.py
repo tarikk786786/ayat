@@ -1,18 +1,21 @@
-"""gui/ops_pages.py — Dual-surface world/ops pages (News, Logs, Devices, Music, Smart Home, Perception, Evolve).
+"""gui/ops_pages.py — Dual-surface world/ops pages (News, Logs, Devices, Music, Smart Home, Perception, Evolve, Terminal, Files).
 
 Mirrors floating Web OS windows into the desktop EXE. Honest empty/UNAVAILABLE states only.
 Created by Tarik Islam.
 """
 from __future__ import annotations
 
+import platform
+from pathlib import Path
+
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
-    QComboBox, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget,
+    QComboBox, QHBoxLayout, QLineEdit, QMessageBox, QTextEdit, QVBoxLayout, QWidget,
 )
 
 from gui.pages import _BasePage, _btn, _lbl
 from gui.widgets import DataRow, HoloPanel
-from gui.theme import C
+from gui.theme import BASE_DIR, C
 
 
 def _clear(box: QVBoxLayout) -> None:
@@ -278,6 +281,183 @@ class PerceptionPage(_BasePage):
             self._aud_box.addWidget(DataRow("Output", str((sel.get("output") or {}).get("name") or "UNAVAILABLE")))
         except Exception as exc:
             self._aud_box.addWidget(_lbl(f"Audio UNAVAILABLE: {exc}", 11, C.AMB))
+
+
+class TerminalPage(_BasePage):
+    """Authorised local shell — dual-surface with Web OS Terminal window."""
+
+    def __init__(self, win, parent=None):
+        shell = "PowerShell" if platform.system() == "Windows" else "sh"
+        super().__init__(
+            "AUTHORISED TERMINAL",
+            f"{shell} via core.desktop_services.execute_terminal — destructive cmds need approval",
+            parent,
+        )
+        self._win = win
+        self._pending_cmd = ""
+        self._cmd = QLineEdit("uname -a" if platform.system() != "Windows" else "Get-Date")
+        self._cmd.setStyleSheet(
+            f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; "
+            f"padding:8px; border-radius:4px; font-family:monospace;"
+        )
+        self._cmd.returnPressed.connect(self._run)
+        row = QHBoxLayout()
+        row.addWidget(self._cmd, 1)
+        row.addWidget(_btn("RUN", self._run, primary=True))
+        row.addWidget(_btn("APPROVE & RUN", self._approve_run))
+        self.body.addLayout(row)
+        self._note = _lbl(f"Shell: {shell} · cwd defaults to AYAT data/app root", 10, C.TEXT_DIM)
+        self.body.addWidget(self._note)
+        self._out = QTextEdit()
+        self._out.setReadOnly(True)
+        self._out.setMinimumHeight(280)
+        self._out.setStyleSheet(
+            f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; "
+            f"padding:8px; font-family:monospace; font-size:11px;"
+        )
+        self.body.addWidget(self._out, 1)
+
+    def _execute(self, approved: bool) -> None:
+        cmd = (self._cmd.text() or "").strip()
+        if not cmd:
+            self._out.setPlainText("Empty command.")
+            return
+        try:
+            from core.desktop_services import execute_terminal
+            res = execute_terminal(cmd, approved=approved)
+            if res.get("status") == "APPROVAL_REQUIRED":
+                self._pending_cmd = cmd
+                self._out.setPlainText(
+                    "APPROVAL_REQUIRED\n\n"
+                    + str(res.get("stderr") or "")
+                    + "\n\nPress APPROVE & RUN to execute this command once."
+                )
+                return
+            self._pending_cmd = ""
+            parts = [
+                f"status={res.get('status')} exit={res.get('exit_code')} cwd={res.get('cwd')}",
+                "",
+                res.get("stdout") or "",
+                res.get("stderr") or "",
+            ]
+            self._out.setPlainText("\n".join(p for p in parts if p is not None))
+        except Exception as exc:
+            self._out.setPlainText(f"Terminal error: {type(exc).__name__}: {exc}")
+
+    def _run(self) -> None:
+        self._execute(approved=False)
+
+    def _approve_run(self) -> None:
+        if self._pending_cmd:
+            self._cmd.setText(self._pending_cmd)
+        reply = QMessageBox.question(
+            self,
+            "Approve terminal command",
+            f"Run this command with elevated approval?\n\n{(self._cmd.text() or '')[:400]}",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        if reply == QMessageBox.StandardButton.Yes:
+            self._execute(approved=True)
+
+
+class FilesPage(_BasePage):
+    """Workspace file browser — dual-surface with Web FileManagerPanel."""
+
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "FILES",
+            "Browse AYAT workspace (read-only preview) — mirrors /api/files/workspace",
+            parent,
+        )
+        self._win = win
+        self._rel = ""
+        self._path_lbl = _lbl(".", 11, C.TEXT_MED, mono=True)
+        row = QHBoxLayout()
+        row.addWidget(_lbl("Path", 10, C.TEXT_DIM))
+        row.addWidget(self._path_lbl, 1)
+        row.addWidget(_btn("UP", self._up))
+        row.addWidget(_btn("REFRESH", self.refresh, primary=True))
+        self.body.addLayout(row)
+        self._list = HoloPanel("ENTRIES", "dirs first · skips .git / node_modules")
+        self._list_box = QVBoxLayout()
+        self._list.body.addLayout(self._list_box)
+        self.body.addWidget(self._list)
+        self._preview = QTextEdit()
+        self._preview.setReadOnly(True)
+        self._preview.setPlaceholderText("Select a text file to preview (max 12k chars)…")
+        self._preview.setMinimumHeight(160)
+        self._preview.setStyleSheet(
+            f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; "
+            f"padding:8px; font-family:monospace; font-size:11px;"
+        )
+        self.body.addWidget(self._preview, 1)
+
+    def _root(self) -> Path:
+        return Path(BASE_DIR).resolve()
+
+    def _target(self) -> Path:
+        rel = Path(self._rel.strip().lstrip("/\\")) if self._rel else Path()
+        target = (self._root() / rel).resolve()
+        if not str(target).startswith(str(self._root())):
+            return self._root()
+        return target
+
+    def _up(self) -> None:
+        if not self._rel:
+            return
+        parent = str(Path(self._rel).parent).replace("\\", "/")
+        self._rel = "" if parent in (".", "") else parent
+        self.refresh()
+
+    def _open_entry(self, rel_path: str, is_dir: bool) -> None:
+        if is_dir:
+            self._rel = rel_path
+            self._preview.clear()
+            self.refresh()
+            return
+        target = (self._root() / rel_path).resolve()
+        if not str(target).startswith(str(self._root())) or not target.is_file():
+            self._preview.setPlainText("Invalid file.")
+            return
+        if target.name == "api_keys.json" or target.suffix.lower() in (".db", ".onnx", ".png", ".ico"):
+            self._preview.setPlainText("Protected or binary file — preview blocked.")
+            return
+        try:
+            self._preview.setPlainText(target.read_text(encoding="utf-8", errors="replace")[:12000])
+        except Exception as exc:
+            self._preview.setPlainText(f"Read error: {exc}")
+
+    def refresh(self) -> None:
+        _clear(self._list_box)
+        target = self._target()
+        self._path_lbl.setText(self._rel or ".")
+        if not target.exists() or not target.is_dir():
+            self._list_box.addWidget(_lbl("Invalid path.", 11, C.AMB))
+            return
+        items = []
+        try:
+            for p in sorted(target.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower())):
+                if p.name in (".git", ".venv", "__pycache__", "node_modules"):
+                    continue
+                items.append(p)
+        except Exception as exc:
+            self._list_box.addWidget(_lbl(f"List error: {exc}", 11, C.AMB))
+            return
+        if not items:
+            self._list_box.addWidget(_lbl("Empty folder.", 11, C.TEXT_DIM))
+            return
+        for p in items[:150]:
+            rel = str(p.relative_to(self._root())).replace("\\", "/")
+            kind = "DIR" if p.is_dir() else f"{p.stat().st_size} B"
+            row = QHBoxLayout()
+            row.setContentsMargins(0, 0, 0, 0)
+            name = _lbl(f"{kind}  ·  {rel}", 11, C.TEXT, mono=True)
+            row.addWidget(name, 1)
+            b = _btn("OPEN", lambda _=False, r=rel, d=p.is_dir(): self._open_entry(r, d))
+            row.addWidget(b)
+            wrap = QWidget()
+            wrap.setLayout(row)
+            self._list_box.addWidget(wrap)
 
 
 class EvolvePage(_BasePage):
