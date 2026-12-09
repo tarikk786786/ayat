@@ -1,27 +1,23 @@
 """
-core/paths.py — where Jarvis keeps its files, under the names plugins use.
+core/paths.py — where AYAT keeps its files, under the names plugins use.
 
     from core.paths import data_dir, data, resource, APP_ID
 
-Plugins written for Torvis (the same plugin file runs in both) find their
-storage through these names. Here they mean what Jarvis already does
-everywhere else (memory/config_manager.get_base_dir): the project folder when
-run from source, the folder beside the executable when packaged. Nothing moves:
-this module only names the places that already exist.
-
-Deliberately no override (Torvis reads ASSISTANT_DATA_DIR): every other module
-here works out the same folder by itself, and a plugin writing somewhere else
-than the settings it reads would be two installs in one. To test against a
-clean install, test in a copy of the folder.
+From source: project root is both app and data.
+Frozen / installed EXE: read-only resources live beside the EXE / in
+``sys._MEIPASS``; writable config/memory/logs live under the per-user
+data directory (``%LOCALAPPDATA%/AYAT`` on Windows, ``~/.local/share/AYAT``
+elsewhere) so installs under Program Files stay writable.
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
-# The program's name on disk and in file names (".jarvis_profiles", "jarvis_screenshot.png").
-APP_ID = "Jarvis"
-LEGACY_APP_IDS: tuple[str, ...] = ()
+# Product id for OS keyring / secret binding. Legacy "Jarvis" still decrypts.
+APP_ID = "AYAT"
+LEGACY_APP_IDS: tuple[str, ...] = ("Jarvis",)
 
 _SOURCE_ROOT = Path(__file__).resolve().parent.parent
 
@@ -32,18 +28,51 @@ def is_compiled() -> bool:
 
 
 def app_dir() -> Path:
-    """The folder the program itself is in."""
+    """The folder the program itself is in (install dir when frozen)."""
     return Path(sys.executable).parent if is_compiled() else _SOURCE_ROOT
 
 
+def _default_user_data_dir() -> Path:
+    if sys.platform == "win32":
+        root = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
+        if root:
+            return Path(root) / APP_ID
+        return Path.home() / "AppData" / "Local" / APP_ID
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / APP_ID
+    xdg = os.environ.get("XDG_DATA_HOME")
+    if xdg:
+        return Path(xdg) / APP_ID.lower()
+    return Path.home() / ".local" / "share" / APP_ID.lower()
+
+
 def data_dir() -> Path:
-    """The folder the program writes to — where config/ and memory/ are."""
-    return app_dir()
+    """Writable folder for config/, memory/, logs/.
+
+    Override with env ``AYAT_DATA_DIR`` (absolute path) for tests/portable mode.
+    Frozen builds never write into the install/Program Files tree.
+    """
+    override = (os.environ.get("AYAT_DATA_DIR") or "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
+    if is_compiled():
+        return _default_user_data_dir()
+    return _SOURCE_ROOT
+
+
+def ensure_data_dirs() -> Path:
+    """Create the standard writable layout; return data_dir()."""
+    root = data_dir()
+    for sub in ("config", "memory", "memory/backups", "logs", "models"):
+        (root / sub).mkdir(parents=True, exist_ok=True)
+    return root
 
 
 def resource(*parts: str) -> Path:
     """A file that ships with the program, e.g. resource("models", "face", "x.onnx")."""
     base = Path(getattr(sys, "_MEIPASS", "")) if getattr(sys, "_MEIPASS", None) else _SOURCE_ROOT
+    if not base:
+        base = app_dir() if is_compiled() else _SOURCE_ROOT
     return base.joinpath(*parts)
 
 

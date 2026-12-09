@@ -1,9 +1,61 @@
 import React, { useEffect, useState } from 'react'
-import { Check, Download, Folder, Play, Plus, RefreshCw, RotateCcw, Shield, Trash2, Volume2 } from 'lucide-react'
+import { Check, Download, Folder, Globe, Play, Plus, RefreshCw, RotateCcw, Shield, Trash2, Volume2 } from 'lucide-react'
 
 interface CommonProps {
   authHeaders: () => HeadersInit
   onError: (msg: string) => void
+}
+
+/** Web mirror of gui Browser + Web OS Host pages (dual-surface rule). */
+export const DesktopHostPanel: React.FC<CommonProps> = ({ authHeaders, onError }) => {
+  const [status, setStatus] = useState<any>(null)
+
+  const load = async () => {
+    try {
+      const r = await fetch('/api/desktop/status', { headers: authHeaders() })
+      if (!r.ok) throw new Error(`Desktop status HTTP ${r.status}`)
+      setStatus(await r.json())
+    } catch (e: any) {
+      onError(e.message)
+    }
+  }
+
+  useEffect(() => {
+    load()
+  }, [])
+
+  const browser = status?.browser
+  const auto = status?.playwright_automation
+
+  return (
+    <div style={{ padding: 10, borderRadius: 8, background: '#171A1E', border: '1px solid rgba(197,164,109,0.2)', display: 'grid', gap: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <h3 style={{ margin: 0, color: '#C5A46D', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <Globe size={14} /> Desktop Host (dual-surface)
+        </h3>
+        <button
+          onClick={load}
+          style={{ padding: '4px 8px', borderRadius: 4, border: '1px solid rgba(197,164,109,0.35)', background: '#103B36', color: '#F7F2E7', fontSize: 11, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+        >
+          <RefreshCw size={11} /> Refresh
+        </button>
+      </div>
+      <div style={{ fontSize: 11, color: '#8E9994' }}>
+        Mirrors the desktop Built-in Browser and Web OS Host pages. WebView2 is the UI browser; Playwright is automation-only.
+      </div>
+      {status ? (
+        <div style={{ display: 'grid', gap: 4, fontSize: 12, fontFamily: 'ui-monospace, monospace' }}>
+          <div>FROZEN · {String(status.frozen)}</div>
+          <div>DATA DIR · {status.data_dir}</div>
+          <div>BROWSER · {browser?.status || '—'} · {browser?.engine || 'none'}</div>
+          <div style={{ color: '#C7C0B0' }}>{browser?.note}</div>
+          <div>PLAYWRIGHT AUTOMATION · {auto?.status || '—'}</div>
+        </div>
+      ) : (
+        <div style={{ fontSize: 12, color: '#8E9994' }}>Loading desktop status…</div>
+      )}
+    </div>
+  )
 }
 
 export const VoiceStudioPanel: React.FC<
@@ -636,6 +688,7 @@ export const SecurityBackupPanel: React.FC<
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <h2 style={{ margin: 0, color: '#C5A46D', fontSize: 16 }}>Security, Backups &amp; Accessibility</h2>
+      <DesktopHostPanel authHeaders={authHeaders} onError={onError} />
       {settings && (
         <div style={{ padding: 10, borderRadius: 8, background: '#171A1E', border: '1px solid rgba(197,164,109,0.2)', fontSize: 12 }}>
           <div style={{ color: '#C7C0B0', marginBottom: 6 }}>Live settings from `/api/settings`</div>

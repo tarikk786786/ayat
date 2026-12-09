@@ -1,5 +1,19 @@
 # AYAT Changelog
 
+## Unreleased — Dual-surface desktop EXE foundations (2026-12-09, Asia/Calcutta)
+
+### Added
+- Dual-surface agent rule in `AGENTS.md` (every user-facing change must land in `gui/` as well as web/API)
+- `docs/AYAT_DESKTOP_EXE_PLAN.md` — PyQt6 + WebView2 EXE plan (no Electron)
+- `core/desktop_browser.py` — honest WebView2 / Playwright automation probes
+- Desktop pages: **Built-in Browser** + **Web OS Host** (`gui/pages.py`, nav in `gui/window.py`)
+- `GET /api/desktop/status` + Web OS **Desktop Host** panel (`dashboard/web`)
+- Frozen writable roots via `core.paths` → `%LOCALAPPDATA%/AYAT` (+ `AYAT_DATA_DIR`)
+- Suite: `tools/test_desktop_paths.py`
+
+### Changed
+- `memory/config_manager.py` + `memory/memory_manager.py` use `core.paths.data_dir()`
+
 ## Unreleased — Phase E intelligence + Capability Center skills UI (2026-12-09, Asia/Calcutta)
 
 ### Added

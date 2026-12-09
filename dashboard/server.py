@@ -897,6 +897,25 @@ class DashboardServer:
         async def api_health():
             return {"ok": True, "product": "AYAT", "creator": "Tarik Islam"}
 
+        @app.get("/api/desktop/status")
+        async def api_desktop_status(req: Request):
+            """Honest desktop host / WebView2 status — mirrors gui Browser + Web OS pages."""
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.desktop_browser import playwright_automation_status, webview2_status
+            from core.paths import app_dir, data_dir, is_compiled
+
+            return {
+                "ok": True,
+                "dual_surface": True,
+                "frozen": is_compiled(),
+                "data_dir": str(data_dir()),
+                "app_dir": str(app_dir()),
+                "browser": webview2_status(),
+                "playwright_automation": playwright_automation_status(),
+                "note": "Desktop Built-in Browser and Web OS Host pages live in gui/; this API is the web mirror.",
+            }
+
         @app.get("/api/brain/status")
         async def api_brain_status(req: Request):
             if not _auth(req):

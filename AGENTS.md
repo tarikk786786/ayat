@@ -23,6 +23,20 @@ passed a syntax check and did nothing when used.
 - Long work the user asks for in the background — research, drafting — is the
   task engine's job (`core/tasks/`, agents in `agents/*.md`), not a plugin's.
 
+## Dual-surface rule (desktop application + web)
+
+**From now on, every user-facing feature change MUST ship in the desktop
+application (`gui/`, `ui.py`, PyQt pages) as well as any web/API surface
+(`dashboard/`).** Web-only or API-only UI for a feature the user can see is
+incomplete. Prefer:
+
+1. Core logic in `core/` (shared)
+2. Desktop page / panel / player API in `gui/` (required for user-visible work)
+3. Web OS / FastAPI wiring in `dashboard/` when the feature has a web view
+
+Packaged Windows EXE (`AYAT.exe`) is a first-class target: frozen paths use
+`core.paths` (writable `%LOCALAPPDATA%/AYAT`, resources from install/`_MEIPASS`).
+
 ## Threading: the rule that breaks most generated code
 
 Code in `actions/` and `plugins/` must **never create or touch a Qt widget**.

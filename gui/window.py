@@ -1281,6 +1281,8 @@ class MainWindow(QMainWindow):
                 ("Research & Reports", lambda: self._switch_page("research")),
                 ("Live System Monitor", lambda: self._switch_page("system")),
                 ("Desktop & Window Manager", lambda: self._switch_page("desktop")),
+                ("Built-in Browser (WebView2)", lambda: self._switch_page("browser")),
+                ("Web OS Host", lambda: self._switch_page("webos")),
                 ("Self-Healing Diagnostics", lambda: self._switch_page("heal")),
                 ("Security & Permissions", lambda: self._switch_page("security")),
                 ("Settings & About AYAT", lambda: self._switch_page("settings")),
@@ -1347,6 +1349,8 @@ class MainWindow(QMainWindow):
             ("research", "RESEARCH"),
             ("system", "SYSTEM"),
             ("desktop", "DESKTOP"),
+            ("browser", "BROWSER"),
+            ("webos", "WEB OS"),
             ("heal", "SELF-HEAL"),
             ("security", "SECURITY"),
             ("settings", "SETTINGS"),
@@ -1383,10 +1387,10 @@ class MainWindow(QMainWindow):
 
     def _init_os_pages(self) -> None:
         from gui.pages import (
-            AIBrainPage, AgentTaskPage, AvatarStudioPage, DesktopManagerPage,
-            IslamicKnowledgePage, MCPCenterPage, MemoryPage, ResearchPage,
-            SecurityPage, SelfHealingPage, SettingsPage, SkillCenterPage,
-            SystemMonitorPage, VoiceStudioPage,
+            AIBrainPage, AgentTaskPage, AvatarStudioPage, BrowserPage,
+            DesktopManagerPage, IslamicKnowledgePage, MCPCenterPage, MemoryPage,
+            ResearchPage, SecurityPage, SelfHealingPage, SettingsPage,
+            SkillCenterPage, SystemMonitorPage, VoiceStudioPage, WebOSPage,
         )
         mapping = {
             "brain": AIBrainPage(self),
@@ -1400,6 +1404,8 @@ class MainWindow(QMainWindow):
             "research": ResearchPage(self),
             "system": SystemMonitorPage(self),
             "desktop": DesktopManagerPage(self),
+            "browser": BrowserPage(self),
+            "webos": WebOSPage(self),
             "heal": SelfHealingPage(self),
             "security": SecurityPage(self),
             "settings": SettingsPage(self),

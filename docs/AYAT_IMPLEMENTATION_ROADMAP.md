@@ -42,11 +42,14 @@ Rollback point: `main` @ `3c52bfa`. Work branch pattern: `cursor/<name>-705a`.
 - [x] Capability Center UI wired to skill smoke + lifecycle (Skills tab + Test)
 - [x] Wire shared context into web conversation + desktop Live (Live keeps legacy memory core)
 
-## PHASE F — INTERACTION
+## PHASE F — INTERACTION / DESKTOP EXE
 
-- Adapt PR #2 Whisper mic path
-- Voice barge-in / diagnostics honesty
-- Choose primary browser approach (Playwright-first likely)
+- [x] Dual-surface rule (desktop `gui/` + web) — see `AGENTS.md` + `docs/AYAT_DESKTOP_EXE_PLAN.md`
+- [x] EXE-0/1: WebView2 plan + frozen `%LOCALAPPDATA%/AYAT` paths + Browser/Web OS pages
+- [ ] EXE-2/3: embed local dashboard + in-Qt WebView2 (`qtwebview2`) on Windows
+- [ ] Adapt PR #2 Whisper mic path
+- [ ] Voice barge-in / diagnostics honesty
+- Playwright stays **automation-only** (not the visible browser)
 
 ## PHASE G — RELIABILITY
 

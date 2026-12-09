@@ -157,10 +157,27 @@ def test_gui_15_pages():
     for bad in ("MARK", "LVII", "LVIII", "JARVIS", "DAZY"):
         assert bad not in win.windowTitle().upper()
     for k in ("home", "brain", "voice", "avatar", "skills", "mcp", "agents", "memory",
-              "islamic", "research", "system", "desktop", "heal", "security", "settings"):
+              "islamic", "research", "system", "desktop", "browser", "webos",
+              "heal", "security", "settings"):
         win._switch_page(k)
         app.processEvents()
+    assert "browser" in win._pages_map
+    assert "webos" in win._pages_map
     win.close()
+
+
+def test_desktop_paths_and_browser():
+    from tools.test_desktop_paths import (
+        test_ayat_data_dir_override,
+        test_desktop_browser_probe_is_honest,
+        test_frozen_uses_localappdata_not_install_dir,
+        test_source_data_dir_is_repo_root,
+    )
+
+    test_source_data_dir_is_repo_root()
+    test_ayat_data_dir_override()
+    test_frozen_uses_localappdata_not_install_dir()
+    test_desktop_browser_probe_is_honest()
 
 
 def test_integration_honesty():
@@ -271,6 +288,7 @@ if __name__ == "__main__":
         test_mcp_client_manager,
         test_capability_lifecycle,
         test_memory_facade_and_routing,
+        test_desktop_paths_and_browser,
     ]
     for fn in tests:
         fn()

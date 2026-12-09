@@ -1459,3 +1459,149 @@ class SettingsPage(_BasePage):
         about.body.addWidget(_lbl("Design Language: Deep Emerald (#103B36) · Champagne Gold (#C5A46D) · Warm Ivory (#F7F2E7) · Charcoal (#171A1E)", 10, C.TEXT_DIM))
         self.body.addWidget(about)
         self.body.addStretch()
+
+
+class BrowserPage(_BasePage):
+    """Desktop built-in browser — WebView2 on Windows; honest fallback otherwise.
+
+    Dual-surface rule: browser UX lives in the desktop application, not only Web OS.
+    """
+
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "BUILT-IN BROWSER",
+            "Lightweight WebView2 (Edge) embed — not Electron/CEF; Playwright stays automation-only",
+            parent,
+        )
+        self._win = win
+        self._url = QLineEdit("https://example.com")
+        self._url.setPlaceholderText("https://…")
+        self._url.setStyleSheet(
+            f"QLineEdit {{ background: {C.PANEL2}; color: {C.WHITE}; border: 1px solid {C.BORDER}; "
+            f"border-radius: 4px; padding: 6px 8px; }}"
+        )
+        self._url.returnPressed.connect(self._navigate)
+        self._status = _lbl("Probing browser engine…", 11, C.TEXT_MED)
+        self._engine_row = DataRow("ENGINE", "—")
+        self._auto_row = DataRow("PLAYWRIGHT AUTOMATION", "—")
+
+        chrome = QHBoxLayout()
+        chrome.addWidget(self._url, 1)
+        chrome.addWidget(_btn("GO", self._navigate, primary=True))
+        chrome.addWidget(_btn("OPEN EXTERNAL", self._open_external))
+        self.body.addLayout(chrome)
+
+        panel = HoloPanel("BROWSER ENGINE", "HONEST STATUS")
+        panel.body.addWidget(self._engine_row)
+        panel.body.addWidget(self._auto_row)
+        panel.body.addWidget(self._status)
+        panel.body.addWidget(
+            _lbl(
+                "Embedded WebView2 host lands in EXE-3 (qtwebview2). Until then GO uses the system browser "
+                "when the engine is unavailable — never a fake CONNECTED browser pane.",
+                10,
+                C.TEXT_DIM,
+            )
+        )
+        self.body.addWidget(panel)
+        self.body.addStretch()
+
+    def refresh(self) -> None:
+        try:
+            from core.desktop_browser import playwright_automation_status, webview2_status
+
+            st = webview2_status()
+            self._engine_row.set_value(
+                f"{st.get('status')} · {st.get('engine') or 'none'}",
+                "GREEN" if st.get("ok") else "AMB",
+            )
+            self._status.setText(str(st.get("note") or ""))
+            auto = playwright_automation_status()
+            self._auto_row.set_value(
+                str(auto.get("status") or "UNKNOWN"),
+                "GREEN" if auto.get("ok") else "AMB",
+            )
+        except Exception as exc:
+            self._engine_row.set_value(f"ERROR · {type(exc).__name__}", "AMB")
+            self._status.setText(str(exc)[:240])
+
+    def _navigate(self) -> None:
+        url = (self._url.text() or "").strip()
+        if not url:
+            return
+        if "://" not in url:
+            url = "https://" + url
+            self._url.setText(url)
+        # Until WebView2 widget is wired, fall back to system browser honestly.
+        self._open_external()
+        if hasattr(self._win, "write_log"):
+            self._win.write_log(f"Browser navigate requested: {url} (system/external until WebView2 host)")
+
+    def _open_external(self) -> None:
+        url = (self._url.text() or "").strip()
+        if not url:
+            return
+        if "://" not in url:
+            url = "https://" + url
+        from PyQt6.QtCore import QUrl
+        from PyQt6.QtGui import QDesktopServices
+
+        QDesktopServices.openUrl(QUrl(url))
+
+
+class WebOSPage(_BasePage):
+    """Desktop host for the packaged Web OS (dashboard/static/os)."""
+
+    def __init__(self, win, parent=None):
+        super().__init__(
+            "WEB OS HOST",
+            "Local FastAPI + packaged dashboard/static/os — desktop application surface",
+            parent,
+        )
+        self._win = win
+        self._url_lbl = DataRow("LOCAL OS URL", "not started")
+        self._health = DataRow("API HEALTH", "UNKNOWN")
+        panel = HoloPanel("EMBEDDED WEB OS", "127.0.0.1 ONLY BY DEFAULT")
+        panel.body.addWidget(self._url_lbl)
+        panel.body.addWidget(self._health)
+        panel.body.addWidget(
+            _lbl(
+                "EXE-2 wires the local dashboard server and embeds static OS here. "
+                "Until then this page reports honest host status only.",
+                10,
+                C.TEXT_DIM,
+            )
+        )
+        row = QHBoxLayout()
+        row.addWidget(_btn("REFRESH STATUS", self.refresh, primary=True))
+        row.addWidget(_btn("OPEN IN SYSTEM BROWSER", self._open_os))
+        panel.body.addLayout(row)
+        self.body.addWidget(panel)
+        self.body.addStretch()
+
+    def refresh(self) -> None:
+        url = getattr(self._win, "_web_os_url", None) or ""
+        self._url_lbl.set_value(url or "not started", "GREEN" if url else "AMB")
+        if not url:
+            self._health.set_value("IDLE", "AMB")
+            return
+        try:
+            import urllib.request
+
+            base = url.rstrip("/")
+            with urllib.request.urlopen(base + "/api/health", timeout=2) as resp:
+                ok = resp.status == 200
+            self._health.set_value("OK" if ok else f"HTTP {resp.status}", "GREEN" if ok else "AMB")
+        except Exception as exc:
+            self._health.set_value(f"UNAVAILABLE · {type(exc).__name__}", "AMB")
+
+    def _open_os(self) -> None:
+        url = getattr(self._win, "_web_os_url", None)
+        if not url:
+            if hasattr(self._win, "write_log"):
+                self._win.write_log("Web OS host not started yet")
+            return
+        from PyQt6.QtCore import QUrl
+        from PyQt6.QtGui import QDesktopServices
+
+        QDesktopServices.openUrl(QUrl(url))
