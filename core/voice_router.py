@@ -74,6 +74,17 @@ def detect_language(text: str) -> str:
 def route_voice(text: str, preferred_id: str | None = None) -> dict[str, Any]:
     """Select the appropriate voice engine for the detected language & available credentials."""
     lang = detect_language(text)
+    if lang not in ("Hinglish", "Indian Urdu"):
+        return {
+            "detected_language": lang,
+            "supported_spoken_language": False,
+            "engine": "unsupported",
+            "voice_id": "",
+            "supports_urdu": False,
+            "offline": False,
+            "status": "UNSUPPORTED_SPOKEN_LANGUAGE",
+            "notes": "AYAT voice interaction supports Hinglish and Urdu only; no fallback voice was selected.",
+        }
     has_sarvam = bool(os.getenv("SARVAM_API_KEY"))
     has_azure = bool(os.getenv("AZURE_SPEECH_KEY") and os.getenv("AZURE_SPEECH_REGION"))
     vexyl_url = os.getenv("VEXYL_TTS_URL", "").strip()
@@ -86,8 +97,8 @@ def route_voice(text: str, preferred_id: str | None = None) -> dict[str, Any]:
     else:
         vexyl_ok = False
 
-    if vexyl_ok or preferred_id in ("vexyl_divya", "vexyl_zainab"):
-        pid = "vexyl_zainab" if (lang == "Indian Urdu" or preferred_id == "vexyl_zainab") else "vexyl_divya"
+    if vexyl_ok:
+        pid = "vexyl_zainab" if lang == "Indian Urdu" else "vexyl_divya"
         chosen = next(v for v in VOICE_CATALOG if v.id == pid)
         status = "VEXYL READY" if vexyl_ok else "VEXYL OFFLINE (Start vexyl-tts server on port 8092)"
     elif lang == "Indian Urdu":
@@ -114,6 +125,7 @@ def route_voice(text: str, preferred_id: str | None = None) -> dict[str, Any]:
 
     return {
         "detected_language": lang,
+        "supported_spoken_language": True,
         "engine": chosen.engine,
         "voice_id": chosen.voice_id,
         "supports_urdu": chosen.supports_urdu,
@@ -227,14 +239,15 @@ EXCLUDED_VOICE_MODELS: tuple[dict[str, str], ...] = (
 
 
 def get_local_voice_stack_status() -> dict[str, Any]:
-    """Report actual availability of local Hugging Face / VEXYL voice stack components."""
+    """Report actual availability of local Hinglish / Urdu voice components."""
     import importlib.util
 
     def _has(pkg: str) -> bool:
         return importlib.util.find_spec(pkg) is not None
 
     return {
-        "primary_tts": {"engine": "VEXYL-TTS", "hindi": "Divya", "urdu": "Zainab", "styles": ["warm", "default"]},
+        "primary_tts": {"engine": "VEXYL-TTS", "hinglish": "Divya (hi-IN)", "urdu": "Zainab", "styles": ["warm", "default"]},
+        "supported_spoken_languages": ["Hinglish", "Urdu"],
         "alternative_tts": {"id": "ai4bharat/indic-parler-tts", "license": "Apache-2.0", "installed": _has("parler_tts")},
         "asr": {
             "whisper_large_v3_turbo": {"license": "MIT", "installed": _has("whisper")},
