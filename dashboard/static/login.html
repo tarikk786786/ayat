@@ -157,6 +157,28 @@
   </div>
 
   <script>
+    // Return to the page that started sign-in (not always the legacy chat at /).
+    // Only same-origin local paths are accepted, preventing an external redirect.
+    function getReturnPath() {
+      const requested = new URLSearchParams(location.search).get('next');
+      if (requested && requested.startsWith('/') && !requested.startsWith('//')) {
+        try {
+          const target = new URL(requested, location.origin);
+          if (target.origin === location.origin) {
+            return target.pathname + target.search + target.hash;
+          }
+        } catch (_) {}
+      }
+      try {
+        const previous = new URL(document.referrer);
+        if (previous.origin === location.origin &&
+            (previous.pathname === '/os' || previous.pathname.startsWith('/os/'))) {
+          return previous.pathname + previous.search + previous.hash;
+        }
+      } catch (_) {}
+      return '/';
+    }
+
     // Try auto-reconnect with stored device token (set on first QR login)
     (async function() {
       const devTok = localStorage.getItem('jarvis_device_token');
@@ -173,7 +195,7 @@
           sessionStorage.setItem('jarvis_key', d.key);
           sessionStorage.setItem('jarvis_token', d.token);
     sessionStorage.setItem('ayat_token', d.token);
-          location.replace('/');
+          location.replace(getReturnPath());
           return;
         }
       } catch (_) {}
@@ -214,7 +236,7 @@
         sessionStorage.setItem('jarvis_key', key);
         sessionStorage.setItem('jarvis_token', data.token);
       sessionStorage.setItem('ayat_token', data.token);
-        location.href = '/';
+        location.replace(getReturnPath());
       } else {
         inp.value = '';
         inp.focus();
