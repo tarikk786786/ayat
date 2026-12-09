@@ -40,7 +40,7 @@ def test_backend_services():
     assert len(list_events(limit=5)) >= 1
 
     dev = register_device("Pixel Test", kind="Android")
-    assert dev["ok"] and dev["status"] == "CONNECTED"
+    assert dev["ok"] and dev["status"] == "PAIRED"
     assert any(d["device_id"] == dev["device_id"] for d in list_devices())
     assert revoke_device(dev["device_id"])["ok"]
 

@@ -225,13 +225,14 @@ def register_device(name: str, kind: str = "Android", subscriptions: list[str] |
     try:
         conn.execute(
             "INSERT INTO devices (device_id, name, kind, subscriptions, status, last_seen) VALUES (?, ?, ?, ?, ?, ?)",
-            (did, name.strip() or "Unnamed Device", kind, json.dumps(subs), "CONNECTED", time.time()),
+            (did, name.strip() or "Unnamed Device", kind, json.dumps(subs), "PAIRED", time.time()),
         )
         conn.commit()
     finally:
         conn.close()
     log_event("devices", kind, "REGISTERED", f"Paired device {name} ({did})")
-    return {"ok": True, "device_id": did, "name": name, "kind": kind, "subscriptions": subs, "status": "CONNECTED"}
+    # PAIRED = registered in catalogue. CONNECTED requires a live heartbeat (not claimed here).
+    return {"ok": True, "device_id": did, "name": name, "kind": kind, "subscriptions": subs, "status": "PAIRED"}
 
 
 def list_devices(db_path: Path = LOGS_DB) -> list[dict[str, Any]]:

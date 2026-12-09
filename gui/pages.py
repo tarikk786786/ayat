@@ -482,11 +482,11 @@ class AvatarStudioPage(_BasePage):
         self._win = win
         self._hdr_right.addWidget(_btn("APPEARANCE DRAWER", win._open_appearance, primary=True))
 
-        mode_p = HoloPanel("RENDERING MODE", "3D ENGINE")
+        mode_p = HoloPanel("RENDERING MODE", "humanoid-first · reactor support-only")
         mrow = QHBoxLayout()
-        mrow.addWidget(_btn("3D REACTOR (AYAT CORE)", lambda: self._set_style("core"), primary=True))
+        mrow.addWidget(_btn("3D HUMAN AVATAR (LIP-SYNC)", lambda: self._set_style("face"), primary=True))
         mrow.addWidget(_btn("ARC CORE (TELEMETRY)", lambda: self._set_style("deck")))
-        mrow.addWidget(_btn("3D HUMAN AVATAR (LIP-SYNC)", lambda: self._set_style("face")))
+        mrow.addWidget(_btn("3D REACTOR (SUPPORT CORE)", lambda: self._set_style("core")))
         mode_p.body.addLayout(mrow)
         self._mode_lbl = _lbl("", 10, C.PRI)
         mode_p.body.addWidget(self._mode_lbl)
@@ -790,6 +790,20 @@ class SkillCenterPage(_BasePage):
 
 
 # ── 5. MCP CENTER ─────────────────────────────────────────────────────────────
+def _sync_await(coro, timeout: float = 45.0):
+    """Run an async coroutine from the Qt GUI thread without inventing success."""
+    import asyncio
+    import concurrent.futures
+
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    # Rare: already inside an event loop — hand off to a worker thread.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(lambda: asyncio.run(coro)).result(timeout=timeout)
+
+
 class MCPCenterPage(_BasePage):
     def __init__(self, win, parent=None):
         super().__init__(
@@ -798,45 +812,126 @@ class MCPCenterPage(_BasePage):
             parent,
         )
         self._hdr_right.addWidget(_btn("REFRESH", self.refresh, primary=True))
-        self._panel = HoloPanel("MCP SERVERS", "REGISTRY")
+        self._panel = HoloPanel("MCP SERVERS", "REGISTRY · live connect")
         self._box = QVBoxLayout()
         self._panel.body.addLayout(self._box)
         self.body.addWidget(self._panel)
+        self._auto_p = HoloPanel("AUTOMATIONS", "create · run")
+        self._auto_box = QVBoxLayout()
+        self._auto_p.body.addLayout(self._auto_box)
+        auto_row = QHBoxLayout()
+        self._auto_name = QLineEdit()
+        self._auto_name.setPlaceholderText("New automation routine…")
+        self._auto_name.setStyleSheet(
+            f"background:{C.PANEL2}; color:{C.TEXT}; border:1px solid {C.BORDER}; padding:6px; border-radius:4px;"
+        )
+        auto_row.addWidget(self._auto_name, 1)
+        auto_row.addWidget(_btn("CREATE", self._create_auto, primary=True))
+        self._auto_p.body.addLayout(auto_row)
+        self._auto_p.body.addLayout(self._auto_box)
+        self.body.addWidget(self._auto_p)
+        self._mcp_note = _lbl("", 11, C.TEXT_MED)
+        self.body.addWidget(self._mcp_note)
         self.body.addStretch()
+
+    def _create_auto(self) -> None:
+        name = self._auto_name.text().strip()
+        if not name:
+            self._mcp_note.setText("Enter an automation name first.")
+            return
+        try:
+            from core.ayat_store import create_automation
+            create_automation(name, "manual", "on_demand", {"type": "noop"})
+            self._auto_name.clear()
+            self._mcp_note.setText(f"Created automation “{name}”.")
+            self.refresh()
+        except Exception as exc:
+            self._mcp_note.setText(f"Create failed: {type(exc).__name__}: {exc}")
+
+    def _connect_mcp(self, server: dict) -> None:
+        sid = str(server.get("id") or "")
+        try:
+            from core.mcp import get_mcp_manager
+            res = _sync_await(get_mcp_manager().connect(server))
+            self._mcp_note.setText(
+                f"Connect {sid}: {res.get('status') or res.get('ok')} · {str(res.get('note') or res.get('error') or '')[:120]}"
+            )
+        except Exception as exc:
+            self._mcp_note.setText(f"Connect {sid} failed: {type(exc).__name__}: {exc}")
+        self.refresh()
+
+    def _run_auto(self, auto_id: str) -> None:
+        try:
+            from core.ayat_store import run_automation
+            res = run_automation(auto_id)
+            self._mcp_note.setText(f"Run {auto_id}: {res.get('status') or res.get('ok') or res}")
+        except Exception as exc:
+            self._mcp_note.setText(f"Run failed: {type(exc).__name__}: {exc}")
+        self.refresh()
 
     def refresh(self) -> None:
         while self._box.count():
             it = self._box.takeAt(0)
             if it.widget():
                 it.widget().deleteLater()
+        while self._auto_box.count():
+            it = self._auto_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
         # Same catalogue as the web OS — core.ayat_store — not a separate JSON file.
         try:
             from core.ayat_store import list_mcp_servers, normalize_mcp_statuses
+            from core.mcp import get_mcp_manager
+
             normalize_mcp_statuses()
-            servers = list_mcp_servers()
+            mgr = get_mcp_manager()
+            servers = [mgr.live_overlay(s) for s in list_mcp_servers()]
         except Exception as e:
             self._box.addWidget(_lbl(f"Error reading MCP store: {e}", 11, C.RED))
-            return
+            servers = []
         if not servers:
             self._box.addWidget(_lbl("No MCP catalogue entries in memory/ayat_os.db yet.", 11, C.AMB))
             self._box.addWidget(_lbl("Built-in AYAT action tools (actions/) and plugins (plugins/) remain available.", 10, C.TEXT_DIM))
-            return
-        self._box.addWidget(_lbl(
-            "Statuses are catalogue honesty labels (REGISTERED/INTERNAL). CONNECTED requires a live MCP health check.",
-            10, C.TEXT_DIM,
-        ))
-        for srv in servers:
+        else:
+            self._box.addWidget(_lbl(
+                "Catalogue labels are REGISTERED/INTERNAL/DISABLED. CONNECTED only after a successful handshake.",
+                10, C.TEXT_DIM,
+            ))
+            for srv in servers:
+                card = QFrame()
+                card.setStyleSheet(_card_style())
+                hl = QHBoxLayout(card)
+                name = str(srv.get("name") or srv.get("id") or "MCP")
+                status = str(srv.get("status") or "REGISTERED").upper()
+                badge = "GREEN" if status == "CONNECTED" else (
+                    "PRI" if status in ("REGISTERED", "INTERNAL") else ("AMB" if status == "DISABLED" else "PRI")
+                )
+                hl.addWidget(_lbl(name, 11, C.WHITE, bold=True), 2)
+                hl.addWidget(_badge(status, badge), 0)
+                detail = str(srv.get("endpoint") or srv.get("command") or srv.get("transport") or "")
+                hl.addWidget(_lbl(detail, 10, C.TEXT_DIM), 3)
+                sid = str(srv.get("id") or "")
+                if sid and status != "CONNECTED":
+                    hl.addWidget(_btn("CONNECT", lambda _=False, s=dict(srv): self._connect_mcp(s)), 0)
+                self._box.addWidget(card)
+        try:
+            from core.ayat_store import list_automations
+            autos = list_automations() or []
+        except Exception as exc:
+            self._auto_box.addWidget(_lbl(f"Automations unavailable: {type(exc).__name__}: {exc}", 11, C.AMB))
+            autos = []
+        if not autos:
+            self._auto_box.addWidget(_lbl("No automations yet — create one above.", 11, C.TEXT_DIM))
+        for a in autos[:24]:
             card = QFrame()
             card.setStyleSheet(_card_style())
             hl = QHBoxLayout(card)
-            name = str(srv.get("name") or srv.get("id") or "MCP")
-            status = str(srv.get("status") or "REGISTERED").upper()
-            badge = "PRI" if status in ("REGISTERED", "INTERNAL") else ("AMB" if status == "DISABLED" else "PRI")
-            hl.addWidget(_lbl(name, 11, C.WHITE, bold=True), 2)
-            hl.addWidget(_badge(status, badge), 0)
-            detail = str(srv.get("endpoint") or srv.get("command") or srv.get("transport") or "")
-            hl.addWidget(_lbl(detail, 10, C.TEXT_DIM), 3)
-            self._box.addWidget(card)
+            hl.addWidget(_lbl(str(a.get("name") or a.get("id") or "Auto"), 11, C.WHITE, bold=True), 2)
+            hl.addWidget(_lbl(str(a.get("trigger_type") or "manual"), 10, C.TEXT_DIM), 1)
+            aid = str(a.get("id") or "")
+            if aid:
+                hl.addWidget(_btn("RUN", lambda _=False, i=aid: self._run_auto(i), primary=True), 0)
+            self._auto_box.addWidget(card)
 
 
 # ── 6. AGENT & TASK CENTER ────────────────────────────────────────────────────
@@ -864,7 +959,20 @@ class AgentTaskPage(_BasePage):
         self._routines_box = QVBoxLayout()
         self._routines_p.body.addLayout(self._routines_box)
         self.body.addWidget(self._routines_p)
+        self._agents_note = _lbl("", 11, C.TEXT_MED)
+        self.body.addWidget(self._agents_note)
         self.body.addStretch()
+
+    def _approve_task(self, task_id: str) -> None:
+        try:
+            from core.orin_control_plane import approve_task
+            res = approve_task(task_id) or {}
+            self._agents_note.setText(
+                f"Approve {task_id}: {res.get('status') or res.get('ok') or res} · {str(res.get('reason') or '')[:100]}"
+            )
+        except Exception as exc:
+            self._agents_note.setText(f"Approve failed: {type(exc).__name__}: {exc}")
+        self.refresh()
 
     def refresh(self) -> None:
         for box in (self._agents_box, self._tasks_box, self._routines_box):
@@ -911,16 +1019,31 @@ class AgentTaskPage(_BasePage):
             except Exception:
                 tasks = []
         if not tasks:
+            try:
+                from core.orin_control_plane import list_recent_tasks
+                tasks = list_recent_tasks(limit=24) or []
+            except Exception as exc:
+                self._tasks_box.addWidget(_lbl(f"Tasks unavailable: {type(exc).__name__}: {exc}", 11, C.AMB))
+                tasks = []
+        if not tasks:
             self._tasks_box.addWidget(_lbl("IDLE — No active or recent background tasks.", 11, C.TEXT_DIM))
         else:
             for t in tasks[:20]:
                 card = QFrame()
                 card.setStyleSheet(_card_style())
                 hl = QHBoxLayout(card)
-                hl.addWidget(_lbl(str(t.get("title", t.get("id", "Task"))), 11, C.WHITE, bold=True), 2)
-                st = str(t.get("state", "unknown")).upper()
-                hl.addWidget(_badge(st, "GREEN" if st == "DONE" else "PRI"), 0)
-                hl.addWidget(_lbl(str(t.get("progress", "")), 10, C.TEXT_DIM), 2)
+                title = str(t.get("title") or t.get("id") or "Task")
+                hl.addWidget(_lbl(title, 11, C.WHITE, bold=True), 2)
+                st = str(t.get("status") or t.get("state") or "unknown").upper()
+                hl.addWidget(_badge(st, "GREEN" if "DONE" in st or "COMPLETE" in st else ("AMB" if "APPROVAL" in st else "PRI")), 0)
+                agent = str(t.get("agent_id") or t.get("progress") or "")
+                hl.addWidget(_lbl(agent, 10, C.TEXT_DIM), 2)
+                tid = str(t.get("id") or "")
+                if tid and "APPROVAL" in st:
+                    hl.addWidget(
+                        _btn("APPROVE", lambda _=False, i=tid: self._approve_task(i), primary=True),
+                        0,
+                    )
                 self._tasks_box.addWidget(card)
 
         routines = []
@@ -928,6 +1051,13 @@ class AgentTaskPage(_BasePage):
             try:
                 routines = self._win.get_routines() or []
             except Exception:
+                routines = []
+        if not routines:
+            try:
+                from core.ayat_store import list_automations
+                routines = list_automations() or []
+            except Exception as exc:
+                self._routines_box.addWidget(_lbl(f"Routines unavailable: {type(exc).__name__}: {exc}", 11, C.AMB))
                 routines = []
         if not routines:
             self._routines_box.addWidget(_lbl("No routines loaded.", 11, C.TEXT_DIM))
@@ -939,7 +1069,7 @@ class AgentTaskPage(_BasePage):
                 hl.addWidget(_lbl(str(r.get("name", "Routine")), 11, C.WHITE, bold=True), 2)
                 en = bool(r.get("enabled", True))
                 hl.addWidget(_badge("ENABLED" if en else "DISABLED", "GREEN" if en else "TEXT_DIM"), 0)
-                hl.addWidget(_lbl(str(r.get("schedule", r.get("when", ""))), 10, C.TEXT_DIM), 2)
+                hl.addWidget(_lbl(str(r.get("schedule", r.get("when", r.get("trigger_type", "")))), 10, C.TEXT_DIM), 2)
                 self._routines_box.addWidget(card)
 
 
@@ -1685,6 +1815,16 @@ class CommandCenterPage(_BasePage):
         self._mcp_box = QVBoxLayout()
         self._mcp.body.addLayout(self._mcp_box)
         self.body.addWidget(self._mcp)
+        self._memory = HoloPanel("MEMORY SNAPSHOT", "long_term count")
+        self._memory_box = QVBoxLayout()
+        self._memory.body.addLayout(self._memory_box)
+        self.body.addWidget(self._memory)
+        self._alerts = HoloPanel("ALERTS / NOTIFICATIONS", "ayat_store")
+        self._alerts_box = QVBoxLayout()
+        self._alerts.body.addLayout(self._alerts_box)
+        self.body.addWidget(self._alerts)
+        self._cc_note = _lbl("", 11, C.TEXT_MED)
+        self.body.addWidget(self._cc_note)
         self.body.addStretch()
 
     def _clear(self, box: QVBoxLayout) -> None:
@@ -1708,8 +1848,19 @@ class CommandCenterPage(_BasePage):
             except Exception:
                 pass
 
+    def _approve_task(self, task_id: str) -> None:
+        try:
+            from core.orin_control_plane import approve_task
+            res = approve_task(task_id) or {}
+            self._cc_note.setText(
+                f"Approve {task_id}: {res.get('status') or res.get('ok') or res} · {str(res.get('reason') or '')[:100]}"
+            )
+        except Exception as exc:
+            self._cc_note.setText(f"Approve failed: {type(exc).__name__}: {exc}")
+        self.refresh()
+
     def refresh(self) -> None:
-        for box in (self._brain_box, self._agents_box, self._tasks_box, self._mcp_box):
+        for box in (self._brain_box, self._agents_box, self._tasks_box, self._mcp_box, self._memory_box, self._alerts_box):
             self._clear(box)
         st = str(getattr(self._win, "_assistant_state", None) or getattr(self._win, "_state", "idle") or "idle")
         level = 0.35 if st in ("listening", "speaking") else 0.08
@@ -1750,14 +1901,18 @@ class CommandCenterPage(_BasePage):
             if not tasks:
                 self._tasks_box.addWidget(_lbl("No recent tasks.", 11, C.TEXT_DIM))
             for t in tasks:
-                colour = "AMB" if "APPROVAL" in str(t.get("status") or "").upper() else None
-                self._tasks_box.addWidget(
-                    DataRow(
-                        str(t.get("agent_id") or "?"),
-                        f"{t.get('title')} · {t.get('status')}",
-                        colour,
-                    )
-                )
+                st_t = str(t.get("status") or "").upper()
+                colour = "AMB" if "APPROVAL" in st_t else None
+                row = QFrame()
+                row.setStyleSheet(_card_style())
+                hl = QHBoxLayout(row)
+                hl.setContentsMargins(8, 4, 8, 4)
+                hl.addWidget(_lbl(str(t.get("agent_id") or "?"), 11, C.WHITE, bold=True), 1)
+                hl.addWidget(_lbl(f"{t.get('title')} · {t.get('status')}", 10, C.AMB if colour else C.TEXT_MED), 3)
+                tid = str(t.get("id") or "")
+                if tid and "APPROVAL" in st_t:
+                    hl.addWidget(_btn("APPROVE", lambda _=False, i=tid: self._approve_task(i), primary=True), 0)
+                self._tasks_box.addWidget(row)
         except Exception as exc:
             self._agents_box.addWidget(_lbl(f"Agents unavailable: {type(exc).__name__}", 11, C.AMB))
         try:
@@ -1775,6 +1930,34 @@ class CommandCenterPage(_BasePage):
                 )
         except Exception as exc:
             self._mcp_box.addWidget(_lbl(f"MCP unavailable: {type(exc).__name__}: {exc}"[:180], 11, C.AMB))
+        try:
+            p = BASE_DIR / "memory" / "long_term.json"
+            if p.is_file():
+                data = json.loads(p.read_text(encoding="utf-8"))
+                n = len(data) if isinstance(data, (list, dict)) else 0
+                self._memory_box.addWidget(DataRow("long_term.json entries", str(n)))
+            else:
+                self._memory_box.addWidget(_lbl("No long_term.json yet (honest empty).", 11, C.TEXT_DIM))
+            self._memory_box.addWidget(_lbl("Open Memory page for search/add.", 10, C.TEXT_DIM))
+        except Exception as exc:
+            self._memory_box.addWidget(_lbl(f"Memory unavailable: {type(exc).__name__}", 11, C.AMB))
+        try:
+            from core.ayat_store import list_notifications
+            notes = list_notifications(limit=8) or []
+            if not notes:
+                from core.desktop_services import list_events
+                notes = list_events(limit=8) or []
+            if not notes:
+                self._alerts_box.addWidget(_lbl("No alerts yet.", 11, C.TEXT_DIM))
+            for n in notes[:8]:
+                self._alerts_box.addWidget(
+                    DataRow(
+                        str(n.get("component") or n.get("topic") or n.get("title") or "ALERT")[:24],
+                        str(n.get("message") or n.get("body") or n.get("action") or n.get("status") or "")[:80],
+                    )
+                )
+        except Exception as exc:
+            self._alerts_box.addWidget(_lbl(f"Alerts unavailable: {type(exc).__name__}", 11, C.AMB))
 
 
 class OrganisationOfficePage(_BasePage):
@@ -1824,13 +2007,33 @@ class OrganisationOfficePage(_BasePage):
         self._events_box = QVBoxLayout()
         self._events.body.addLayout(self._events_box)
         self.body.addWidget(self._events)
+        self._profile = HoloPanel("COWORKER PROFILE", "select · tasks · approve")
+        self._profile_box = QVBoxLayout()
+        self._profile.body.addLayout(self._profile_box)
+        self.body.addWidget(self._profile)
         self.body.addStretch()
+        self._selected_agent = "ORIN"
 
     def _clear(self, box: QVBoxLayout) -> None:
         while box.count():
             it = box.takeAt(0)
             if it.widget():
                 it.widget().deleteLater()
+
+    def _select_agent(self, agent_id: str) -> None:
+        self._selected_agent = (agent_id or "ORIN").upper()
+        self.refresh()
+
+    def _approve_task(self, task_id: str) -> None:
+        try:
+            from core.orin_control_plane import approve_task
+            res = approve_task(task_id) or {}
+            self._assign_out.setText(
+                f"Approve {task_id}: {res.get('status') or res.get('ok') or res} · {str(res.get('reason') or '')[:100]}"
+            )
+        except Exception as exc:
+            self._assign_out.setText(f"Approve failed: {type(exc).__name__}: {exc}")
+        self.refresh()
 
     def _assign(self) -> None:
         title = self._title.text().strip()
@@ -1855,7 +2058,7 @@ class OrganisationOfficePage(_BasePage):
             self._assign_out.setText(f"Assign failed: {type(exc).__name__}: {exc}")
 
     def refresh(self) -> None:
-        for box in (self._depts_box, self._board_box, self._kanban_box, self._events_box, self._rels_box):
+        for box in (self._depts_box, self._board_box, self._kanban_box, self._events_box, self._rels_box, self._profile_box):
             self._clear(box)
         depts = [
             ("Executive", ["ORIN", "KIRA"]),
@@ -1876,7 +2079,15 @@ class OrganisationOfficePage(_BasePage):
                 label = str(ag.get("status") or "idle").upper()
                 if ag.get("task_name"):
                     label += f" · {str(ag['task_name'])[:36]}"
-                self._board_box.addWidget(DataRow(aid or "?", label))
+                row = QFrame()
+                row.setStyleSheet(_card_style())
+                hl = QHBoxLayout(row)
+                hl.setContentsMargins(8, 4, 8, 4)
+                hl.addWidget(_lbl(aid or "?", 11, C.WHITE, bold=True), 1)
+                hl.addWidget(_lbl(label, 10, C.TEXT_MED), 3)
+                if aid:
+                    hl.addWidget(_btn("PROFILE", lambda _=False, a=aid: self._select_agent(a)), 0)
+                self._board_box.addWidget(row)
             if not agents:
                 self._board_box.addWidget(_lbl("No agents registered.", 11, C.TEXT_DIM))
             # Relationships derived from department map + live presence
@@ -1893,6 +2104,32 @@ class OrganisationOfficePage(_BasePage):
                         DataRow(f"{mid} · {dept_name}", f"reports→{boss} · peers {peer_txt}")
                     )
             tasks = list_recent_tasks(limit=24)
+            selected = getattr(self, "_selected_agent", "ORIN") or "ORIN"
+            sel_tasks = [t for t in tasks if str(t.get("agent_id") or "").upper() == selected.upper()]
+            sel_presence = present.get(selected.upper()) or {}
+            self._profile_box.addWidget(DataRow("Coworker", selected))
+            self._profile_box.addWidget(
+                DataRow(
+                    "Status",
+                    str(sel_presence.get("status") or "idle").upper()
+                    + (f" · {sel_presence.get('task_name')}" if sel_presence.get("task_name") else ""),
+                )
+            )
+            dept_name = next((d for d, members in depts if selected.upper() in members), "Unassigned")
+            self._profile_box.addWidget(DataRow("Department", dept_name))
+            if not sel_tasks:
+                self._profile_box.addWidget(_lbl("No recent tasks for this coworker.", 10, C.TEXT_DIM))
+            for t in sel_tasks[:8]:
+                st_t = str(t.get("status") or "").upper()
+                row = QFrame()
+                row.setStyleSheet(_card_style())
+                hl = QHBoxLayout(row)
+                hl.setContentsMargins(8, 4, 8, 4)
+                hl.addWidget(_lbl(f"{t.get('title')} · {t.get('status')}", 10, C.TEXT_MED), 3)
+                tid = str(t.get("id") or "")
+                if tid and "APPROVAL" in st_t:
+                    hl.addWidget(_btn("APPROVE", lambda _=False, i=tid: self._approve_task(i), primary=True), 0)
+                self._profile_box.addWidget(row)
             buckets = {"QUEUED": [], "WORKING": [], "WAITING": [], "DONE": [], "OTHER": []}
             for t in tasks:
                 s = str(t.get("status") or "").upper()
@@ -1913,9 +2150,17 @@ class OrganisationOfficePage(_BasePage):
                 if not items:
                     self._kanban_box.addWidget(_lbl("Empty", 10, C.TEXT_DIM))
                 for t in items[:8]:
-                    self._kanban_box.addWidget(
-                        DataRow(str(t.get("agent_id") or "?"), f"{t.get('title')} · {t.get('status')}")
-                    )
+                    st_t = str(t.get("status") or "").upper()
+                    row = QFrame()
+                    row.setStyleSheet(_card_style())
+                    hl = QHBoxLayout(row)
+                    hl.setContentsMargins(8, 4, 8, 4)
+                    hl.addWidget(_lbl(str(t.get("agent_id") or "?"), 11, C.WHITE, bold=True), 1)
+                    hl.addWidget(_lbl(f"{t.get('title')} · {t.get('status')}", 10, C.TEXT_MED), 3)
+                    tid = str(t.get("id") or "")
+                    if tid and "APPROVAL" in st_t:
+                        hl.addWidget(_btn("APPROVE", lambda _=False, i=tid: self._approve_task(i), primary=True), 0)
+                    self._kanban_box.addWidget(row)
                 for t in tasks[:8]:
                     self._events_box.addWidget(
                         DataRow(f"TASK · {t.get('agent_id')}", f"{t.get('title')} · {t.get('status')}")

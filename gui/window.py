@@ -390,6 +390,8 @@ class MainWindow(QMainWindow):
         self._main_stack.addWidget(self._home_widget)
         self._pages_map = {"home": self._home_widget}
         self._init_os_pages()
+        # Land on Command Center (humanoid dual-surface), not the reactor home HUD.
+        QTimer.singleShot(0, lambda: self._switch_page("command"))
         root.addWidget(self._main_stack, stretch=1)
         root.addWidget(self._build_footer())
 
@@ -1380,7 +1382,7 @@ class MainWindow(QMainWindow):
         for key, label in items:
             b = QPushButton(label)
             b.setCheckable(True)
-            b.setChecked(key == "home")
+            b.setChecked(key == "command")
             b.setFixedHeight(26)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFont(px_font(9, QFont.Weight.DemiBold, spacing=1.0))
@@ -1388,7 +1390,7 @@ class MainWindow(QMainWindow):
             self._nav_btns[key] = b
             lay.addWidget(b)
         lay.addStretch()
-        self._style_nav_btns("home")
+        self._style_nav_btns("command")
         return bar
 
     def _style_nav_btns(self, active_key: str) -> None:

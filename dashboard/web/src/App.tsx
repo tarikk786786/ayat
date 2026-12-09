@@ -721,7 +721,7 @@ export function App() {
               {devicesData.map((d) => (
                 <div key={d.device_id} style={{ fontSize: 11, padding: 8, background: '#171A1E', borderRadius: 4, display: 'flex', justifyContent: 'space-between' }}>
                   <span>{d.name} ({d.kind})</span>
-                  <span style={{ color: d.status === 'CONNECTED' ? '#38B889' : '#D9534F' }}>{d.status}</span>
+                  <span style={{ color: d.status === 'CONNECTED' ? '#38B889' : d.status === 'PAIRED' || d.status === 'REGISTERED' ? '#C5A46D' : '#D9534F' }}>{d.status}</span>
                 </div>
               ))}
             </div>

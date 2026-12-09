@@ -10,17 +10,17 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | # | Screen | Web | GUI | API / core | Status | Notes |
 |---|---|---|---|---|---|---|
 | 1 | Command Center | `CommandCenter.tsx` | `CommandCenterPage` | brain/agents/tasks/mcp/logs/memory/desktop | **DONE** | Multi-panel; humanoid portrait hero + SupportOrb support-only |
-| 2 | AI Organisation Office | `OrganisationOffice.tsx` | `OrganisationOfficePage` | agents/tasks/logs + create/approve | **DONE** | Depts + profiles + relationships + kanban + delegate + event history |
+| 2 | AI Organisation Office | `OrganisationOffice.tsx` | `OrganisationOfficePage` | agents/tasks/logs + create/approve | **DONE** | Depts + coworker profile select + relationships + kanban Approve + delegate + events |
 | 3 | Home / HUD avatar | `AyatCore3D` + `ModestCompanionPortrait` | `CompanionPortraitWidget` + HUD | Live session | **DONE** (mesh PARTIAL) | Portrait-first dual-surface; optional Three-VRM; licensed hijab VRM still user-supplied |
 | 4 | Avatar Studio | `AvatarStudioPanel` | `AvatarStudioPage` | outfit/gesture/state | **DONE** | Dual-surface; VRM still gated |
 | 5 | AI Brain | `BrainPanel` | `AIBrainPage` | `/api/brain/status` | **DONE** | |
 | 6 | Voice Studio | `VoiceStudioPanel` | `VoiceStudioPage` | synthesize/transcribe/diagnostics | **DONE** | Human neural ladder |
 | 7 | Memory | `MemoryExplorerPanel` | `MemoryPage` | memory façade + domain graph | **DONE** | Knowledge-graph domains/relationships (honest empty) |
 | 8 | Perception | `PerceptionPanel` | `PerceptionPage` | audio/cameras | **DONE** | Dual-surface |
-| 9 | Agents & Tasks | `AgentsTasksPanel` | `AgentTaskPage` | `/api/agents` `/api/tasks` | **DONE** | Auth note on 401 |
+| 9 | Agents & Tasks | `AgentsTasksPanel` | `AgentTaskPage` | `/api/agents` `/api/tasks` + `list_recent_tasks` / Approve | **DONE** | GUI uses control plane directly (no dead get_tasks) |
 | 10 | Skills | `SkillsPanel` | `SkillCenterPage` | `/api/skills` | **DONE** | |
 | 11 | Plugins | `PluginsPanel` | `PluginsPage` | `/api/plugins` | **DONE** | companion_checkin + jarvis_status |
-| 12 | MCP & Auto | `McpAutomationsPanel` | `MCPCenterPage` | mcp + automations | **DONE** | Honest CONNECTED |
+| 12 | MCP & Auto | `McpAutomationsPanel` | `MCPCenterPage` | mcp connect + automations create/run | **DONE** | Web Connect button + GUI CONNECT/RUN; honest CONNECTED |
 | 13 | Discover | `DiscoverPanel` | `DiscoverPage` | `/api/discover` | **DONE** | Structured results + source health |
 | 14 | Evolve | `EvolvePanel` | `EvolvePage` | evolve store | **DONE** | Dual-surface; no auto-install |
 | 15 | Capabilities | `CapabilityCenter` | `CapabilitiesPage` | capability_adapter | **DONE** | Dual-surface |
@@ -32,7 +32,7 @@ Legend: **DONE** = usable + API/core wired · **PARTIAL** = UI exists, depth/hon
 | 20 | Logs | floating | `LogsPage` | `/api/logs` + list_events | **DONE** | Dual-surface |
 | 21 | Live Monitor | floating (host gauges + obs) | `SystemMonitorPage` | observability + metrics | **DONE** | Web host tiles + GUI process/display/audio |
 | 22 | News | floating | `NewsPage` | fetch_news | **DONE** | Dual-surface |
-| 23 | Devices | floating | `DevicesPage` | list/register devices | **DONE** | Dual-surface |
+| 23 | Devices | floating | `DevicesPage` | list/register devices | **DONE** | Register status is **PAIRED** (not fake CONNECTED) |
 | 24 | Music | `MusicStudio` | `MusicPage` | music studio | **DONE** | Dual-surface |
 | 25 | Smart Home | `SmartHomeCenter` | `SmartHomePage` | smart_home | **DONE** | Dual-surface |
 | 26 | API Market | `ApiMarketplace` | `ApiMarketPage` | api_marketplace | **DONE** | Dual-surface |

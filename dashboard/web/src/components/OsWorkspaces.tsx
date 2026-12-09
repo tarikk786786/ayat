@@ -605,6 +605,22 @@ export const McpAutomationsPanel: React.FC<CommonProps> = ({ authHeaders, onErro
     load()
   }
 
+  const connectMcp = async (id: string) => {
+    try {
+      const r = await fetch(`/api/mcp/${encodeURIComponent(id)}/connect`, {
+        method: 'POST',
+        headers: authHeaders(),
+      })
+      const body = await r.json().catch(() => ({}))
+      if (!r.ok) {
+        onError(String(body.error || body.note || `MCP connect failed (${r.status})`))
+      }
+    } catch (e: any) {
+      onError(e?.message || 'MCP connect failed')
+    }
+    load()
+  }
+
   const addAuto = async () => {
     if (!autoName.trim()) return
     await fetch('/api/automations', {
@@ -631,17 +647,26 @@ export const McpAutomationsPanel: React.FC<CommonProps> = ({ authHeaders, onErro
       </div>
       <div style={{ display: 'grid', gap: 6 }}>
         {servers.map((s) => (
-          <div key={s.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div key={s.id} style={{ padding: 8, borderRadius: 6, background: '#171A1E', fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <div>
               <b style={{ color: '#C5A46D' }}>{s.name}</b> ({s.transport}) · <span style={{ color: '#8E9994' }}>{s.endpoint}</span>
             </div>
-            <button
-              onClick={() => toggleMcp(s.id, !s.enabled)}
-              title="Enabled only means the catalogue entry is on — not a live MCP session"
-              style={{ padding: '3px 8px', borderRadius: 4, border: 'none', background: s.enabled ? '#38B889' : '#D9534F', color: '#171A1E', fontWeight: 700, cursor: 'pointer' }}
-            >
-              {String(s.status || (s.enabled ? 'REGISTERED' : 'DISABLED')).toUpperCase()}
-            </button>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <button
+                onClick={() => connectMcp(s.id)}
+                title="Run initialize + tools/list handshake — CONNECTED only on success"
+                style={{ padding: '3px 8px', borderRadius: 4, border: 'none', background: '#C5A46D', color: '#171A1E', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Connect
+              </button>
+              <button
+                onClick={() => toggleMcp(s.id, !s.enabled)}
+                title="Enabled only means the catalogue entry is on — not a live MCP session"
+                style={{ padding: '3px 8px', borderRadius: 4, border: 'none', background: s.enabled ? '#38B889' : '#D9534F', color: '#171A1E', fontWeight: 700, cursor: 'pointer' }}
+              >
+                {String(s.status || (s.enabled ? 'REGISTERED' : 'DISABLED')).toUpperCase()}
+              </button>
+            </div>
           </div>
         ))}
       </div>
