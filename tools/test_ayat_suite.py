@@ -163,6 +163,98 @@ def test_gui_15_pages():
     win.close()
 
 
+def test_integration_honesty():
+    from tools.test_integration_honesty import (
+        test_agent_profile_mapping_is_honest,
+        test_automation_notify_executes,
+        test_automation_unsupported_does_not_fake_success,
+        test_mcp_statuses_are_honest,
+        test_orin_task_automation_awaits_approval_honestly,
+        test_skill_smoke_invoke_runs,
+        test_skill_smoke_test_is_honest,
+    )
+    test_automation_notify_executes()
+    test_automation_unsupported_does_not_fake_success()
+    test_mcp_statuses_are_honest()
+    test_skill_smoke_test_is_honest()
+    test_skill_smoke_invoke_runs()
+    test_orin_task_automation_awaits_approval_honestly()
+    test_agent_profile_mapping_is_honest()
+
+
+def test_capability_lifecycle():
+    from tools.test_capability_lifecycle import (
+        test_echo_skill_smoke_updates_lifecycle,
+        test_evidence_required,
+        test_health_checked_needs_smoke_ok,
+        test_illegal_transition_rejected,
+    )
+    test_illegal_transition_rejected()
+    test_evidence_required()
+    test_health_checked_needs_smoke_ok()
+    test_echo_skill_smoke_updates_lifecycle()
+
+
+def test_memory_facade_and_routing():
+    from tools.test_memory_facade import (
+        test_personal_write_requires_approval,
+        test_retrieve_personal_after_approved_write,
+        test_shared_context_builder,
+        test_specialist_profile_map_covers_agents,
+        test_web_conversation_injects_shared_context,
+    )
+    test_personal_write_requires_approval()
+    test_retrieve_personal_after_approved_write()
+    test_shared_context_builder()
+    test_specialist_profile_map_covers_agents()
+    test_web_conversation_injects_shared_context()
+
+
+def test_human_voice_intelligence():
+    from tools.test_human_voice_intelligence import (
+        test_adapters_forbid_competing_primaries,
+        test_chat_turn_exposes_primary_emotion_alias,
+        test_emotion_layers_are_uncertain_cues,
+        test_language_intel_hinglish_and_odia,
+        test_personality_and_prosody,
+        test_pipeline_status_phase1,
+        test_specialists_catalog,
+    )
+    test_language_intel_hinglish_and_odia()
+    test_emotion_layers_are_uncertain_cues()
+    test_adapters_forbid_competing_primaries()
+    test_personality_and_prosody()
+    test_pipeline_status_phase1()
+    test_chat_turn_exposes_primary_emotion_alias()
+    test_specialists_catalog()
+
+
+def test_ayat_evolve():
+    from tools.test_ayat_evolve import (
+        test_capability_map_refresh,
+        test_level1_cycle_local_only,
+        test_scoring_rejects_bad_licence_and_scores_fit,
+        test_source_coverage_honesty,
+    )
+    test_capability_map_refresh()
+    test_scoring_rejects_bad_licence_and_scores_fit()
+    test_level1_cycle_local_only()
+    test_source_coverage_honesty()
+
+
+def test_mcp_client_manager():
+    from tools.test_mcp_client_manager import (
+        test_echo_server_connect_and_call,
+        test_http_echo_server_connect_and_call,
+        test_internal_transport_rejected,
+        test_sdk_available_or_documented,
+    )
+    test_sdk_available_or_documented()
+    test_echo_server_connect_and_call()
+    test_http_echo_server_connect_and_call()
+    test_internal_transport_rejected()
+
+
 if __name__ == "__main__":
     tests = [
         test_branding_audit,
@@ -173,6 +265,12 @@ if __name__ == "__main__":
         test_local_provider_chain,
         test_orin_approval_and_runtime_link,
         test_gui_15_pages,
+        test_integration_honesty,
+        test_human_voice_intelligence,
+        test_ayat_evolve,
+        test_mcp_client_manager,
+        test_capability_lifecycle,
+        test_memory_facade_and_routing,
     ]
     for fn in tests:
         fn()

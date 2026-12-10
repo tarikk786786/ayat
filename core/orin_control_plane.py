@@ -22,9 +22,102 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from gui.theme import BASE_DIR
+from core.paths import data_dir
 
+BASE_DIR = data_dir()
 DB_PATH = BASE_DIR / "memory" / "ayat_os.db"
+
+# Specialist agents are control-plane metadata. TaskEngine profiles live in
+# agents/*.md — map honestly; never invent workers that are not on disk.
+_AGENT_TO_PROFILE = {
+    "NOVA": "researcher",
+    "ORIN": "general",
+    "VESK": "executor",
+    "LUMA": "general",
+    "KIRA": "companion",
+    "DASH": "monitor",
+    "LOOP": "general",
+}
+
+_PROFILE_NOTES = {
+    "NOVA": "NOVA mapped to TaskEngine researcher profile",
+    "ORIN": "ORIN uses TaskEngine general profile",
+    "VESK": "VESK mapped to TaskEngine executor profile (desktop/file-oriented instructions)",
+    "LUMA": "LUMA has no vision-specialist TaskEngine profile yet; using general",
+    "KIRA": "KIRA mapped to TaskEngine companion profile",
+    "DASH": "DASH mapped to TaskEngine monitor profile",
+    "LOOP": "LOOP has no automation-specialist TaskEngine profile yet; using general",
+}
+
+
+def task_engine_profile_for(agent_id: str) -> tuple[str, str]:
+    """Return (profile_name, honesty_note)."""
+    aid = (agent_id or "ORIN").strip().upper() or "ORIN"
+    profile = _AGENT_TO_PROFILE.get(aid, "general")
+    note = _PROFILE_NOTES.get(aid) or f"Using TaskEngine profile '{profile}'"
+    return profile, note
+
+
+def list_specialist_profile_map() -> list[dict[str, str]]:
+    """Dashboard/API view of ORIN agent → TaskEngine profile mapping."""
+    out = []
+    for agent, profile in _AGENT_TO_PROFILE.items():
+        out.append(
+            {
+                "agent_id": agent,
+                "task_engine_profile": profile,
+                "note": _PROFILE_NOTES.get(agent, ""),
+            }
+        )
+    return out
+
+
+def dispatch_to_task_engine(task_record: dict[str, Any], db_path: Path = DB_PATH) -> dict[str, Any]:
+    """Run an authorized ORIN task through AYAT's singleton TaskEngine."""
+    from core.tasks.desktop import ensure
+
+    agent_id = str(task_record.get("agent_id") or "ORIN")
+    profile, note = task_engine_profile_for(agent_id)
+    try:
+        runtime = ensure().start(
+            task=str(task_record.get("title") or "").strip(),
+            agent=profile,
+            deliver="panel",
+            origin="dashboard",
+            title=str(task_record.get("title") or "ORIN task"),
+            extra={
+                "orin_task_id": task_record.get("id"),
+                "orin_agent_id": agent_id,
+                "profile_note": note,
+            },
+        )
+        record_task_runtime(
+            task_record["id"],
+            runtime["id"],
+            runtime.get("status", "queued"),
+            db_path=db_path,
+        )
+        return {
+            "runtime_task_id": runtime["id"],
+            "runtime_status": runtime.get("status", "queued"),
+            "agent_profile": profile,
+            "profile_note": note,
+        }
+    except Exception as exc:
+        record_task_runtime(
+            task_record["id"],
+            "",
+            "failed",
+            error=f"{type(exc).__name__}: {exc}",
+            db_path=db_path,
+        )
+        return {
+            "runtime_task_id": None,
+            "runtime_status": "dispatch_failed",
+            "error": f"{type(exc).__name__}: {exc}",
+            "agent_profile": profile,
+            "profile_note": note,
+        }
 
 NETWORK_MODES = ("offline", "local_network", "internet_research")
 

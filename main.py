@@ -1515,8 +1515,22 @@ class JarvisLive:
             self._asst_name = "JARVIS"
             _user_name = ""
 
-        memory     = load_memory()
-        mem_str    = format_memory_for_prompt(memory)
+        # Shared Phase E context: keep Live's legacy PROMPT_CORE memory block and
+        # add ORIN→TaskEngine routing honesty without replacing Live wiring.
+        try:
+            from core.prompt_context import build_shared_context
+
+            _shared = build_shared_context(
+                user_text="",
+                agent_id="KIRA",
+                include_memory=False,
+                include_routing=True,
+                include_legacy_prompt_memory=True,
+            )
+            mem_str = str(_shared.get("context") or "").strip()
+        except Exception:
+            memory = load_memory()
+            mem_str = format_memory_for_prompt(memory)
         sys_prompt = _load_system_prompt()
 
         now      = datetime.now()
