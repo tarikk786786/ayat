@@ -1,5 +1,7 @@
-# ⚙️ MARK LVIII (58)
-### The Ultimate Cross-Platform Personal AI Assistant — By FatihMakes
+# AYAT — Your World, Understood
+### Personal AI Companion & Desktop Operating Environment · Created by Tarik Islam
+
+> AYAT is Tarik Islam's adaptation of the Mark LVIII desktop-assistant foundation. It preserves upstream attribution and licensing while adding AYAT's own companion identity, intelligence services, voice routing, memory, agent control plane and web workspace. This repository is an evolving project: feature presence in source code does not mean every provider, integration or optional model is configured or running.
 
 > 📺 **[Watch the full setup video on YouTube](https://www.youtube.com/@FatihMakes)**
 

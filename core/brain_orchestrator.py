@@ -133,26 +133,44 @@ class BrainOrchestrator:
         }
 
     def build_provider_chain(self, preferred: str = "") -> list[dict[str, str]]:
-        """Return configured OpenAI-compatible providers in failover priority order."""
+        """Return usable OpenAI-compatible providers, including keyless local runtimes.
+
+        Local Ollama/LM Studio endpoints commonly run without authentication. They
+        must not be filtered out merely because no cloud API key is configured.
+        A placeholder bearer token is sent for compatibility with servers that
+        require the Authorization header; local Ollama ignores it by default.
+        """
         chain: list[dict[str, str]] = []
         for p in PROVIDER_REGISTRY:
+            provider_id = str(p.get("id", "")).lower()
             env_k = p.get("env_key", "")
             base = p.get("base_url", "")
-            if not base or p["id"] in ("gemini", "anthropic", "sarvam"):
+            if not base or provider_id in ("gemini", "anthropic", "sarvam"):
                 continue
+
+            local = bool(p.get("local"))
             raw_val = os.getenv(env_k, "").strip() if env_k else ""
-            # Handle space/whitespace-separated backup tokens gracefully by taking first valid token
+            # Keep the first token for providers that accept space-separated backups.
             api_key = raw_val.split()[0] if raw_val else ""
-            if api_key and not self.is_in_cooldown(p["id"]):
+            if local and not api_key:
+                api_key = "local-runtime"
+
+            if (api_key or local) and not self.is_in_cooldown(provider_id):
+                env_base = os.getenv(f"{provider_id.upper()}_BASE_URL", "").strip()
+                # OLLAMA_BASE_URL is also accepted for the common Ollama deployment.
+                if provider_id == "ollama":
+                    env_base = os.getenv("OLLAMA_BASE_URL", env_base).strip()
                 chain.append({
-                    "id": p["id"],
+                    "id": provider_id,
                     "name": p["name"],
-                    "base_url": os.getenv(f"{p['id'].upper()}_BASE_URL", base).strip().rstrip("/"),
+                    "base_url": (env_base or base).rstrip("/"),
                     "api_key": api_key,
-                    "model": p["default_model"],
+                    "model": os.getenv(f"{provider_id.upper()}_MODEL", p["default_model"]).strip(),
                 })
+
         if preferred:
-            chain.sort(key=lambda x: 0 if x["id"] == preferred.lower() else 1)
+            preferred_id = preferred.strip().lower()
+            chain.sort(key=lambda item: 0 if item["id"] == preferred_id else 1)
         return chain
 
 
