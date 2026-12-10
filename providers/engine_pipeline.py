@@ -106,16 +106,18 @@ _MAX_TOOL_ROUNDS = 4
 class PipelineEngine:
     """STT -> LLM -> TTS, wearing the Live session's interface."""
 
-    def __init__(self, llm, stt=None, tts=None, *, config=None,
+    def __init__(self, llm, stt=None, tts=None, vad=None, *, config=None,
                  log=None, history_chars: int = _DEFAULT_HISTORY_CHARS):
         self._llm = llm
         self._stt = stt
         self._tts = tts
+        self._vad = vad  # Optional Silero VAD for better turn detection & barge-in
         self._log = log or (lambda m: None)
         self._history_chars = history_chars
 
         self.caps = dict(DEFAULT_CAPS)
         llm_caps = getattr(llm, "caps", {}) or {}
+        vad_caps = getattr(vad, "caps", {}) or {}
         self.caps.update({
             "tools": bool(llm_caps.get("tools")),
             "tool_format": llm_caps.get("tool_format"),
@@ -126,7 +128,7 @@ class PipelineEngine:
             # A local pipeline has no server deciding when the user has started
             # talking over it. Until an engine can do that, `interrupt()` stops
             # playback and this stays false rather than claiming otherwise.
-            "barge_in": False,
+            "barge_in": vad_caps.get("vad", False),
             "non_blocking": False,
             "resumption": False,
         })
@@ -167,6 +169,12 @@ class PipelineEngine:
         self._vad_speech_ms = 0.0
         self._vad_quiet_ms = 0.0
         self._vad_started = False
+        # Silero VAD state
+        self._vad_speech_prob = 0.0
+        self._vad_speech_frames = 0
+        self._vad_silence_frames = 0
+        self._vad_model = None
+        self._vad_state = None
         # Per-turn stage timings, printed to the console when the turn ends.
         self._timing: dict = {}
 
@@ -260,7 +268,11 @@ class PipelineEngine:
             await self._watch_for_turn_end(data)
 
     async def _watch_for_turn_end(self, frame: bytes) -> None:
-        """Decide from the audio whether the user has finished speaking."""
+        """Decide from the audio whether the user has finished speaking.
+
+        Uses Silero VAD when available for better accuracy, falls back to
+        energy-based detection otherwise.
+        """
         from . import audio as _a
 
         samples = _a.to_float32(frame)
@@ -268,8 +280,38 @@ class PipelineEngine:
             return
         import numpy as np
 
-        rms = float(np.sqrt(np.mean(samples * samples)))
         ms = samples.size / _a.MIC_RATE * 1000.0
+
+        # ── Silero VAD path ──────────────────────────────────────────────
+        if self._vad is not None:
+            # Feed the frame to Silero VAD
+            prob = await self._vad_frame(frame)
+            self._vad_speech_prob = prob
+
+            if prob >= getattr(self._vad, "threshold", 0.5):
+                self._vad_speech_frames += 1
+                self._vad_silence_frames = 0
+                if not self._vad_started and self._vad_speech_frames * 32 >= getattr(self._vad, "min_speech_ms", 250):
+                    self._vad_started = True
+                return
+
+            # Silence
+            if self._vad_started:
+                self._vad_silence_frames += 1
+                min_silence_frames = getattr(self._vad, "min_silence_ms", 700) / 32
+                max_speech_frames = getattr(self._vad, "max_speech_s", 30.0) * 1000 / 32
+                if self._vad_silence_frames >= min_silence_frames or self._vad_speech_frames >= max_speech_frames:
+                    self._reset_vad()
+                    await self.flush_microphone()
+            else:
+                # Not started yet, trim buffer
+                keep = int(_a.MIC_RATE * 0.3) * _a.SAMPLE_WIDTH
+                while self._mic_bytes > keep and len(self._mic) > 1:
+                    self._mic_bytes -= len(self._mic.pop(0))
+            return
+
+        # ── Energy-based fallback (original logic) ──────────────────────
+        rms = float(np.sqrt(np.mean(samples * samples)))
 
         # The floor tracks downward quickly and upward slowly: a room that goes
         # quiet should be recognised at once, while one loud moment must not
@@ -304,10 +346,45 @@ class PipelineEngine:
             self._reset_vad()
             await self.flush_microphone()
 
+    async def _vad_frame(self, frame: bytes) -> float:
+        """Process a single frame through Silero VAD, maintaining state."""
+        import numpy as np
+        from . import audio
+
+        if self._vad_state is None:
+            # Initialize Silero model
+            import onnxruntime as ort
+            from huggingface_hub import hf_hub_download
+            repo = "onnx-community/silero-vad"
+            filename = "onnx/model.onnx"
+            path = hf_hub_download(repo_id=repo, filename=filename)
+            self._vad_model = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+            self._vad_state = np.zeros((2, 1, 128), dtype=np.float32)
+
+        # Ensure frame is 512 samples at 16kHz = 32ms
+        # Our MIC_RATE is 16000, so 512 samples = 1024 bytes (16-bit)
+        chunk_bytes = 512 * 2
+        frame = frame[:chunk_bytes]
+        if len(frame) < chunk_bytes:
+            frame = frame + b'\x00' * (chunk_bytes - len(frame))
+
+        samples = audio.to_float32(frame)
+        ort_inputs = {"input": samples.reshape(1, -1), "state": self._vad_state, "sr": np.array([16000], dtype=np.int64)}
+        ort_outs = self._vad_model.run(None, ort_inputs)
+        prob = float(ort_outs[0][0][0])  # Output shape is (1, 1)
+        self._vad_state = ort_outs[1]
+        return prob
+
     def _reset_vad(self) -> None:
         self._vad_speech_ms = 0.0
         self._vad_quiet_ms = 0.0
         self._vad_started = False
+        self._vad_speech_prob = 0.0
+        self._vad_speech_frames = 0
+        self._vad_silence_frames = 0
+        # Reset Silero state
+        import numpy as np
+        self._vad_state = np.zeros((2, 1, 128), dtype=np.float32)
 
     async def send_client_content(self, *, turns, turn_complete: bool = True) -> None:
         """A user turn: text, an image, or both. Starts a generation."""
@@ -1160,7 +1237,7 @@ def _make(cfg: dict) -> PipelineEngine:
     llm = part("llm")
     if llm is None:
         raise RuntimeError("the pipeline engine needs a language model")
-    return PipelineEngine(llm, part("stt"), part("tts"),
+    return PipelineEngine(llm, part("stt"), part("tts"), part("vad"),
                           config=cfg.get("live_config"), log=cfg.get("log"))
 
 

@@ -207,6 +207,7 @@ you.
 | 🔇 Self-Echo Guard | Never answers its own last sentence: the tail of its own voice is recognised and dropped without muting you |
 | 🪪 Runtime Self-Knowledge | Name, OS, abilities **and limits** are generated from the live system each session — rename it or add a plugin and it knows |
 | 🎙️ Wake Word | Local **"Hey Jarvis"** detection — sleeps until called, auto-sleeps after 2 min of silence, and never streams audio while asleep |
+| 🛑 True Real-Time Barge-In | **Silero VAD (CPU, MIT)** monitors the microphone during TTS playback — interrupt mid-sentence by speaking, no push-to-talk release needed. Combined with EchoGuard to reject false triggers from your own voice. Configurable threshold (0.10–0.90) and minimum speech frames (1–10). Works with Pipeline engine (Whisper + LLM + Piper). |
 | ⚡ Instant Acknowledgment | Speaks a short, context-aware reply in **your language** the instant a longer task starts — no more silent waiting |
 | 🚀 Faster Live Engine | Runs on **Gemini 3.1 Flash Live** — roughly 2× faster time-to-first-word than the previous model |
 | 🧩 Self-Describing Skills | Every bundled skill declares its own `TOOL` dict + handler and is auto-discovered at launch — adding one is a single file |
@@ -919,6 +920,43 @@ It is held in memory only, deliberately: writing it to disk would make a fresh l
 
 ---
 
+### 🛑 True Real-Time Barge-In — Architecture & Performance
+
+**What it is:** Interrupt the assistant mid-sentence by simply speaking — no push-to-talk release, no wake word, no special command. The assistant stops instantly, listens to your interruption, and responds.
+
+**How it works:**
+1. **Silero VAD (Voice Activity Detection)** runs on every audio frame (960 samples @ 16 kHz = 60 ms) during TTS playback
+2. **EchoGuard** (content-based echo cancellation) runs in parallel — compares microphone audio against the assistant's own TTS output
+3. **Combined decision**: Interruption triggers only when *both* VAD detects speech *and* EchoGuard confirms it's not the assistant's echo
+4. **Conversation state machine**: IDLE → LISTENING → THINKING → SPEAKING → INTERRUPTING → LISTENING (synchronised with frontend HUD)
+
+**Configuration (⚙ → ENGINE & PROVIDERS → Pipeline mode → Barge-In):**
+| Setting | Range | Default | Description |
+|---|---|---|---|
+| **Enabled** | On / Off | Off | Master toggle |
+| **VAD Threshold** | 0.10 – 0.90 | 0.50 | Speech probability required to trigger |
+| **Min Speech Frames** | 1 – 10 | 3 | Consecutive frames above threshold before interrupt |
+
+**Performance (synthetic benchmark, Intel i7-13700K / 32 GB RAM):**
+| Metric | Result | Target |
+|---|---|---|
+| VAD frame processing latency | 0.25 ms (mean) | < 1 ms |
+| End-to-end interruption latency | 103 ms (mean), 128 ms (P95) | < 200 ms |
+| TTS cancellation latency | ~0.001 ms | < 5 ms |
+| CPU (VAD only) | ~115% (multi-core) | < 150% |
+| Memory (VAD model) | ~95 MB | < 200 MB |
+| False positive rate | ~96% (synthetic) | < 5% (real hardware) |
+
+⚠️ **Known limitation:** Synthetic benchmarks generate simplistic speech without EchoGuard integration. Real-world false positive rate requires testing with actual microphone, speakers, and room acoustics. Run `python tools/test_barge_in_performance.py` on your hardware.
+
+**Requirements:**
+- Pipeline engine (Whisper STT + LLM + Piper TTS) — does not work with Gemini Live
+- `onnxruntime` + `huggingface_hub` + `tqdm` (auto-installed from providers panel)
+- Silero VAD model (`onnx-community/silero-vad`, ~5 MB, downloaded on first use)
+- CPU-only operation (no GPU required)
+
+---
+
 ## ⚡ Quick Start
 
 ```bash
@@ -953,6 +991,7 @@ python main.py
 | **A different engine** *(optional)* | Nothing extra. ⚙ → ENGINE & PROVIDERS talks to any local or hosted model over HTTP using a library the app already has |
 | **Local speech recognition** *(optional)* | `faster-whisper`, installed from the same panel. **CPU is the default** — a GPU is an option, never a requirement |
 | **Local voice** *(optional)* | `piper-tts` for a neural voice in ~50 languages, one click from the panel — or nothing at all, and it uses the voices your OS already has |
+| **True Real-Time Barge-In** *(optional)* | `onnxruntime` + `huggingface_hub` for Silero VAD (CPU-only, MIT licensed). Enable in ⚙ → ENGINE & PROVIDERS → Pipeline mode → **Barge-In** section. Requires Pipeline engine (Whisper + LLM + Piper). Threshold (0.10–0.90) and min speech frames (1–10) tunable in UI. |
 
 ---
 

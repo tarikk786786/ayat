@@ -1,0 +1,102 @@
+{
+ "id": "t12100ed925",
+ "agent": "general",
+ "title": "Verify system health",
+ "task": "Verify system health",
+ "origin": "dashboard",
+ "deliver": "panel",
+ "status": "failed",
+ "created": 1796910441.03617,
+ "started": 1796910441.0766616,
+ "finished": 1796910813.7254117,
+ "not_before": 0.0,
+ "budget": {
+  "minutes": 15,
+  "rounds": 40
+ },
+ "used": {
+  "rounds": 5,
+  "seconds": 22.5
+ },
+ "attempts": 3,
+ "quota_until": 0.0,
+ "wrap_up": false,
+ "notes_in": [],
+ "events": [
+  {
+   "t": 1796910441.0387259,
+   "kind": "state",
+   "text": "queued"
+  },
+  {
+   "t": 1796910441.078702,
+   "kind": "state",
+   "text": "running"
+  },
+  {
+   "t": 1796910446.608001,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796910448.3225334,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796910452.1304166,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796910648.0464199,
+   "kind": "state",
+   "text": "resuming after an interruption"
+  },
+  {
+   "t": 1796910648.0836399,
+   "kind": "state",
+   "text": "running"
+  },
+  {
+   "t": 1796910650.4684165,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796910683.520038,
+   "kind": "state",
+   "text": "resuming after an interruption"
+  },
+  {
+   "t": 1796910683.5757253,
+   "kind": "state",
+   "text": "running"
+  },
+  {
+   "t": 1796910687.631129,
+   "kind": "tool",
+   "text": "web_search system health check baseline status"
+  },
+  {
+   "t": 1796910722.9557223,
+   "kind": "state",
+   "text": "resuming after an interruption"
+  },
+  {
+   "t": 1796910723.0306323,
+   "kind": "state",
+   "text": "running"
+  },
+  {
+   "t": 1796910813.7289371,
+   "kind": "state",
+   "text": "failed: interrupted 3 times before it could finish"
+  }
+ ],
+ "files": [],
+ "result": "",
+ "report": "",
+ "error": "interrupted 3 times before it could finish",
+ "orin_task_id": "task_1796910441011491800"
+}

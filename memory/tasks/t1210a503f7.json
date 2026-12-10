@@ -1,0 +1,52 @@
+{
+ "id": "t1210a503f7",
+ "agent": "general",
+ "title": "Verify system health",
+ "task": "Verify system health",
+ "origin": "dashboard",
+ "deliver": "panel",
+ "status": "running",
+ "created": 1796911571.107404,
+ "started": 1796911571.1214592,
+ "finished": 0.0,
+ "not_before": 0.0,
+ "budget": {
+  "minutes": 15,
+  "rounds": 40
+ },
+ "used": {
+  "rounds": 2,
+  "seconds": 6.6
+ },
+ "attempts": 0,
+ "quota_until": 0.0,
+ "wrap_up": false,
+ "notes_in": [],
+ "events": [
+  {
+   "t": 1796911571.107404,
+   "kind": "state",
+   "text": "queued"
+  },
+  {
+   "t": 1796911571.1214592,
+   "kind": "state",
+   "text": "running"
+  },
+  {
+   "t": 1796911573.9948845,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796911577.6841455,
+   "kind": "tool",
+   "text": "file_processor info"
+  }
+ ],
+ "files": [],
+ "result": "",
+ "report": "",
+ "error": "",
+ "orin_task_id": "task_1796911571090260300"
+}

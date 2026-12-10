@@ -1,0 +1,127 @@
+{
+ "id": "t1210b55312",
+ "agent": "general",
+ "title": "Generate report",
+ "task": "Generate report",
+ "origin": "dashboard",
+ "deliver": "panel",
+ "status": "failed",
+ "created": 1796910441.1004314,
+ "started": 1796910441.1106284,
+ "finished": 1796910813.7324622,
+ "not_before": 0.0,
+ "budget": {
+  "minutes": 15,
+  "rounds": 40
+ },
+ "used": {
+  "rounds": 10,
+  "seconds": 30.9
+ },
+ "attempts": 3,
+ "quota_until": 0.0,
+ "wrap_up": false,
+ "notes_in": [],
+ "events": [
+  {
+   "t": 1796910441.1025972,
+   "kind": "state",
+   "text": "queued"
+  },
+  {
+   "t": 1796910441.112645,
+   "kind": "state",
+   "text": "running"
+  },
+  {
+   "t": 1796910445.4163492,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796910447.606236,
+   "kind": "tool",
+   "text": "notes read"
+  },
+  {
+   "t": 1796910449.9552672,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796910453.7895055,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796910648.0516803,
+   "kind": "state",
+   "text": "resuming after an interruption"
+  },
+  {
+   "t": 1796910648.0901592,
+   "kind": "state",
+   "text": "running"
+  },
+  {
+   "t": 1796910650.7429662,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796910652.8179252,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796910683.525255,
+   "kind": "state",
+   "text": "resuming after an interruption"
+  },
+  {
+   "t": 1796910683.6119256,
+   "kind": "state",
+   "text": "running"
+  },
+  {
+   "t": 1796910686.5034091,
+   "kind": "tool",
+   "text": "file_processor list"
+  },
+  {
+   "t": 1796910689.2089097,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796910693.173427,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796910697.1533985,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796910722.9612725,
+   "kind": "state",
+   "text": "resuming after an interruption"
+  },
+  {
+   "t": 1796910723.0231066,
+   "kind": "state",
+   "text": "running"
+  },
+  {
+   "t": 1796910813.7604685,
+   "kind": "state",
+   "text": "failed: interrupted 3 times before it could finish"
+  }
+ ],
+ "files": [],
+ "result": "",
+ "report": "",
+ "error": "interrupted 3 times before it could finish",
+ "orin_task_id": "task_1796910441065637200"
+}

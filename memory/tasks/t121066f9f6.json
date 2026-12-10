@@ -1,0 +1,57 @@
+{
+ "id": "t121066f9f6",
+ "agent": "general",
+ "title": "Generate report",
+ "task": "Generate report",
+ "origin": "dashboard",
+ "deliver": "panel",
+ "status": "running",
+ "created": 1796911571.1474087,
+ "started": 1796911571.1523697,
+ "finished": 0.0,
+ "not_before": 0.0,
+ "budget": {
+  "minutes": 15,
+  "rounds": 40
+ },
+ "used": {
+  "rounds": 3,
+  "seconds": 10.7
+ },
+ "attempts": 0,
+ "quota_until": 0.0,
+ "wrap_up": false,
+ "notes_in": [],
+ "events": [
+  {
+   "t": 1796911571.1494312,
+   "kind": "state",
+   "text": "queued"
+  },
+  {
+   "t": 1796911571.1523697,
+   "kind": "state",
+   "text": "running"
+  },
+  {
+   "t": 1796911573.7734215,
+   "kind": "tool",
+   "text": "file_processor"
+  },
+  {
+   "t": 1796911575.8077064,
+   "kind": "tool",
+   "text": "file_processor info"
+  },
+  {
+   "t": 1796911581.870363,
+   "kind": "tool",
+   "text": "notes read"
+  }
+ ],
+ "files": [],
+ "result": "",
+ "report": "",
+ "error": "",
+ "orin_task_id": "task_1796911571125859900"
+}

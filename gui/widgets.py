@@ -1278,7 +1278,7 @@ class StateChip(QWidget):
     """What the assistant is doing, in the middle of the header."""
 
     _COLOURS = {"LISTENING": "GREEN", "SPEAKING": "ACC", "THINKING": "ACC2",
-                "PROCESSING": "ACC2", "MUTED": "MUTED_C"}
+                "PROCESSING": "ACC2", "MUTED": "MUTED_C", "INTERRUPTED": "RED"}
 
     def __init__(self, parent=None):
         super().__init__(parent)

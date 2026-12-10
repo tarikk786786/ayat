@@ -1,0 +1,3866 @@
+{
+  "hardware": {
+    "cpu_model": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_cores_logical": 20,
+    "cpu_cores_physical": 14,
+    "memory_gb": 15.69,
+    "os": "Windows 11",
+    "python_version": "3.12.13",
+    "onnxruntime_version": "1.27.0",
+    "torch_available": false
+  },
+  "config": {
+    "duration_seconds": 30,
+    "warmup_seconds": 5,
+    "sample_rate": 16000,
+    "frame_ms": 32,
+    "frame_samples": 512,
+    "frame_bytes": 1024,
+    "report_path": "barge_in_benchmark_20261210_142123.json"
+  },
+  "timestamp": "2026-12-10 14:21:24",
+  "latencies": [
+    {
+      "timestamp": 1796892685.432345,
+      "vad_latency_ms": 0.12240000069141388,
+      "trigger_latency_ms": 0.12729997979477048,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9731861352920532,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4344735,
+      "vad_latency_ms": 0.1246000174432993,
+      "trigger_latency_ms": 0.12039998546242714,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 160,
+      "frame_prob": 0.9646649360656738,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4363165,
+      "vad_latency_ms": 0.11870003072544932,
+      "trigger_latency_ms": 0.12360000982880592,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9961888790130615,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4363165,
+      "vad_latency_ms": 0.12039998546242714,
+      "trigger_latency_ms": 0.12260000221431255,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 160,
+      "frame_prob": 0.9918935298919678,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4404392,
+      "vad_latency_ms": 0.11309998808428645,
+      "trigger_latency_ms": 0.118900032248348,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9834628105163574,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4424448,
+      "vad_latency_ms": 0.11350004933774471,
+      "trigger_latency_ms": 0.11520000407472253,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9671034216880798,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4445715,
+      "vad_latency_ms": 0.11339999036863446,
+      "trigger_latency_ms": 0.11939997784793377,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.99600750207901,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4445715,
+      "vad_latency_ms": 0.11190003715455532,
+      "trigger_latency_ms": 0.12079998850822449,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9954339265823364,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.454536,
+      "vad_latency_ms": 0.11770002311095595,
+      "trigger_latency_ms": 5.721299967262894,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.988559365272522,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4563909,
+      "vad_latency_ms": 0.12099999003112316,
+      "trigger_latency_ms": 0.11750002158805728,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9952752590179443,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4563909,
+      "vad_latency_ms": 0.22230000467970967,
+      "trigger_latency_ms": 0.2457000082358718,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9247826337814331,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.462689,
+      "vad_latency_ms": 0.22200000239536166,
+      "trigger_latency_ms": 0.21510000806301832,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9904760122299194,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4642043,
+      "vad_latency_ms": 0.2069000038318336,
+      "trigger_latency_ms": 0.22230000467970967,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9956430196762085,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.469769,
+      "vad_latency_ms": 0.20760000916197896,
+      "trigger_latency_ms": 0.20900001982226968,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9911758899688721,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4722817,
+      "vad_latency_ms": 0.11399999493733048,
+      "trigger_latency_ms": 0.1294999965466559,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 128,
+      "frame_prob": 0.9933170676231384,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4751942,
+      "vad_latency_ms": 0.11259998427703977,
+      "trigger_latency_ms": 0.11669995728880167,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9706385135650635,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4751942,
+      "vad_latency_ms": 0.10989996371790767,
+      "trigger_latency_ms": 0.11379999341443181,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.95343017578125,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4751942,
+      "vad_latency_ms": 0.11110003106296062,
+      "trigger_latency_ms": 0.1105000264942646,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 224,
+      "frame_prob": 0.8755598068237305,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4751942,
+      "vad_latency_ms": 0.10960001964122057,
+      "trigger_latency_ms": 0.11560000712051988,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9898059964179993,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4823194,
+      "vad_latency_ms": 0.13409997336566448,
+      "trigger_latency_ms": 0.12059998698532581,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9929226636886597,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4844553,
+      "vad_latency_ms": 0.11630001245066524,
+      "trigger_latency_ms": 0.12290000449866056,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9939242601394653,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4844553,
+      "vad_latency_ms": 0.11600001016631722,
+      "trigger_latency_ms": 0.125400023534894,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9928603172302246,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4880676,
+      "vad_latency_ms": 0.11749996338039637,
+      "trigger_latency_ms": 0.11909997556358576,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 160,
+      "frame_prob": 0.9931185245513916,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4880676,
+      "vad_latency_ms": 0.11670001549646258,
+      "trigger_latency_ms": 0.12100004823878407,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9919560551643372,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4923162,
+      "vad_latency_ms": 0.13699999544769526,
+      "trigger_latency_ms": 0.11780002387240529,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9938653111457825,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.4944658,
+      "vad_latency_ms": 0.11119997361674905,
+      "trigger_latency_ms": 0.1221999991685152,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 128,
+      "frame_prob": 0.994773805141449,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.496582,
+      "vad_latency_ms": 0.11249998351559043,
+      "trigger_latency_ms": 0.1115999766625464,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9932252764701843,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.496582,
+      "vad_latency_ms": 0.11789996642619371,
+      "trigger_latency_ms": 0.11069996980950236,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 128,
+      "frame_prob": 0.9936012029647827,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.496582,
+      "vad_latency_ms": 0.1216000528074801,
+      "trigger_latency_ms": 0.11070002801716328,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 128,
+      "frame_prob": 0.9756945967674255,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.502221,
+      "vad_latency_ms": 0.10710000060498714,
+      "trigger_latency_ms": 0.11169997742399573,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9959766864776611,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.504471,
+      "vad_latency_ms": 5.68329996895045,
+      "trigger_latency_ms": 0.10460003977641463,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 128,
+      "frame_prob": 0.7378034591674805,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.504471,
+      "vad_latency_ms": 0.11020002420991659,
+      "trigger_latency_ms": 0.10820000898092985,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9792851209640503,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.5122898,
+      "vad_latency_ms": 0.11419999646022916,
+      "trigger_latency_ms": 0.11299998732283711,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9916256070137024,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.514817,
+      "vad_latency_ms": 0.10390003444626927,
+      "trigger_latency_ms": 0.11720001930370927,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9930336475372314,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.514817,
+      "vad_latency_ms": 0.10499998461455107,
+      "trigger_latency_ms": 0.10759994620457292,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9913612604141235,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.514817,
+      "vad_latency_ms": 0.1047999830916524,
+      "trigger_latency_ms": 0.10740000288933516,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9960291385650635,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.520825,
+      "vad_latency_ms": 0.12119999155402184,
+      "trigger_latency_ms": 0.13589998707175255,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9378656148910522,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.522348,
+      "vad_latency_ms": 0.11309998808428645,
+      "trigger_latency_ms": 0.1183999702334404,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9829585552215576,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.524482,
+      "vad_latency_ms": 0.11029996676370502,
+      "trigger_latency_ms": 0.1145999995060265,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9948539733886719,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.524482,
+      "vad_latency_ms": 0.11039996752515435,
+      "trigger_latency_ms": 0.11069996980950236,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9952502250671387,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.524482,
+      "vad_latency_ms": 0.10910001583397388,
+      "trigger_latency_ms": 0.10830000974237919,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 128,
+      "frame_prob": 0.9932736158370972,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.524482,
+      "vad_latency_ms": 0.11189997894689441,
+      "trigger_latency_ms": 0.10919995838776231,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.8226823806762695,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.524482,
+      "vad_latency_ms": 0.12129999231547117,
+      "trigger_latency_ms": 0.10929995914921165,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.98504638671875,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.5340328,
+      "vad_latency_ms": 0.12829998740926385,
+      "trigger_latency_ms": 0.20359997870400548,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.997006893157959,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.535569,
+      "vad_latency_ms": 0.1194999786093831,
+      "trigger_latency_ms": 0.1162000116892159,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9804835915565491,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.5371742,
+      "vad_latency_ms": 0.1197000383399427,
+      "trigger_latency_ms": 0.11330004781484604,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9907888174057007,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.5371742,
+      "vad_latency_ms": 0.11119997361674905,
+      "trigger_latency_ms": 0.11060002725571394,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9909080862998962,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.5371742,
+      "vad_latency_ms": 0.11099997209385037,
+      "trigger_latency_ms": 0.11490000179037452,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9953988194465637,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.5421948,
+      "vad_latency_ms": 0.17479999223724008,
+      "trigger_latency_ms": 0.11399999493733048,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 96,
+      "frame_prob": 0.9915887117385864,
+      "triggered": true
+    },
+    {
+      "timestamp": 1796892685.5444298,
+      "vad_latency_ms": 0.11339999036863446,
+      "trigger_latency_ms": 0.13259996194392443,
+      "cancel_latency_ms": 0.0,
+      "total_latency_ms": 128,
+      "frame_prob": 0.9888134002685547,
+      "triggered": true
+    }
+  ],
+  "resources": [
+    {
+      "timestamp": 1796892684.829411,
+      "cpu_percent": 0.0,
+      "memory_mb": 90.08984375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892684.8856902,
+      "cpu_percent": 1329.8,
+      "memory_mb": 93.21484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892684.9421816,
+      "cpu_percent": 1388.9,
+      "memory_mb": 93.39453125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892684.9968457,
+      "cpu_percent": 1108.9,
+      "memory_mb": 93.41796875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.0565584,
+      "cpu_percent": 1795.2,
+      "memory_mb": 93.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.1144245,
+      "cpu_percent": 1411.3,
+      "memory_mb": 93.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.170673,
+      "cpu_percent": 1396.3,
+      "memory_mb": 93.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.224575,
+      "cpu_percent": 1388.9,
+      "memory_mb": 93.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.2845783,
+      "cpu_percent": 982.9,
+      "memory_mb": 93.5546875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.3357544,
+      "cpu_percent": 398.9,
+      "memory_mb": 93.56640625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.3978245,
+      "cpu_percent": 396.8,
+      "memory_mb": 93.578125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.4523911,
+      "cpu_percent": 378.0,
+      "memory_mb": 94.6171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.504471,
+      "cpu_percent": 398.9,
+      "memory_mb": 95.375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.5645301,
+      "cpu_percent": 396.8,
+      "memory_mb": 95.453125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.6224933,
+      "cpu_percent": 407.6,
+      "memory_mb": 95.453125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.6781013,
+      "cpu_percent": 396.8,
+      "memory_mb": 95.453125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.7341933,
+      "cpu_percent": 403.2,
+      "memory_mb": 95.4609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.79051,
+      "cpu_percent": 398.9,
+      "memory_mb": 95.4609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.8422148,
+      "cpu_percent": 396.8,
+      "memory_mb": 95.4609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.90198,
+      "cpu_percent": 398.9,
+      "memory_mb": 95.4609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892685.954413,
+      "cpu_percent": 403.2,
+      "memory_mb": 95.4609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.0146284,
+      "cpu_percent": 396.8,
+      "memory_mb": 95.4609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.0664058,
+      "cpu_percent": 398.9,
+      "memory_mb": 95.4609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.1274757,
+      "cpu_percent": 403.2,
+      "memory_mb": 95.4609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.1823282,
+      "cpu_percent": 398.9,
+      "memory_mb": 95.4609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.2374516,
+      "cpu_percent": 403.2,
+      "memory_mb": 95.4609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.2943697,
+      "cpu_percent": 297.6,
+      "memory_mb": 95.4609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.3492398,
+      "cpu_percent": 398.9,
+      "memory_mb": 95.46484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.4022481,
+      "cpu_percent": 302.4,
+      "memory_mb": 95.46484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.46241,
+      "cpu_percent": 299.2,
+      "memory_mb": 95.46484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.5148299,
+      "cpu_percent": 297.6,
+      "memory_mb": 95.46484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.572026,
+      "cpu_percent": 299.2,
+      "memory_mb": 95.46484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.6240776,
+      "cpu_percent": 327.6,
+      "memory_mb": 95.46484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.68461,
+      "cpu_percent": 299.2,
+      "memory_mb": 95.46484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.7422156,
+      "cpu_percent": 151.2,
+      "memory_mb": 95.46484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.798337,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.8545384,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.9164462,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892686.9747832,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.032531,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.0990171,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.1536834,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.2224197,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.282673,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.3424673,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.401126,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.4544117,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.515179,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.5748172,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.6327722,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.6961787,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.7534833,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.8125794,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.8749104,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.9350088,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892687.9947422,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.0533276,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.1180851,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.177361,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.232654,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.2947805,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.3566077,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.4184926,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.4753788,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.5348408,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.5938725,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.6524372,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.7129009,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.7748485,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.8347552,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.897119,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.46875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892688.9541333,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.47265625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.0196216,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.47265625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.0750778,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.47265625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.1346204,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.47265625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.1969018,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.47265625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.252446,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.47265625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.316493,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.47265625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.3810165,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.47265625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.435162,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.47265625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.497628,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.47265625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.5569785,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.6147993,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.6782954,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.7346642,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.7966957,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.856753,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.9125912,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892689.977026,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.0347354,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.0927255,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.1525595,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.212416,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.2730024,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.3327534,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.392607,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.4542193,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.5126338,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.5727649,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.6309626,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.685236,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.7430854,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.8076813,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.8681157,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.9224858,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892690.9948294,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.0524278,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.1158705,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.1748283,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.2327569,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.2992759,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.3563638,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.4124305,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.4744546,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.5347142,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.5922635,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.6548448,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.7126994,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.7767756,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.8351965,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.898843,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4765625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892691.952482,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.0127587,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.078252,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.1360636,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.1932297,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.250151,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.3086603,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.3664834,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.424295,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.4787235,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.5376992,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.5940068,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.6534343,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.7101965,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.7683246,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.8259392,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.8842256,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.937926,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892692.9921086,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.0554905,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.1132758,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.172471,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.2292178,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.2891674,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.3444738,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.4065533,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.4626677,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.523378,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.5811386,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.641262,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.6969566,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.7564223,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.8137786,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48046875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.8723016,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.9344785,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892693.9867222,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.0523264,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.112467,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.1746686,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.2322693,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.2925353,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.3524263,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.484375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.4092038,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.4738612,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.5323539,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.5935855,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.6524258,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.71279,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.7726507,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.8325517,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.892495,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892694.954883,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.0149107,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.0745633,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.1325114,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.192437,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.2525845,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.3091784,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.3767834,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.4348774,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.4929025,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.5545905,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.6107497,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.6774387,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.7387295,
+      "cpu_percent": 20.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.7971318,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.8525739,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.9129167,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892695.9724052,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.0327091,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.0928018,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.1546433,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.2131116,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.2725983,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.3329816,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.3991148,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.48828125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.4571197,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4921875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.5164402,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4921875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.5724618,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4921875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.632694,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.4921875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.6922197,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4921875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.7438424,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4921875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.8047812,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4921875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.8624713,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.4921875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.9284306,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.4921875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892696.9868026,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.0447714,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.0959957,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.1573954,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.2146049,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.272631,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.3282664,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.3846457,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.444768,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.5024326,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.5583544,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.6158671,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.6724415,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.725811,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.7895696,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.8453548,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.9045315,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892697.9647002,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.023111,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.0747116,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.132471,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.192441,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.2563658,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.3145447,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.3748283,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.4323838,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.487498,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.5482507,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.6046793,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.6647372,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.7243423,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.784823,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.8447053,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.9046302,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892698.9648216,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.49609375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.0226219,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.5,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.08924,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.5,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.1525402,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.5,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.2087023,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.5,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.2624865,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.325739,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.3908877,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.5,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.4463754,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.504331,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.5,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.5622673,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.5,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.6325467,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.6947367,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.7524261,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.8127253,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.8749638,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.9324572,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892699.994778,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.052712,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.1149895,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.174806,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.2347624,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.2945347,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.3523011,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.4044,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.4644961,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.5245428,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.5747333,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.6343708,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.6986148,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.7560956,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.814418,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.8726454,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.9291334,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892700.9876282,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.044478,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.1046011,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.1644406,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.2245762,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.284257,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.3511088,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.4126213,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.50390625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.4701962,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.5295713,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.5890431,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.5078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.6439376,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.5078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.705088,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.7714188,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.8328516,
+      "cpu_percent": 20.0,
+      "memory_mb": 95.5078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.8928442,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892701.9554272,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.012995,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.078979,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.1369588,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.1946385,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.2550368,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.3150494,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.3738236,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.4308581,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.486666,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.5416255,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.599776,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.6573567,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.715327,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.7733278,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.830588,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.8885775,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892702.9460342,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.0033586,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.0615714,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.1216257,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.1793346,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.2355337,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.2969465,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.3545809,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.4123054,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.4733057,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.524425,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.5868835,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.6453395,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.7080095,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.7713046,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.8300908,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.8843365,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51171875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892703.949739,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.0078847,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.0670533,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.1265664,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.1946764,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.2523756,
+      "cpu_percent": 20.0,
+      "memory_mb": 95.515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.3089128,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.362935,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.428449,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.4822464,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.5425248,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.597777,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.6548712,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.718591,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.773866,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.8322644,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.8954263,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892704.9588578,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.012467,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.0709078,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.1305573,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.1844645,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.2425299,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.303053,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.3602934,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.4126494,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.4725876,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.5305538,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.586502,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.6427672,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.6995747,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.7533681,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.812874,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.8654497,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.9291017,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892705.984446,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.0363357,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.0979745,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.154803,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.212655,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.2727132,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.3245423,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.3867242,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.51953125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.4446542,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.5234375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.4986265,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5234375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.5585546,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5234375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.612821,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.5234375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.6744475,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5234375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.7343266,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5234375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.792466,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.5234375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.8545961,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.5234375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.9150007,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.5234375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892706.972666,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.0323615,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.0904038,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.1424303,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.2045286,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.2623894,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.3199391,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.3786123,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.4346094,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.4933095,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.5525565,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.6120012,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.6705112,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.7278311,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.7855122,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.847171,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.9022655,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892707.962636,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.0193462,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.079736,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.1369452,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.1933796,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.2509491,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.3075094,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.3658812,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.422375,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.4821956,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.5380123,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.5971663,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.6539955,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.7165976,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.77376,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.8306465,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.8878655,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892708.9447277,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.0043564,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.06284,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.12315,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.1771498,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.2377274,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.2942257,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.3525627,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.4036572,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.4680812,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.522459,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.52734375,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.5823016,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.6422472,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.7007692,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.7556846,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.8188431,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.8744307,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.934374,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892709.9924536,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.0443733,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.1073081,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.1659005,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.2248468,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.282327,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.3414476,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.3994892,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.4565988,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.5122805,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.571002,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.6298099,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.687656,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.7426152,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.8044767,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.8619394,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.919432,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892710.9775183,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.0345564,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.0855174,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.1465776,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.2024837,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.2622592,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.3198617,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.376691,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.43446,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.4910002,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.546276,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.6032827,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.6591032,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.7147875,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.7767076,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.833832,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.53515625,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.8911023,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892711.944666,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.0043755,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.0686853,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.1223917,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.1845212,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.2447531,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.306161,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.3652446,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.4216902,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.477876,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.539496,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.6005924,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.659633,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.7151864,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.7737796,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.831885,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.8879654,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892712.943586,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.0058875,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.0624418,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.1181529,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.175072,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.23682,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.292549,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.3534946,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.4124913,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.4694636,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.5290217,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.5852346,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.641287,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.6946554,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.7524123,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.8093872,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.8643246,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.9249825,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892713.9848506,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.0488305,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.108763,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.162228,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.2271416,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.286486,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.3427315,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.54296875,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.3997018,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.452641,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.5149937,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.574365,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.6325037,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.6924806,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.7445624,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.812501,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.872641,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.9300313,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892714.9832594,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.052769,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.1127148,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.1634943,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.2325573,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.302415,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.3564508,
+      "cpu_percent": 20.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.4224114,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.4726167,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.5329397,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.5959704,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.6547458,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.7124333,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.777002,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.8333228,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.8942509,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892715.9523761,
+      "cpu_percent": 0.0,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892716.012346,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892716.0732203,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892716.1365983,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892716.1928263,
+      "cpu_percent": 24.8,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    },
+    {
+      "timestamp": 1796892716.258171,
+      "cpu_percent": 25.2,
+      "memory_mb": 95.55078125,
+      "thread_count": 41
+    }
+  ],
+  "false_rates": [
+    {
+      "scenario": "normal_conversation",
+      "duration_seconds": 10.0,
+      "total_frames": 312,
+      "speech_frames": 226,
+      "silence_frames": 86,
+      "interruptions": 67,
+      "expected_interruptions": 3,
+      "false_positives": 64,
+      "false_negatives": 0,
+      "false_positive_rate": 95.52238805970148,
+      "false_negative_rate": 0.0
+    },
+    {
+      "scenario": "interruption_during_tts",
+      "duration_seconds": 10.0,
+      "total_frames": 312,
+      "speech_frames": 272,
+      "silence_frames": 40,
+      "interruptions": 86,
+      "expected_interruptions": 2,
+      "false_positives": 84,
+      "false_negatives": 0,
+      "false_positive_rate": 97.67441860465115,
+      "false_negative_rate": 0.0
+    },
+    {
+      "scenario": "background_music",
+      "duration_seconds": 10.0,
+      "total_frames": 312,
+      "speech_frames": 312,
+      "silence_frames": 0,
+      "interruptions": 104,
+      "expected_interruptions": 0,
+      "false_positives": 104,
+      "false_negatives": 0,
+      "false_positive_rate": 100.0,
+      "false_negative_rate": 0.0
+    },
+    {
+      "scenario": "keyboard_mouse",
+      "duration_seconds": 10.0,
+      "total_frames": 312,
+      "speech_frames": 0,
+      "silence_frames": 312,
+      "interruptions": 0,
+      "expected_interruptions": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0
+    },
+    {
+      "scenario": "environmental_noise",
+      "duration_seconds": 10.0,
+      "total_frames": 312,
+      "speech_frames": 0,
+      "silence_frames": 312,
+      "interruptions": 0,
+      "expected_interruptions": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0
+    },
+    {
+      "scenario": "microphone_echo",
+      "duration_seconds": 10.0,
+      "total_frames": 312,
+      "speech_frames": 0,
+      "silence_frames": 312,
+      "interruptions": 0,
+      "expected_interruptions": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0
+    },
+    {
+      "scenario": "silence",
+      "duration_seconds": 10.0,
+      "total_frames": 312,
+      "speech_frames": 0,
+      "silence_frames": 312,
+      "interruptions": 0,
+      "expected_interruptions": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0
+    },
+    {
+      "scenario": "different_volumes",
+      "duration_seconds": 25.0,
+      "total_frames": 780,
+      "speech_frames": 533,
+      "silence_frames": 247,
+      "interruptions": 158,
+      "expected_interruptions": 10,
+      "false_positives": 148,
+      "false_negatives": 0,
+      "false_positive_rate": 56.92307692307692,
+      "false_negative_rate": 0.0
+    },
+    {
+      "scenario": "rapid_interruptions",
+      "duration_seconds": 10.0,
+      "total_frames": 312,
+      "speech_frames": 304,
+      "silence_frames": 8,
+      "interruptions": 97,
+      "expected_interruptions": 5,
+      "false_positives": 92,
+      "false_negatives": 0,
+      "false_positive_rate": 94.84536082474226,
+      "false_negative_rate": 0.0
+    },
+    {
+      "scenario": "long_duration",
+      "duration_seconds": 30.0,
+      "total_frames": 937,
+      "speech_frames": 514,
+      "silence_frames": 423,
+      "interruptions": 144,
+      "expected_interruptions": 5,
+      "false_positives": 139,
+      "false_negatives": 0,
+      "false_positive_rate": 96.52777777777779,
+      "false_negative_rate": 0.0
+    }
+  ],
+  "summary": {
+    "vad_latency_ms": {
+      "mean": 0.20924524965812452,
+      "median": 0.17954999930225313,
+      "stdev": 0.40656305529483866,
+      "p95": 0.28870998648926616,
+      "p99": 0.39981501700822264,
+      "min": 0.09519996820017695,
+      "max": 7.004900020547211
+    },
+    "e2e_latency_ms": {
+      "mean": 106.88,
+      "median": 96.0,
+      "stdev": 24.711098060323803,
+      "p95": 160.0,
+      "p99": 192.63999999999987
+    },
+    "trigger_latency_ms": {
+      "mean": 0.23896999773569405,
+      "median": 0.11735002044588327,
+      "p95": 0.21906000620219854
+    },
+    "cancel_latency_ms": {
+      "mean": 0.000934000127017498,
+      "median": 0.0009500072337687016,
+      "p95": 0.0013549783034250138,
+      "p99": 0.002113986411131916
+    },
+    "false_rates": {
+      "total_false_positives": 631,
+      "total_false_negatives": 0,
+      "false_positive_rate_pct": 96.1890243902439,
+      "false_negative_rate_pct": 0.0
+    },
+    "resources": {
+      "cpu_avg": 48.61138059701493,
+      "cpu_max": 1795.2,
+      "memory_avg_mb": 95.45621501865672,
+      "memory_max_mb": 95.55078125,
+      "threads_avg": 41
+    }
+  }
+}

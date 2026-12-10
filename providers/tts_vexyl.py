@@ -116,12 +116,14 @@ async def _ws_synthesize(req: dict[str, Any], timeout: float = 25.0) -> dict[str
     headers = _headers()
     uri = ws_url()
     is_local = ("127.0.0.1" in uri) or ("localhost" in uri)
-    async with websockets.connect(
-        uri,
-        additional_headers=headers,
-        open_timeout=timeout,
-        proxy=None if is_local else True,
-    ) as ws:
+    connect_kwargs = {
+        "uri": uri,
+        "additional_headers": headers,
+        "open_timeout": timeout,
+    }
+    if not is_local:
+        connect_kwargs["proxy"] = True
+    async with websockets.connect(**connect_kwargs) as ws:
         await ws.send(json.dumps(req))
         raw = await asyncio.wait_for(ws.recv(), timeout=timeout)
         data = json.loads(raw)

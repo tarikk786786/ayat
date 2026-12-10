@@ -620,6 +620,74 @@ def save_sidecar_first(enabled: bool) -> None:
     _patch_providers(sidecar_first=bool(enabled))
 
 
+# ── Barge-in configuration ────────────────────────────────────────────────────
+# Real-time voice interruption settings
+
+def _get_barge_in_cfg() -> dict:
+    """Get barge-in config from the nested barge_in key."""
+    return load_api_keys().get("barge_in", {})
+
+
+def get_barge_in_enabled() -> bool:
+    """Whether real-time barge-in (voice interruption) is enabled."""
+    return bool(_get_barge_in_cfg().get("enabled", True))
+
+
+def save_barge_in_enabled(enabled: bool) -> None:
+    cfg = _get_barge_in_cfg()
+    cfg["enabled"] = bool(enabled)
+    save_barge_in_config(cfg)
+
+
+def get_barge_in_threshold() -> float:
+    """VAD speech probability threshold for barge-in detection (0.0-1.0)."""
+    try:
+        return max(0.1, min(1.0, float(_get_barge_in_cfg().get("threshold", 0.5))))
+    except (TypeError, ValueError):
+        return 0.5
+
+
+def save_barge_in_threshold(value: float) -> None:
+    cfg = _get_barge_in_cfg()
+    cfg["threshold"] = float(value)
+    save_barge_in_config(cfg)
+
+
+def get_barge_in_min_frames() -> int:
+    """Minimum consecutive speech frames required to trigger barge-in."""
+    try:
+        return max(1, min(20, int(_get_barge_in_cfg().get("min_frames", 3))))
+    except (TypeError, ValueError):
+        return 3
+
+
+def save_barge_in_min_frames(value: int) -> None:
+    cfg = _get_barge_in_cfg()
+    cfg["min_frames"] = int(value)
+    save_barge_in_config(cfg)
+
+
+def get_barge_in_config() -> dict:
+    """Get all barge-in configuration as a dict."""
+    return {
+        "enabled": get_barge_in_enabled(),
+        "threshold": get_barge_in_threshold(),
+        "min_frames": get_barge_in_min_frames(),
+    }
+
+
+@_locked
+def save_barge_in_config(values: dict) -> None:
+    """Save barge-in configuration from a dict."""
+    ensure_config_dir()
+    data = _read_for_write()
+    cur = data.get("barge_in")
+    cur = dict(cur) if isinstance(cur, dict) else {}
+    cur.update(values or {})
+    data["barge_in"] = cur
+    _write_config(data)
+
+
 @_locked
 def save_providers(mode: str = None, pipeline: dict = None, creds: dict = None,
                    sidecar: str = None, sidecar_first: bool = None,
