@@ -104,3 +104,14 @@ Append below. Never report a check as passing unless its output was observed.
 
 
 - Follow-up hardening: cooperative cancellation now also stops an active MediaRecorder, releases microphone tracks, closes the capture AudioContext, cancels the VAD animation loop, and suppresses stale microphone permission/setup errors. This closes a capture-resource leak during interrupt/restart.
+
+
+### 2026-12-11 — CI cancellation-test dependency repair
+- Agent/tool: ChatGPT GitHub repository repair
+- Branch: `fix/ayat-mainline-stabilization-20261209`
+- PR: [#6](https://github.com/tarikk786786/ayat/pull/6) (draft; not merged)
+- Root cause: the Python CI job executed `tools/test_conversation_cancellation.py`, which imports `core.desktop_services`; that module imports `httpx`. The project already declares `httpx>=0.27,<1` in `requirements.txt`, but the lightweight CI job did not install it, causing `ModuleNotFoundError: No module named 'httpx'`.
+- Change: added a minimal CI installation step for the already-declared `httpx` dependency before import-level tests. No application runtime code or dependency versions were changed.
+- Verification: prior failed run #124 showed Python compile and Hinglish/Urdu language-contract tests passed, frontend typecheck/build passed, and the cancellation test failed only at the missing `httpx` import. The repaired workflow has been pushed; its new CI result is pending/not yet observed.
+- Not run: Windows microphone/speaker tests, browser E2E, full runtime integration.
+- Next action: inspect the new workflow run. If another missing dependency or assertion fails, fix the actual cause and rerun; do not mark this PR ready until all required checks pass.
