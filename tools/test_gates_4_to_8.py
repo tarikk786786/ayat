@@ -62,8 +62,11 @@ def test_gate7_deterministic_provider_failover_and_voice():
     # Voice diagnostics & female identity check
     vd = voice_diagnostics()
     assert "audio_devices" in vd and "catalog" in vd and "vexyl_tts" in vd and "stt_engines" in vd
-    r = route_voice("Namaste Tarik", preferred_id="vexyl_divya")
-    assert r["voice_id"] == "Divya"
+    # Hinglish sample (contract: Hinglish/Urdu only) must route to the
+    # preferred female Hinglish voice. The previous input "Namaste Tarik"
+    # is detected as Indian English and correctly rejected as unsupported.
+    r = route_voice("Namaste Tarik, kaise ho?", preferred_id="vexyl_divya")
+    assert r["voice_id"] == "Divya", r
 
     from core.permission_broker import check_access, get_broker_inventory, set_permission_state
     inv = get_broker_inventory()
