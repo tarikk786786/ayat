@@ -5,6 +5,12 @@ from threading import Lock
 from pathlib import Path
 import sys
 
+try:
+    from core.paths import configure_console as _configure_console
+    _configure_console()
+except Exception:
+    pass
+
 
 def get_base_dir() -> Path:
     from core.paths import data_dir

@@ -33,7 +33,9 @@ def main() -> None:
     if str(base_dir) not in sys.path:
         sys.path.insert(0, str(base_dir))
 
-    from core.paths import data_dir, ensure_data_dirs
+    from core.paths import configure_console, data_dir, ensure_data_dirs
+
+    configure_console()
 
     data_root = ensure_data_dirs()
 

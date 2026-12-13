@@ -22,6 +22,23 @@ from pathlib import Path
 APP_ID = "AYAT"
 LEGACY_APP_IDS: tuple[str, ...] = ("Jarvis",)
 
+
+def configure_console() -> None:
+    """Make stdout/stderr survive non-UTF-8 Windows code pages (cp1252 etc.).
+
+    Emoji status prints are used all over AYAT; on a legacy console code page
+    they raise UnicodeEncodeError and can kill a session mid-loop. Mirrors the
+    guard already in main.py so every entrypoint (launcher, dashboard,
+    tools/tests importing core.paths) gets the same protection. Never fatal.
+    """
+    for _stream in ("stdout", "stderr"):
+        try:
+            _s = getattr(sys, _stream, None)
+            if _s is not None and hasattr(_s, "reconfigure"):
+                _s.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 _SOURCE_ROOT = Path(__file__).resolve().parent.parent
 
 
