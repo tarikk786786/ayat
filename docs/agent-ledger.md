@@ -163,3 +163,20 @@ Append below. Never report a check as passing unless its output was observed.
   - Upgraded `core/ayat_store.py` (`validate_backup()`, `restore_backup()` with `.pre_restore.bak` rollback, `prune_backups()`), exposed authenticated `/api/ops/*` routes in `core/ayat_intelligence.py`, added `scripts/setup_windows.ps1` and `.github/workflows/ayat-release.yml`, and updated `.github/workflows/ayat-quality.yml`.
   - Created/updated Prompt 5 docs (`INSTALLATION.md`, `WINDOWS_SETUP.md`, `DEPLOYMENT.md`, `PORTABLE_ARCHITECTURE.md`, `DATABASE_BACKUP.md`, `UPDATE_AND_ROLLBACK.md`, `OPERATIONS.md`, `TROUBLESHOOTING.md`, `RELEASE_PROCESS.md`) and `tools/test_prompt5_production.py`.
 - Verification: `tools/test_prompt5_production.py`, `tools/test_prompt4_workflows.py`, `tools/test_runtime_unification.py`, `tools/test_desktop_startup.py`, `tools/test_self_engineering_and_research.py`, and `tools/verify_push_ready.py` all passed cleanly after the final commit.
+
+
+## 2026-12-14 — Master Unification Phase 0–1: audit, Qt-primary decision, API contracts
+
+- Agent/tool: Claude Code (Sonnet 5)
+- Branch: `feat/ayat-master-unification-20261214` (base `86d1f6a` on `integration/ayat-mark-lviii-jarvis`; Phase 0 commits `5239748`, `692affa`)
+- Goal: Unify old AYAT (`tarikk786786/ayat`), new AYAT-by-Google, and Mark-LVIII into the destination repo per master directive; establish evidence baseline before code changes.
+- Summary:
+  - Phase 0 audits (3 parallel read-only agents): Mark-LVIII has 3 brain stacks + 3 frontends; old AYAT unique value = ONNX Silero barge-in with 96.2% synthetic FP (port improved, default OFF, ADR-005); AYAT-by-google holds original 92 phases in `phases92.ts`, broke Hinglish/Urdu contract, unlicensed.
+  - Fixed baseline gate FAIL: cp1252 `UnicodeEncodeError` from emoji prints (145 sites/17 files). Added `core/paths.py:configure_console()` (utf-8/replace), wired into `ayat_launcher.py` + `memory/memory_manager.py`. Suite 18/18 PASS under default cp1252.
+  - Docs added: `docs/AYAT_CURRENT_STATE_AUDIT.md`, `AYAT_CAPABILITY_INVENTORY.md`, `AYAT_MERGE_MATRIX.md`, `AYAT_ARCHITECTURE_DECISIONS.md` (ADR-001..011), `AYAT_TECHNOLOGY_RESEARCH.md`, `AYAT_TOOL_SELECTION.md`, `AYAT_LICENSE_AUDIT.md`, `AYAT_RESOURCE_BENCHMARK_PLAN.md`, `AYAT_92_CAPABILITY_ROADMAP.md` (92/92 recovered, none DONE without evidence), `AYAT_EXECUTION_STATE.md`, `AYAT_API_CONTRACTS.md` (Phase 1: single `chat_turn` entry, modes behind it, routing/tool/memory/event/voice contracts grounded in existing signatures).
+  - ADR-004 DECIDED by user 2026-12-14: **Qt primary** shell, `/os/` secondary, command-center stub dropped. Packaging alignment still pending (EXE currently dashboard-only).
+  - Doc honesty fixes: `CAPABILITY_MATRIX.md` barge-in row → cooperative-cancel implemented / full-duplex partial; memory row → TF-IDF truth. `REQUIREMENTS_LEDGER.md` R6 clarified (layers = hit sources, not embeddings).
+- Changed paths: `core/paths.py`, `memory/memory_manager.py`, `ayat_launcher.py`, `CAPABILITY_MATRIX.md`, `REQUIREMENTS_LEDGER.md`, `docs/AYAT_*.md` (11 new), `docs/agent-ledger.md`.
+- Tests: `tools/verify_push_ready.py` PASS/READY @ `5239748` (secret scan, compileall, suite 18/18, vite build); `tools/test_desktop_startup.py` PASS (RSS 109.56 MB). Live mic/voice E2E: NOT RUN. Full gate re-run for this entry: see commit following this ledger update.
+- Known gaps / blockers: license (CC BY-NC 4.0 vs unlicensed AYAT-by-google — no cross-repo code copying); canonical-remote conflict (AGENTS.md says `tarikk786786/ayat` canonical, directive says Mark-LVIII destination — confirm before push); EXE Qt-packaging alignment; quiet-machine resource baseline pending.
+- Next action: Phase 2 brain-collapse step 1 (no behavior change) + Phase 4 Silero ONNX port prep per ADR-005; confirm push target with user.

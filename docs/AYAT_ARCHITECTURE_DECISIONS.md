@@ -34,15 +34,18 @@ memory, tool, and cancellation semantics.
 Do not claim unified until `test_runtime_unification.py` + suite pass on
 the collapsed path.
 
-## ADR-004: Exactly one primary shell
+## ADR-004: Exactly one primary shell — Qt primary (DECIDED 2026-12-14)
 
-**Decision:** PyQt6 HUD (`gui/`) remains the desktop shell; `/os/` web is
-the dashboard/companion surface served by the same backend. The
+**Decision:** PyQt6 HUD (`gui/`) is the primary desktop shell; `/os/` web is
+the secondary dashboard/companion surface served by the same backend. The
 `command-center/` Tauri stub is dropped (not a third frontend).
 **Why:** EXE currently bypasses Qt (dashboard-only) while `main.py`
-launches Qt — pick Qt-primary + web-secondary and align `AYAT.spec`
-accordingly, or explicitly reverse. One shell must win before Phase 7.
-**Status:** Proposed; needs user confirmation (affects packaging).
+launches Qt — one shell must win before Phase 7.
+**Decided by:** user, 2026-12-14 ("Qt primary").
+**Consequences:** `AYAT.spec` / packaging must be aligned so the shipped EXE
+launches the Qt HUD (with dashboard as embedded/secondary server), and the
+EXE smoke test must cover the Qt path. Until packaging is aligned, the EXE
+still opens the web UI — do not claim Qt-primary packaging as done.
 
 ## ADR-005: Barge-in ported improved, default OFF
 
