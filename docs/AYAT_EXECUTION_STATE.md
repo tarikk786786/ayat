@@ -38,10 +38,16 @@ scratch `_research/ayat-old` (tarikk786786/ayat @ `5593eb8` lineage),
 
 1. **License** (ADR-002): Mark = CC BY-NC 4.0; AYAT-by-google = unlicensed.
    Confirm/relicense before cross-repo code moves or commercial release.
-2. **Primary shell** (ADR-004): Qt HUD vs `/os/` web vs drop command-center
-   stub — affects `AYAT.spec`/EXE. Proposed: Qt primary, web secondary.
-3. **Push permission**: branch is `tarikk786786`-local; `origin` is
-   `FatihMakes/Mark-LVIII`. Verify write access/fork before pushing.
+2. **Primary shell** (ADR-004): **DECIDED 2026-12-14 — Qt primary**, `/os/`
+   secondary, command-center stub dropped. Remaining: align `AYAT.spec`
+   packaging + EXE smoke on the Qt path (Phase 7/10).
+3. **Push permission / canonical remote — CONFLICT TO RESOLVE:** repo
+   `AGENTS.md` names `tarikk786786/ayat` canonical (`main`) with
+   `FatihMakes/Mark-LVIII` as upstream base, while the master directive
+   names Mark-LVIII the final destination. Confirm which remote/branch
+   receives this work before pushing; verify write access either way.
+   Open PRs checked 2026-12-14: ayat #6 (draft), #5, #2 — none overlaps
+   this branch's files (docs + console guard).
 4. **Provider keys** for live voice tests (Gemini required; Sarvam/Azure
    optional) — present locally in gitignored `.env`/`api_keys.json`, not
    inspected by audit.
