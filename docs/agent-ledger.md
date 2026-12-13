@@ -180,3 +180,14 @@ Append below. Never report a check as passing unless its output was observed.
 - Tests: `tools/verify_push_ready.py` PASS/READY @ `5239748` (secret scan, compileall, suite 18/18, vite build); `tools/test_desktop_startup.py` PASS (RSS 109.56 MB). Live mic/voice E2E: NOT RUN. Full gate re-run for this entry: see commit following this ledger update.
 - Known gaps / blockers: license (CC BY-NC 4.0 vs unlicensed AYAT-by-google — no cross-repo code copying); canonical-remote conflict (AGENTS.md says `tarikk786786/ayat` canonical, directive says Mark-LVIII destination — confirm before push); EXE Qt-packaging alignment; quiet-machine resource baseline pending.
 - Next action: Phase 2 brain-collapse step 1 (no behavior change) + Phase 4 Silero ONNX port prep per ADR-005; confirm push target with user.
+
+
+## 2026-12-14 — PR #7 conflict resolution: merge ayat/main into feat/ayat-master-unification-20261214
+
+- Agent/tool: Claude Code (Sonnet 5)
+- Branch: `feat/ayat-master-unification-20261214`; PR: https://github.com/tarikk786786/ayat/pull/7
+- Base: `3c52bfa`; ours `54dcf8d` (Mark-LVIII lineage), theirs `ayat/main` `5e48146` (52 commits).
+- Resolution policy (docs/AYAT_MERGE_MATRIX.md): ours where Mark ahead (38 files incl. brain_orchestrator 560L vs 232L, memory_facade 618L vs 224L, dashboard/server.py 3553L vs 2474L, requirements keeps fastmcp/defusedxml/mcp<3); theirs-only additions kept (providers/vad_silero.py, tools/test_barge_in_performance.py, gui barge-in panel, memory/config_manager barge-in cfg, readme/architecture updates).
+- Barge-in transplant into our main.py per ADR-005 (their inline duplicate removed; single owner = providers/vad_silero.SileroVAD + new sync process_pcm/reset_state): median smoothing n=6, threshold 0.65, min_frames 5, EchoGuard dual-gate, VAD reset on TTS start + after interrupt, **default OFF** (recorded-audio FP validation still pending).
+- Junk dropped per merge matrix: 4/5 benchmark JSONs (latest → reports/), memory/tasks/t12*.json dumps (+ gitignore), stale dashboard assets, skills/.history.
+- Tests on merged tree: tools/verify_push_ready.py PASS/READY (suite 18/18, vite build); tools/test_desktop_startup.py PASS (RSS 110.16 MB); test_voice_pipeline 20/20 PASS; test_voice_always_listening 5/5 PASS (real HW mic/speakers detected, honest-no-hi-IN-sapi); test_voice_language_contract 3/3 OK; tools/test_barge_in_performance.py reports NOT PRODUCTION READY (synthetic FP > 5%) — expected, barge-in remains OFF. Live barge-in mic E2E: NOT RUN.

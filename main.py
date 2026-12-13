@@ -86,6 +86,7 @@ from memory.config_manager     import (
     get_brief_enabled, get_media_resolution, get_proactive_audio_enabled,
     get_push_to_talk_enabled, get_thinking_enabled, get_turn_tuning, get_voice,
     get_wake_word_enabled, save_wake_word_enabled,    get_input_device, get_output_device,
+    get_barge_in_enabled, get_barge_in_threshold, get_barge_in_min_frames,
 )
 from core                     import gemini as _gemini
 from core.plugin_loader        import discover_plugins
@@ -94,6 +95,7 @@ from core                      import confirm as confirm_gate
 from core                      import audio_devices
 from core.action_loader        import discover_actions
 from core.echo                 import EchoGuard
+from providers.vad_silero      import SileroVAD as _SileroVAD
 from core.viseme               import VisemeStream
 from core.wake_word            import (
     WakeWordDetector, is_ready as wake_is_ready, install_and_download as wake_install,
@@ -639,6 +641,17 @@ class JarvisLive:
         self._ptt                  = None    # core.hotkey.PushToTalk
         self._out_level            = 0.0     # level of the audio being played right now
         self._echo                 = EchoGuard()
+        # ── Barge-in (ADR-005): default OFF until recorded-audio FP validation.
+        # Median smoothing n=6, threshold 0.65, min 5 consecutive frames,
+        # EchoGuard dual-gate. One VAD owner: providers/vad_silero.py.
+        self._barge_in_vad         = None
+        self._barge_in_loading     = False
+        self._barge_in_enabled     = get_barge_in_enabled()
+        self._barge_in_threshold   = get_barge_in_threshold()
+        self._barge_in_min_frames  = get_barge_in_min_frames()
+        self._barge_in_speech_frames = 0
+        self._barge_in_smoothing_n = 6
+        self._barge_in_probs       = []
         # `stream.write()` returns when the buffer accepts the audio, not when the
         # speaker has finished with it, so sound is still in the room after the
         # speaking flag drops. Streaming the microphone during that gap is how an
@@ -1284,6 +1297,7 @@ class JarvisLive:
             # tail expires. What the guard learned about the room always stays.
             self._out_level = 0.0
         if value:
+            self._reset_barge_in_vad()  # TTS must not corrupt VAD state (ADR-005)
             self.ui.set_state("SPEAKING")
         elif not self.ui.muted:
             self.ui.set_state("LISTENING")
@@ -1383,6 +1397,54 @@ class JarvisLive:
             except Exception:
                 pass
         self.ui.write_log("SYS: Interrupted — listening...")
+        self._reset_barge_in_vad()
+
+    # ── Barge-in helpers (ADR-005) ───────────────────────────────────────────
+    def _reset_barge_in_vad(self) -> None:
+        self._barge_in_speech_frames = 0
+        self._barge_in_probs.clear()
+        if self._barge_in_vad is not None:
+            try:
+                self._barge_in_vad.reset_state()
+            except Exception:
+                pass
+
+    async def _load_barge_in_vad(self) -> None:
+        """Lazy-load Silero VAD off the audio thread; failure stays disabled."""
+        try:
+            vad = _SileroVAD({"log": lambda m: self.ui.write_log(str(m))})
+            await asyncio.to_thread(vad.process_pcm, b"\x00" * 1024, SEND_SAMPLE_RATE)
+            self._barge_in_vad = vad
+            self.ui.write_log("SYS: Barge-in VAD loaded")
+        except Exception as e:
+            self.ui.write_log(f"SYS: Barge-in VAD unavailable: {e}")
+            self._barge_in_enabled = False
+        finally:
+            self._barge_in_loading = False
+
+    def _barge_in_frame(self, indata) -> bool:
+        """One mic frame while speaking. True only when VAD (median-smoothed)
+        AND EchoGuard both agree it is user speech. Callback-thread safe:
+        never blocks on model load — schedules it once and returns False."""
+        import statistics
+        if self._barge_in_vad is None:
+            if self._loop and not self._barge_in_loading:
+                self._barge_in_loading = True
+                asyncio.run_coroutine_threadsafe(self._load_barge_in_vad(), self._loop)
+            return False
+        prob = self._barge_in_vad.process_pcm(bytes(indata[:1024]), SEND_SAMPLE_RATE)
+        self._barge_in_probs.append(prob)
+        if len(self._barge_in_probs) > self._barge_in_smoothing_n:
+            self._barge_in_probs.pop(0)
+        if statistics.median(self._barge_in_probs) < self._barge_in_threshold:
+            return False
+        mic_level = _pcm_level(indata)
+        if not self._echo._hist or mic_level < 0.06:
+            return False
+        try:
+            return bool(self._echo.is_user_speech(indata, SEND_SAMPLE_RATE, mic_level))
+        except Exception:
+            return False
 
     def speak(self, text: str):
         if not self._loop or not self.session:
@@ -1875,14 +1937,26 @@ class JarvisLive:
             # the echo of what we are playing right now", sustained long enough
             # that a cough or a keystroke cannot trigger it.
             if jarvis_speaking:
-                # Nothing is streamed while JARVIS talks.
-                #
-                # Interrupting by voice used to live here: `EchoGuard` can pick a
-                # user out from under our own echo, and `core/echo.py` still does
-                # that for the tail below. Re-enabling is small — classify each
-                # block here and call interrupt() after `required_blocks` of
-                # agreement — but it depends on the listener's room, so it stays
-                # out until it can be tried on real hardware.
+                # Nothing is streamed while JARVIS talks. Barge-in (opt-in,
+                # ADR-005): monitor the mic locally; interrupt only when
+                # median-smoothed Silero VAD AND EchoGuard agree for
+                # `min_frames` consecutive frames. Any error here must never
+                # disturb the audio callback.
+                if self._barge_in_enabled:
+                    try:
+                        if self._barge_in_frame(indata):
+                            self._barge_in_speech_frames += 1
+                        else:
+                            self._barge_in_speech_frames = 0
+                        if self._barge_in_speech_frames >= self._barge_in_min_frames:
+                            self._barge_in_speech_frames = 0
+                            self._barge_in_probs.clear()
+                            print("[BARGE-IN] user speech detected during playback")
+                            if self._loop:
+                                asyncio.run_coroutine_threadsafe(
+                                    self.interrupt(), self._loop)
+                    except Exception:
+                        pass
                 return
 
             # ── Echo tail ────────────────────────────────────────────────────

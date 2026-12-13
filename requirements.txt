@@ -63,6 +63,11 @@ defusedxml>=0.7.1
 # gateway (`core/mcp/gateway.py`) and external MCP client manager (`core/mcp/client_manager.py`).
 fastmcp>=4.2,<5
 mcp>=1.9,<3
+# Silero VAD (barge-in, ADR-005): ONNX provider + on-demand model download.
+# Model (~2 MB, onnx-community/silero-vad, MIT) downloads lazily on first
+# barge-in use — never at import/startup. Barge-in defaults OFF.
+onnxruntime>=1.17,<2
+huggingface_hub>=0.23,<1
 
 # ── Plugin extras ─────────────────────────────────────────────────────────────
 # Plugins are downloaded one file at a time from the community, so their

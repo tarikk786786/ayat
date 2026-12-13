@@ -273,6 +273,17 @@ class STT(Protocol):
                          language: str = "") -> str: ...
 
 
+class VAD(Protocol):
+    """Voice activity detection — audio in, speech probability out.
+
+    Returns a float [0, 1] per frame indicating speech probability.
+    Used for turn-end detection and barge-in."""
+
+    caps: dict
+
+    async def stream_vad(self, pcm_stream: AsyncIterator[bytes], sample_rate: int = 16000) -> AsyncIterator[float]: ...
+
+
 class TTS(Protocol):
     """Text in, 24 kHz mono PCM out — the rate `_play_audio` already opens the
     speaker at, so nothing downstream has to resample.
@@ -308,7 +319,7 @@ class TTS(Protocol):
 #         "caps":     {"tools": True, "tool_format": "openai", "max_tools": 12},
 #         "factory":  _make,                 # called ONCE, lazily, on first use
 #     }
-_KINDS = ("llm", "stt", "tts", "engine")
+_KINDS = ("llm", "stt", "tts", "vad", "engine")
 _REQUIRED_KEYS = ("id", "kind", "label", "factory")
 
 

@@ -106,7 +106,8 @@ class ProvidersOverlay(_HudOverlay):
         from memory.config_manager import (get_coding_provider, get_pipeline,
                                            get_provider_config,
                                            get_provider_mode, get_sidecar_first,
-                                           get_sidecar_provider)
+                                           get_sidecar_provider,
+                                           get_barge_in_config, save_barge_in_config)
         from providers import registry
 
         self._registry = registry
@@ -616,6 +617,8 @@ class ProvidersOverlay(_HudOverlay):
 
         self._body_lay.addWidget(self._sidecar_box_widget())
         self._body_lay.addWidget(self._coding_box_widget())
+        if self._mode == "pipeline":
+            self._body_lay.addWidget(self._barge_in_box_widget())
         self._body_lay.addStretch(1)
         self._update_footer()
 
@@ -925,6 +928,73 @@ class ProvidersOverlay(_HudOverlay):
         else:
             self._fields_into(lay, "llm", sid)
         return w
+
+    def _barge_in_box_widget(self) -> QWidget:
+        """Barge-in (real-time voice interruption) configuration."""
+        from memory.config_manager import get_barge_in_config
+        cfg = get_barge_in_config()
+
+        head = self._label("🗣  BARGE-IN (VOICE INTERRUPTION)", 9, C.PRI, bold=True)
+        w, lay = self._box([head])
+        lay.addWidget(self._label(
+            "While AYAT is speaking, listen for your voice and interrupt "
+            "immediately — like a real conversation. Uses Silero VAD (local, "
+            "CPU-only, MIT-licensed) combined with echo cancellation.",
+            7, C.TEXT_DIM))
+
+        # Enabled checkbox
+        self._barge_enabled_combo = self._combo()
+        self._barge_enabled_combo.addItem("Enabled  —  interrupt when I speak", "1")
+        self._barge_enabled_combo.addItem("Disabled  —  wait for AYAT to finish", "0")
+        self._barge_enabled_combo.setCurrentIndex(1 if not cfg.get("enabled", True) else 0)
+        self._barge_enabled_combo.currentIndexChanged.connect(self._barge_in_changed)
+        lay.addWidget(self._label("Barge-in", 7, C.TEXT_DIM))
+        lay.addWidget(self._barge_enabled_combo)
+
+        # Threshold slider
+        self._barge_threshold_slider = QSlider(Qt.Orientation.Horizontal)
+        self._barge_threshold_slider.setRange(10, 90)  # 0.10 to 0.90
+        threshold_val = int(cfg.get("threshold", 0.5) * 100)
+        self._barge_threshold_slider.setValue(max(10, min(90, threshold_val)))
+        self._barge_threshold_label = self._label(
+            f"VAD Threshold: {threshold_val / 100:.2f}  —  "
+            "Speech probability above this counts as your voice", 7, C.TEXT_DIM)
+        self._barge_threshold_slider.valueChanged.connect(
+            lambda v: self._barge_threshold_label.setText(
+                f"VAD Threshold: {v / 100:.2f}  —  "
+                "Speech probability above this counts as your voice"))
+        self._barge_threshold_slider.valueChanged.connect(self._barge_in_changed)
+        lay.addWidget(self._barge_threshold_label)
+        lay.addWidget(self._barge_threshold_slider)
+
+        # Min frames slider
+        self._barge_min_frames_slider = QSlider(Qt.Orientation.Horizontal)
+        self._barge_min_frames_slider.setRange(1, 10)
+        self._barge_min_frames_slider.setValue(cfg.get("min_frames", 3))
+        self._barge_min_frames_label = self._label(
+            f"Min Consecutive Frames: {cfg.get('min_frames', 3)}  —  "
+            "How many 32ms frames must agree before interrupting", 7, C.TEXT_DIM)
+        self._barge_min_frames_slider.valueChanged.connect(
+            lambda v: self._barge_min_frames_label.setText(
+                f"Min Consecutive Frames: {v}  —  "
+                "How many 32ms frames must agree before interrupting"))
+        self._barge_min_frames_slider.valueChanged.connect(self._barge_in_changed)
+        lay.addWidget(self._barge_min_frames_label)
+        lay.addWidget(self._barge_min_frames_slider)
+
+        return w
+
+    def _barge_in_changed(self) -> None:
+        """Save barge-in settings."""
+        enabled = self._barge_enabled_combo.currentData() == "1"
+        threshold = self._barge_threshold_slider.value() / 100.0
+        min_frames = self._barge_min_frames_slider.value()
+
+        save_barge_in_config({
+            "enabled": enabled,
+            "threshold": threshold,
+            "min_frames": min_frames,
+        })
 
     def _sidecar_changed(self, _ix) -> None:
         sid = self._sidecar_combo.currentData() or ""

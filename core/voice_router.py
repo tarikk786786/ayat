@@ -34,7 +34,7 @@ VOICE_CATALOG: tuple[VoiceProfile, ...] = (
     VoiceProfile("swara", "Microsoft Azure Neural TTS", "hi-IN-SwaraNeural", ("Hindi", "Indian English"), False, False, "Alternative Hindi neural female voice"),
     VoiceProfile("aoede", "Gemini Live Native Audio", "Aoede", ("English", "Hindi", "Hinglish", "Urdu"), True, False, "Real-time streaming voice when Gemini Live is active"),
     VoiceProfile("indicf5", "AI4Bharat IndicF5", "indicf5", ("Hindi", "Bengali", "Odia"), False, True, "Offline MIT-licensed Indian TTS (does NOT support Urdu)"),
-    VoiceProfile("piper_ur", "Piper TTS", "ur-female-armanmunir / aegis", ("Urdu",), True, True, "Offline Urdu female fallback (verify per-voice licence)"),
+    VoiceProfile("piper_ur", "Piper TTS", "ur_PK-aegis_female-medium", ("Urdu",), True, True, "Offline Urdu female fallback (official MIT-licensed Piper voice)"),
 )
 
 _DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")

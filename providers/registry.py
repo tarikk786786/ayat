@@ -36,6 +36,7 @@ _MODULES: dict[str, tuple[str, ...]] = {
     "llm": ("llm_openai",),
     "stt": ("stt_whisper",),
     "tts": ("tts_piper", "tts_system", "tts_elevenlabs"),
+    "vad": ("vad_silero",),
     "engine": ("engine_pipeline",),
 }
 

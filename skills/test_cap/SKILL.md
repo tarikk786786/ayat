@@ -1,4 +1,4 @@
-# test_cap (v1.0.1)
+# test_cap (v1.0.3)
 
 **Category:** Adapted:mcp_server
 **Purpose:** Safe adapted tool
