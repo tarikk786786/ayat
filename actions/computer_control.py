@@ -566,20 +566,58 @@ def computer_control(
         print(f"[ComputerControl] {action}")
 
     print(f"[ComputerControl] ▶ {action}  {params}")
+    t0 = time.monotonic()
+    approval_state = "allowed"
+    try:
+        from core import event_bus, permission_broker
+        acc = permission_broker.check_access("computer_control")
+        approval_state = str(acc.get("state") or "prompt")
+        if approval_state == "denied" and action not in ("screenshot", "copy", "wait", "user_data", "random_data"):
+            event_bus.publish(
+                "computer_use.blocked",
+                "computer_control",
+                {"action": action, "reason": "PERMISSION_DENIED"},
+                action=action,
+                status="BLOCKED",
+                approval_state="denied",
+                summary=f"Blocked computer_control action={action} by permission_broker",
+            )
+            return f"computer_control '{action}' blocked: permission denied in permission_broker."
+    except Exception:
+        pass
+
+    def _emit_audit(status_val: str, res_text: str, err: str = "") -> str:
+        try:
+            from core import event_bus
+            dur = (time.monotonic() - t0) * 1000.0
+            event_bus.publish(
+                f"computer_use.{action}",
+                "computer_control",
+                {"action": action},
+                action=action,
+                status=status_val,
+                duration_ms=dur,
+                approval_state=approval_state,
+                error=err[:240],
+                summary=str(res_text)[:240],
+            )
+        except Exception:
+            pass
+        return res_text
 
     try:
 
         if action == "type":
-            return _type(params.get("text", ""))
+            return _emit_audit("COMPLETED", _type(params.get("text", "")))
 
         if action == "smart_type":
-            return _smart_type(
+            return _emit_audit("COMPLETED", _smart_type(
                 params.get("text", ""),
                 clear_first=params.get("clear_first", True),
-            )
+            ))
 
         if action in ("click", "left_click"):
-            return _click(params.get("x"), params.get("y"), "left", 1)
+            return _emit_audit("COMPLETED", _click(params.get("x"), params.get("y"), "left", 1))
 
         if action == "double_click":
             return _click(params.get("x"), params.get("y"), "left", 2)
@@ -617,7 +655,7 @@ def computer_control(
             return _clipboard_paste(params.get("text", ""))
 
         if action == "screenshot":
-            return _screenshot(params.get("path"))
+            return _emit_audit("COMPLETED", _screenshot(params.get("path")))
 
         if action == "screen_find":
             coords = _screen_find(params.get("description", ""))
@@ -645,10 +683,10 @@ def computer_control(
             return _focus_window(params.get("title", ""))
 
         if action in ("close_app", "close_application", "quit_app"):
-            return _close_app(
+            return _emit_audit("COMPLETED", _close_app(
                 params.get("app_name") or params.get("text") or "",
                 confirmed_index=params.get("confirmed"),
-            )
+            ))
 
         if action == "random_data":
             dt     = params.get("type", "name")
@@ -669,7 +707,7 @@ def computer_control(
 
     except Exception as e:
         print(f"[ComputerControl] ❌ {action}: {e}")
-        return f"computer_control '{action}' failed: {e}"
+        return _emit_audit("FAILED", f"computer_control '{action}' failed: {e}", err=str(e))
 
 
 # ── Tool declaration (auto-discovered by core/action_loader.py) ──────────────

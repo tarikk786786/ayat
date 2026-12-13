@@ -138,8 +138,8 @@ def test_playwright_backend_intel_and_avatar():
         page.evaluate(f"sessionStorage.setItem('jarvis_token', '{tok}')")
         page.reload(wait_until="networkidle")
 
-        # Verify 3D Avatar Hijab / Outfit / Salaam-Namaste gesture controls
-        page.get_by_role("button", name="3D Avatar", exact=True).wait_for(state="visible", timeout=3000)
+        # Verify 3D Avatar Hijab / Outfit / Salaam-Namaste gesture controls (switch from Particle Orb default)
+        page.get_by_role("button", name="3D Avatar", exact=True).click()
         page.get_by_role("button", name="Hijab: On", exact=True).click()
         page.get_by_role("button", name="Hijab: Off", exact=True).wait_for(state="visible", timeout=2000)
         page.get_by_role("button", name="Gesture: salaam", exact=True).click()

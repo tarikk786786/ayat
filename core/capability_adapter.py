@@ -237,6 +237,32 @@ def rollback_capability(cap_id: str) -> dict[str, Any]:
     return {"ok": True, "cap_id": cap_id, "version": ver, "status": st}
 
 
+def run_capability_sandbox_test(cap_id: str) -> dict[str, Any]:
+    """Validate an adapted capability's adapter JSON without executing untrusted code."""
+    _ensure_tables()
+    conn = sqlite3.connect(DB_PATH)
+    row = conn.execute("SELECT adapter_path, name FROM capability_registry WHERE cap_id=?", (cap_id,)).fetchone()
+    if not row:
+        conn.close()
+        return {"ok": False, "status": "failed", "error": "Capability not found"}
+    ap = Path(row[0] or "")
+    ok = ap.exists()
+    if ok:
+        try:
+            data = json.loads(ap.read_text(encoding="utf-8"))
+            ok = bool(data.get("skill_id") and data.get("version"))
+        except Exception:
+            ok = False
+    new_status = "running" if ok else "failed"
+    conn.execute("UPDATE capability_registry SET status=?, updated_at=? WHERE cap_id=?", (new_status, time.strftime("%Y-%m-%dT%H:%M:%S"), cap_id))
+    conn.commit()
+    conn.close()
+    _log(cap_id, "sandbox_test", "OK" if ok else "ERROR", f"status={new_status}")
+    from core.event_bus import publish
+    publish("ayat.capability.tested", "capability_adapter", {"cap_id": cap_id, "status": new_status})
+    return {"ok": ok, "cap_id": cap_id, "status": new_status}
+
+
 def get_capability_center_state() -> dict[str, Any]:
     _ensure_tables()
     conn = sqlite3.connect(DB_PATH)

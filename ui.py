@@ -255,6 +255,10 @@ class JarvisUI:
     def set_state(self, state: str):
         self._win._state_sig.emit(state)
 
+    def set_web_os_url(self, url: str) -> None:
+        """Thread-safe: publish the local dashboard / Web OS base URL to the desktop HUD."""
+        self._win._web_os_sig.emit(str(url or ""))
+
     def write_log(self, text: str):
         self._win._log_sig.emit(text)
 

@@ -1,0 +1,39 @@
+name: AYAT CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-and-skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install fastapi uvicorn httpx starlette psutil websockets
+      - name: Validate workspace skills
+        run: python scripts/validate_skill_pack.py
+      - name: Run database migrations & gate checks
+        run: |
+          python core/migrations.py
+          python tools/test_gates_4_to_8.py
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Typecheck and build Vite UI
+        working-directory: dashboard/web
+        run: |
+          npm ci
+          npm run build

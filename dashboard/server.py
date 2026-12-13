@@ -17,11 +17,12 @@ import string
 import threading
 import time
 from pathlib import Path
+from typing import Annotated
 
 _DEPS_OK = False
 try:
     from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
-    from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
+    from fastapi.responses import HTMLResponse, JSONResponse, FileResponse, StreamingResponse
     import uvicorn
     _DEPS_OK = True
 except ImportError:
@@ -51,6 +52,10 @@ STATIC_DIR  = Path(__file__).parent / "static"
 PORT        = 8000      # HTTP, redirects to SECURE_PORT
 SECURE_PORT = 8001      # HTTPS, the dashboard itself
 MAX_UPLOAD_MB = 500
+
+# Cooperative cancellation for synchronous conversation workers.
+_CHAT_TURNS: dict[str, threading.Event] = {}
+_CHAT_TURNS_LOCK = threading.Lock()
 
 
 def _make_uploads_dir() -> Path:
@@ -501,10 +506,11 @@ def _ensure_network_access(*ports: int) -> None:
     try:  # ufw
         r = subprocess.run(["ufw", "status"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
         if "active" in r.stdout.lower():
-            if _privileged(["ufw", "allow", f"{port}/tcp"]):
-                print(f"[Dashboard] ufw: port {port} allowed.")
-            else:
-                print(f"[Dashboard] Run manually:  sudo ufw allow {port}/tcp")
+            for port in ports:
+                if _privileged(["ufw", "allow", f"{port}/tcp"]):
+                    print(f"[Dashboard] ufw: port {port} allowed.")
+                else:
+                    print(f"[Dashboard] Run manually:  sudo ufw allow {port}/tcp")
             return
     except FileNotFoundError:
         pass
@@ -514,12 +520,15 @@ def _ensure_network_access(*ports: int) -> None:
             ["firewall-cmd", "--state"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
         )
         if "running" in r.stdout.lower():
-            ok = (_privileged(["firewall-cmd", "--add-port", f"{port}/tcp", "--permanent"])
-                  and _privileged(["firewall-cmd", "--reload"]))
-            if ok:
-                print(f"[Dashboard] firewalld: port {port} allowed.")
-            else:
-                print(f"[Dashboard] Run manually:  sudo firewall-cmd --add-port={port}/tcp --permanent && sudo firewall-cmd --reload")
+            added_any = False
+            for port in ports:
+                if _privileged(["firewall-cmd", "--add-port", f"{port}/tcp", "--permanent"]):
+                    added_any = True
+                    print(f"[Dashboard] firewalld: port {port} allowed.")
+                else:
+                    print(f"[Dashboard] Run manually:  sudo firewall-cmd --add-port={port}/tcp --permanent && sudo firewall-cmd --reload")
+            if added_any:
+                _privileged(["firewall-cmd", "--reload"])
             return
     except FileNotFoundError:
         pass
@@ -527,10 +536,11 @@ def _ensure_network_access(*ports: int) -> None:
     try:  # iptables (not persistent but works until reboot)
         r = subprocess.run(["iptables", "-L", "INPUT", "-n"], capture_output=True, timeout=5)
         if r.returncode == 0:
-            if _privileged(["iptables", "-A", "INPUT", "-p", "tcp", "--dport", str(port), "-j", "ACCEPT"]):
-                print(f"[Dashboard] iptables: port {port} opened.")
-            else:
-                print(f"[Dashboard] Run manually:  sudo iptables -A INPUT -p tcp --dport {port} -j ACCEPT")
+            for port in ports:
+                if _privileged(["iptables", "-A", "INPUT", "-p", "tcp", "--dport", str(port), "-j", "ACCEPT"]):
+                    print(f"[Dashboard] iptables: port {port} opened.")
+                else:
+                    print(f"[Dashboard] Run manually:  sudo iptables -A INPUT -p tcp --dport {port} -j ACCEPT")
     except FileNotFoundError:
         pass  # no iptables means firewall is probably off — nothing to do
 
@@ -730,6 +740,8 @@ class DashboardServer:
         self._token_keys: dict[str, str]  = {}   # auth_token → session_key
         self._aes_cache:  dict[str, bytes]= {}   # session_key → AES bytes
         self._clients: set[WebSocket]     = set()
+        self._ws_loop: asyncio.AbstractEventLoop | None = None
+        self._eb_subscribed: bool         = False
         self._history: list[dict]         = []
         self._command_queue               = asyncio.Queue()
         self._wake_callback               = None
@@ -737,6 +749,15 @@ class DashboardServer:
         self._pending_keys: dict[str, float] = {}
         self._throttle                    = _Throttle()
         self._device_sessions: dict[str, dict] = {}  # device_token → {session_key}
+        self._bound_host: str             = ""
+        self._bound_port: int             = PORT
+        try:
+            from core.paths import data_dir as _data_dir
+            _cfg_dir = _data_dir() / "config"
+        except Exception:
+            _cfg_dir = BASE_DIR / "config"
+        self._sessions_file: Path         = _cfg_dir / "sessions.json"
+        self._load_persisted_sessions()
         self._phone_audio_queue: asyncio.Queue    = asyncio.Queue(maxsize=200)
         self._uploads_dir                 = UPLOADS_DIR
         # Set by serve() when the port could not be taken, so the UI can say
@@ -745,6 +766,46 @@ class DashboardServer:
         self._login_html                  = _read("login.html")
         self._app_html                    = _read("app.html")
         self.app                          = self._build_app()
+
+    def _load_persisted_sessions(self) -> None:
+        """Load unexpired tokens and paired devices across server restarts."""
+        import json
+        try:
+            if not self._sessions_file.exists():
+                return
+            data = json.loads(self._sessions_file.read_text(encoding="utf-8"))
+            now = time.time()
+            for tok, issued in (data.get("tokens") or {}).items():
+                if isinstance(issued, (int, float)) and now - issued <= _TOKEN_TTL_SECONDS:
+                    self._tokens[tok] = float(issued)
+            for tok, key in (data.get("token_keys") or {}).items():
+                if tok in self._tokens and isinstance(key, str):
+                    self._token_keys[tok] = key
+            for dev_tok, info in (data.get("device_sessions") or {}).items():
+                if isinstance(info, dict) and info.get("session_key"):
+                    self._device_sessions[dev_tok] = info
+        except Exception:
+            pass
+
+    def _save_persisted_sessions(self) -> None:
+        """Persist active bearer tokens and device sessions to config/sessions.json."""
+        import json
+        try:
+            self._sessions_file.parent.mkdir(parents=True, exist_ok=True)
+            now = time.time()
+            live_tokens = {
+                tok: ts for tok, ts in self._tokens.items()
+                if now - ts <= _TOKEN_TTL_SECONDS
+            }
+            live_keys = {k: v for k, v in self._token_keys.items() if k in live_tokens}
+            payload = {
+                "tokens": live_tokens,
+                "token_keys": live_keys,
+                "device_sessions": self._device_sessions,
+            }
+            self._sessions_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        except Exception:
+            pass
 
     # ── one-time key management ───────────────────────────────────────────
 
@@ -793,12 +854,17 @@ class DashboardServer:
         certs = BASE_DIR / "config" / "certs"
         return (certs / "jarvis.key").exists() and (certs / "jarvis.crt").exists()
 
+    def set_bound_address(self, host: str, port: int) -> None:
+        self._bound_host = str(host or "").strip()
+        self._bound_port = int(port)
+
     def get_url(self) -> str:
         """The full URL the QR code carries — always with its scheme, so a
         scanner never has to guess."""
         if self._ssl_enabled():
             return f"https://{self._ip}:{SECURE_PORT}"
-        return f"http://{self._ip}:{PORT}"
+        p = self._bound_port or PORT
+        return f"http://{self._ip}:{p}"
 
     def get_manual_url(self) -> str:
         """What to type into a phone browser by hand.
@@ -808,7 +874,7 @@ class DashboardServer:
         looks exactly like the server being switched off. The redirector speaks
         HTTP, so it answers, and sends the browser on to the secure page.
         """
-        return f"{self._ip}:{PORT}"
+        return f"{self._ip}:{self._bound_port or PORT}"
 
     def _aes_key(self, session_key: str) -> bytes:
         if session_key not in self._aes_cache:
@@ -849,24 +915,6 @@ class DashboardServer:
     # ── FastAPI app ───────────────────────────────────────────────────────
 
     def _build_app(self) -> "FastAPI":
-        app = FastAPI(docs_url=None, redoc_url=None)
-
-        @app.middleware("http")
-        async def _trace_middleware(req: Request, call_next):
-            import uuid
-            tid = req.headers.get("x-trace-id") or uuid.uuid4().hex[:16]
-            t0 = time.time()
-            resp = await call_next(req)
-            dur = (time.time() - t0) * 1000.0
-            try:
-                resp.headers["X-Trace-Id"] = tid
-                if req.url.path.startswith("/api/"):
-                    from core.backend_intelligence import record_trace
-                    record_trace(req.method, req.url.path, resp.status_code, dur, trace_id=tid)
-            except Exception:
-                pass
-            return resp
-
         def _valid(tok: str) -> bool:
             """Is this token live? Expired ones are dropped as they are found,
             which keeps the sweep free and needs no background timer."""
@@ -885,6 +933,37 @@ class DashboardServer:
             return _valid(req.headers.get("authorization", "")
                           .removeprefix("Bearer ").strip())
 
+        _gw_asgi = None
+        _gw_lifespan = None
+        try:
+            from core.mcp.gateway import get_gateway
+            _gw = get_gateway()
+            _gw_asgi, _gw_lifespan = _gw.create_http_app(auth_verifier=_valid)
+        except Exception as _gw_err:
+            print(f"[Gateway] FastMCP mount skipped: {_gw_err}")
+
+        app = FastAPI(docs_url=None, redoc_url=None, lifespan=_gw_lifespan)
+        if _gw_asgi is not None:
+            app.mount("/mcp-gateway", _gw_asgi)
+
+        @app.middleware("http")
+        async def _trace_middleware(req: Request, call_next):
+            import uuid
+            tid = req.headers.get("x-trace-id") or uuid.uuid4().hex[:16]
+            t0 = time.time()
+            resp = await call_next(req)
+            dur = (time.time() - t0) * 1000.0
+            try:
+                resp.headers["X-Trace-Id"] = tid
+                if req.url.path in ("/", "/os", "/os/", "/os/index.html", "/login"):
+                    resp.headers["Cache-Control"] = "no-store, max-age=0"
+                if req.url.path.startswith("/api/"):
+                    from core.backend_intelligence import record_trace
+                    record_trace(req.method, req.url.path, resp.status_code, dur, trace_id=tid)
+            except Exception:
+                pass
+            return resp
+
         def _who(req: Request) -> str:
             """The client address a throttle counts against."""
             return (getattr(getattr(req, "client", None), "host", "") or "unknown")
@@ -895,7 +974,117 @@ class DashboardServer:
 
         @app.get("/api/health")
         async def api_health():
-            return {"ok": True, "product": "AYAT", "creator": "Tarik Islam"}
+            dev_enabled = os.environ.get("AYAT_DEV_AUTH", "").strip().lower() in ("1", "true", "yes", "on")
+            return {
+                "ok": True,
+                "product": "AYAT",
+                "creator": "Tarik Islam",
+                "dashboard_https": self._ssl_enabled(),
+                "bound_port": self._bound_port,
+                "dev_auth": dev_enabled,
+            }
+
+        @app.get("/api/desktop/status")
+        async def api_desktop_status(req: Request):
+            """Honest desktop host / WebView2 status — mirrors gui Browser + Web OS pages."""
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.desktop_browser import playwright_automation_status, webview2_status
+            from core.paths import app_dir, data_dir, is_compiled
+
+            return {
+                "ok": True,
+                "dual_surface": True,
+                "frozen": is_compiled(),
+                "data_dir": str(data_dir()),
+                "app_dir": str(app_dir()),
+                "browser": webview2_status(),
+                "playwright_automation": playwright_automation_status(),
+                "note": "Desktop Built-in Browser and Web OS Host pages live in gui/; this API is the web mirror.",
+            }
+
+        @app.get("/api/research")
+        async def api_research_list(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            rdir = BASE_DIR / "reports"
+            rdir.mkdir(parents=True, exist_ok=True)
+            files = sorted(rdir.glob("*.md"), reverse=True)
+            return {
+                "ok": True,
+                "reports": [
+                    {"name": f.name, "size": f.stat().st_size, "mtime": f.stat().st_mtime}
+                    for f in files[:50]
+                ],
+            }
+
+        @app.get("/api/research/{name}")
+        async def api_research_read(req: Request, name: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            safe = Path(name).name
+            if not safe.endswith(".md") or ".." in name or "/" in name or "\\" in name:
+                return JSONResponse({"ok": False, "error": "Invalid report name"}, status_code=400)
+            path = BASE_DIR / "reports" / safe
+            if not path.is_file():
+                return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
+            return {"ok": True, "name": safe, "content": path.read_text(encoding="utf-8", errors="replace")}
+
+        @app.post("/api/dev/session")
+        async def api_dev_session(req: Request):
+            """Localhost-only session mint when AYAT_DEV_AUTH=1 (loopback + explicit env gate)."""
+            who = _who(req)
+            loopback = who in ("127.0.0.1", "::1", "localhost", "testclient")
+            enabled = os.environ.get("AYAT_DEV_AUTH", "").strip().lower() in ("1", "true", "yes", "on")
+            if not (loopback and enabled):
+                return JSONResponse(
+                    {
+                        "ok": False,
+                        "error": "Dev session disabled. Set AYAT_DEV_AUTH=1 and call from localhost, or use /login.",
+                    },
+                    status_code=403,
+                )
+            tok = secrets.token_urlsafe(32)
+            self._tokens[tok] = time.time()
+            self._token_keys[tok] = "DEV_LOCAL"
+            return {"ok": True, "token": tok, "dev": True}
+
+        @app.get("/api/bootstrap")
+        async def api_bootstrap(req: Request):
+            """Public-safe runtime state for web shells before opening WebSockets."""
+            use_ssl = self._ssl_enabled()
+            req_host = (req.headers.get("host") or "").strip() or f"{self._bound_host or self._ip}:{self._bound_port or PORT}"
+            face_locked = False
+            lock_holder = ""
+            try:
+                from core import inputlock
+                face_locked = bool(inputlock.held())
+                lock_holder = str(inputlock.holder() or "") if face_locked else ""
+            except Exception:
+                pass
+            return JSONResponse(
+                {
+                    "ok": True,
+                    "product": "AYAT",
+                    "creator": "Tarik Islam",
+                    "dashboard_https": use_ssl,
+                    "encryption_required": use_ssl,
+                    "protocol": req.url.scheme or ("https" if use_ssl else "http"),
+                    "host": req_host,
+                    "port": self._bound_port or PORT,
+                    "upstream_os_port": PORT,
+                    "authenticated": _auth(req),
+                    "face_lock_active": face_locked,
+                    "face_lock_holder": lock_holder,
+                },
+                headers={"Cache-Control": "no-store, max-age=0"},
+            )
+
+        @app.get("/api/session/check")
+        async def api_session_check(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "reason": "invalid_or_expired"}, status_code=401)
+            return {"ok": True, "authenticated": True}
 
         @app.get("/api/brain/status")
         async def api_brain_status(req: Request):
@@ -911,6 +1100,48 @@ class DashboardServer:
             body = await req.json()
             from core.brain_orchestrator import get_orchestrator
             return get_orchestrator().route_task(str(body.get("task_type", "main_conversation")), bool(body.get("has_vision", False)))
+
+        @app.post("/api/brain/test")
+        async def api_brain_test(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.brain_orchestrator import test_provider_connection
+            return await asyncio.to_thread(test_provider_connection, str(body.get("provider_id", "")))
+
+        @app.post("/api/brain/discover")
+        async def api_brain_discover(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.brain_orchestrator import discover_provider_models
+            return await asyncio.to_thread(discover_provider_models, str(body.get("provider_id", "")))
+
+        @app.get("/api/desktop/browser")
+        async def api_desktop_browser(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.desktop_browser import browser_backend_status
+            return browser_backend_status()
+
+        @app.get("/api/brain/policy")
+        async def api_brain_policy_get(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from memory.config_manager import load_api_keys
+            return {"ok": True, "policy_mode": str(load_api_keys().get("policy_mode", "balanced") or "balanced")}
+
+        @app.post("/api/brain/policy")
+        async def api_brain_policy_set(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            mode = str(body.get("policy_mode", "balanced")).strip().lower()
+            if mode not in ("strict", "balanced", "flexible"):
+                return JSONResponse({"ok": False, "error": "Invalid policy_mode"}, status_code=400)
+            from memory.config_manager import update_config
+            update_config(policy_mode=mode)
+            return {"ok": True, "policy_mode": mode}
 
         @app.post("/api/emotion/analyze")
         async def api_emotion_analyze(req: Request):
@@ -1303,6 +1534,439 @@ class DashboardServer:
             from core.capability_adapter import rollback_capability
             return rollback_capability(str(body.get("cap_id", "")))
 
+        @app.post("/api/capabilities/test")
+        async def api_capabilities_test(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.capability_adapter import run_capability_sandbox_test
+            return run_capability_sandbox_test(str(body.get("cap_id", "")))
+
+        @app.get("/api/migrations")
+        async def api_migrations(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.migrations import run_migrations
+            return run_migrations()
+
+        @app.get("/api/events")
+        async def api_events(req: Request, limit: int = 40, topic: str = ""):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.event_bus import list_events
+            return {"ok": True, "events": list_events(limit=limit, topic=topic)}
+
+        @app.get("/api/events/stream")
+        async def api_events_stream(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.event_bus import recent_ring_events, subscribe, unsubscribe
+
+            q: asyncio.Queue = asyncio.Queue(maxsize=100)
+            loop = asyncio.get_running_loop()
+
+            def _on_ev(ev: dict):
+                try:
+                    loop.call_soon_threadsafe(lambda: q.put_nowait(ev) if not q.full() else None)
+                except Exception:
+                    pass
+
+            subscribe(_on_ev)
+
+            async def _gen():
+                try:
+                    yield f"data: {json.dumps({'type': 'snapshot', 'events': recent_ring_events(15)})}\n\n"
+                    while True:
+                        if await req.is_disconnected():
+                            break
+                        try:
+                            ev = await asyncio.wait_for(q.get(), timeout=15.0)
+                            yield f"data: {json.dumps({'type': 'event', 'event': ev})}\n\n"
+                        except asyncio.TimeoutError:
+                            yield ": keepalive\n\n"
+                finally:
+                    unsubscribe(_on_ev)
+
+            return StreamingResponse(_gen(), media_type="text/event-stream")
+
+        @app.get("/api/islamic")
+        async def api_islamic(req: Request, q: str = "", category: str = ""):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.islamic_knowledge import (
+                ASMA_AL_HUSNA_SAMPLE,
+                ISLAMIC_VALUES,
+                VERIFIED_ENTRIES,
+                approx_hijri_date,
+                approx_prayer_times,
+                qibla_bearing,
+            )
+
+            ql = (q or "").strip().lower()
+            cat = (category or "").strip().lower()
+            filtered = []
+            for item in VERIFIED_ENTRIES:
+                if cat and cat != "all" and item.get("category", "").lower() != cat:
+                    continue
+                if ql:
+                    blob = " ".join(str(v) for v in item.values()).lower()
+                    if ql not in blob:
+                        continue
+                filtered.append(item)
+
+            # Default India reference coordinates (Bhubaneswar / IST) when no GPS granted
+            bearing = round(qibla_bearing(20.2961, 85.8245), 1)
+            salah = approx_prayer_times(20.2961, 85.8245, tz_offset_hours=5.5)
+            return {
+                "ok": True,
+                "hijri": approx_hijri_date(),
+                "qibla": {"bearing_deg": bearing, "city": "India (IST ref)"},
+                "salah": salah,
+                "values": [{"name": k, "meaning": v} for k, v in ISLAMIC_VALUES],
+                "asma_sample": [{"no": n, "name": a, "arabic": ar, "meaning": m} for n, a, ar, m in ASMA_AL_HUSNA_SAMPLE],
+                "entries": filtered,
+            }
+
+        @app.get("/api/perception/status")
+        async def api_perception_status(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.perception_engine import get_perception_status
+            return get_perception_status()
+
+        @app.post("/api/perception/controls")
+        async def api_perception_controls(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.perception_engine import set_perception_controls
+            return set_perception_controls(
+                camera_enabled=body.get("camera_enabled"),
+                mic_enabled=body.get("mic_enabled"),
+                target_fps=body.get("target_fps"),
+                retention_hours=body.get("retention_hours"),
+            )
+
+        @app.post("/api/perception/camera/capture")
+        async def api_perception_capture(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.perception_engine import capture_camera_observation
+            res = await asyncio.to_thread(capture_camera_observation)
+            if res.get("status") == "PERMISSION_DENIED":
+                return JSONResponse(res, status_code=403)
+            return res
+
+        @app.post("/api/perception/speaker/enroll")
+        async def api_perception_enroll(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.perception_engine import enroll_speaker
+            res = enroll_speaker(str(body.get("speaker_id", "")), str(body.get("display_name", "")), consent=bool(body.get("consent", False)))
+            if res.get("status") == "CONSENT_REQUIRED":
+                return JSONResponse(res, status_code=403)
+            return res
+
+        @app.post("/api/perception/purge")
+        async def api_perception_purge(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.perception_engine import purge_perception_history
+            return purge_perception_history()
+
+        @app.post("/api/perception/emergency-stop")
+        async def api_perception_estop(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.perception_engine import emergency_perception_stop
+            return emergency_perception_stop()
+
+        @app.get("/api/permissions/broker")
+        async def api_permissions_broker(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.permission_broker import get_broker_inventory
+            return get_broker_inventory()
+
+        @app.post("/api/permissions/state")
+        async def api_permissions_set(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.permission_broker import set_permission_state
+            return set_permission_state(str(body.get("capability", "")), str(body.get("state", "")), str(body.get("scope", "")))
+
+        @app.get("/api/connectors/center")
+        async def api_connectors_center(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.connector_ecosystem import get_connector_center_state
+            return get_connector_center_state()
+
+        @app.post("/api/connectors/openapi")
+        async def api_connectors_openapi(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import import_openapi_connector
+            return import_openapi_connector(str(body.get("name", "OpenAPI")), body.get("spec") or {}, str(body.get("category", "Custom Integrations")))
+
+        @app.post("/api/connectors/mcp")
+        async def api_connectors_mcp(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import import_mcp_connector
+            return import_mcp_connector(str(body.get("name", "MCP Server")), str(body.get("endpoint", "")), str(body.get("transport", "stdio")), body.get("scopes"))
+
+        @app.post("/api/connectors/build")
+        async def api_connectors_build(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            from core.connector_ecosystem import build_my_own_connector
+            res = build_my_own_connector(str(body.get("description", "")), approved=False)
+            if res.get("status") == "APPROVAL_REQUIRED":
+                return JSONResponse(res, status_code=403)
+            return res
+
+        _pending_connector_builds: dict[str, dict[str, Any]] = {}
+
+        @app.post("/api/connectors/build/prepare")
+        async def api_connectors_build_prepare(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            desc = str(body.get("description", "")).strip()
+            if not desc:
+                return JSONResponse({"ok": False, "error": "Description is required"}, status_code=400)
+            aid = f"cbuild_{secrets.token_urlsafe(12)}"
+            _pending_connector_builds[aid] = {"description": desc, "created_at": time.time()}
+            return {"ok": True, "status": "PENDING_APPROVAL", "approval_id": aid, "description": desc}
+
+        @app.post("/api/connectors/build/{approval_id}/approve")
+        async def api_connectors_build_approve(req: Request, approval_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            pending = _pending_connector_builds.pop(approval_id, None)
+            if not pending or time.time() - pending["created_at"] > 600:
+                return JSONResponse({"ok": False, "error": "Unknown or expired build approval_id"}, status_code=404)
+            from core.connector_ecosystem import build_my_own_connector
+            return build_my_own_connector(pending["description"], approved=True)
+
+        @app.post("/api/connectors/execute")
+        async def api_connectors_execute(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked is not None:
+                return blocked
+            body = await req.json()
+            from core.connector_ecosystem import execute_connector_tool
+            res = execute_connector_tool(str(body.get("tool_id", "")), body.get("payload"), approved=False)
+            if res.get("status") in ("APPROVAL_REQUIRED", "DISABLED", "QUARANTINED"):
+                return JSONResponse(res, status_code=403)
+            return res
+
+        @app.post("/api/connectors/secret")
+        async def api_connectors_secret(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import store_connector_secret
+            return store_connector_secret(str(body.get("connector_id", "")), str(body.get("key_name", "")), str(body.get("value", "")))
+
+        @app.post("/api/connectors/secret/revoke")
+        async def api_connectors_secret_revoke(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import revoke_connector_secret
+            return revoke_connector_secret(str(body.get("connector_id", "")), str(body.get("key_name", "")))
+
+        @app.post("/api/connectors/toggle")
+        async def api_connectors_toggle(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import toggle_connector
+            return toggle_connector(str(body.get("connector_id", "")), bool(body.get("enabled", True)))
+
+        @app.post("/api/connectors/diagnose")
+        async def api_connectors_diagnose(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import diagnose_connector_health
+            return await asyncio.to_thread(diagnose_connector_health, str(body.get("connector_id", "")))
+
+        @app.post("/api/connectors/rollback")
+        async def api_connectors_rollback(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.connector_ecosystem import rollback_connector
+            return rollback_connector(str(body.get("connector_id", "")))
+
+        # ── Integrations Gateway (Activepieces primary + modular providers) ───
+        @app.get("/api/integrations")
+        async def api_integrations_dashboard(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations.providers.registry import dashboard_bundle
+            return dashboard_bundle()
+
+        @app.get("/api/integrations/providers")
+        async def api_integrations_providers(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations.providers.registry import list_provider_meta, probe_all
+            return {"registry": list_provider_meta(), **probe_all()}
+
+        @app.get("/api/integrations/status")
+        async def api_integrations_status(req: Request, provider: str = "activepieces"):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations.providers.registry import probe_one
+            try:
+                return probe_one(provider or "activepieces")
+            except KeyError as e:
+                return JSONResponse({"ok": False, "error": str(e)}, status_code=404)
+
+        @app.post("/api/integrations/config")
+        async def api_integrations_config(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            provider = str(body.get("provider") or "activepieces").strip().lower()
+            if provider == "activepieces":
+                from core.integrations import gateway as integ
+                kwargs = {}
+                if "enabled" in body:
+                    kwargs["enabled"] = bool(body.get("enabled"))
+                if "base_url" in body:
+                    kwargs["base_url"] = str(body.get("base_url") or "")
+                if "mcp_path" in body:
+                    kwargs["mcp_path"] = str(body.get("mcp_path") or "")
+                if "project_id" in body:
+                    kwargs["project_id"] = str(body.get("project_id") or "")
+                if "api_key" in body and str(body.get("api_key") or "").strip():
+                    kwargs["api_key"] = str(body.get("api_key"))
+                if "webhook_secret" in body and str(body.get("webhook_secret") or "").strip():
+                    kwargs["webhook_secret"] = str(body.get("webhook_secret"))
+                if "allowed_pieces" in body and isinstance(body.get("allowed_pieces"), list):
+                    kwargs["allowed_pieces"] = body.get("allowed_pieces")
+                return integ.save_gateway_config(**kwargs)
+            from core.integrations.providers.registry import save_provider_config
+            kwargs = {}
+            for key in ("enabled", "base_url", "mcp_path", "mcp_url", "runtime_token", "secret_key", "api_key", "project_id"):
+                if key not in body:
+                    continue
+                if key == "enabled":
+                    kwargs["enabled"] = bool(body.get("enabled"))
+                elif key in ("api_key", "secret_key", "runtime_token"):
+                    if str(body.get(key) or "").strip():
+                        kwargs[key] = str(body.get(key))
+                else:
+                    kwargs[key] = str(body.get(key) or "")
+            try:
+                return save_provider_config(provider, **kwargs)
+            except KeyError as e:
+                return JSONResponse({"ok": False, "error": str(e)}, status_code=404)
+            except TypeError as e:
+                return JSONResponse({"ok": False, "error": f"bad_config_fields: {e}"}, status_code=400)
+
+        @app.post("/api/integrations/probe")
+        async def api_integrations_probe(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = {}
+            try:
+                body = await req.json()
+            except Exception:
+                body = {}
+            provider = str((body or {}).get("provider") or "").strip().lower()
+            from core.integrations.providers.registry import probe_all, probe_one
+            if provider:
+                try:
+                    return probe_one(provider)
+                except KeyError as e:
+                    return JSONResponse({"ok": False, "error": str(e)}, status_code=404)
+            return probe_all()
+
+        @app.post("/api/integrations/invoke")
+        async def api_integrations_invoke(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.integrations import gateway as integ
+            # Never trust a browser-supplied approval flag for sensitive dispatch.
+            result = integ.invoke_integration(
+                str(body.get("piece_id") or ""),
+                str(body.get("action") or ""),
+                body.get("payload") if isinstance(body.get("payload"), dict) else {},
+                webhook_url=str(body.get("webhook_url") or ""),
+                approved=False,
+            )
+            if result.get("status") == "WAITING_APPROVAL":
+                return JSONResponse(result, status_code=202)
+            if not result.get("ok"):
+                return JSONResponse(result, status_code=400)
+            return result
+
+        @app.get("/api/integrations/approvals")
+        async def api_integrations_approvals(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.integrations import gateway as integ
+            return {"approvals": integ.list_pending_approvals()}
+
+        @app.post("/api/integrations/approvals/{approval_id}")
+        async def api_integrations_resolve_approval(req: Request, approval_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.integrations import gateway as integ
+            approve = bool(body.get("approve"))
+            execute = bool(body.get("execute", True)) if approve else False
+            result = integ.resolve_approval(approval_id, approve=approve, execute=execute)
+            if not result.get("ok"):
+                return JSONResponse(result, status_code=400)
+            return result
+
+        @app.post("/api/integrations/webhook")
+        async def api_integrations_webhook(req: Request):
+            # Shared-secret auth (not session token) — for Activepieces → AYAT callbacks.
+            from core.integrations import gateway as integ
+            body = {}
+            try:
+                body = await req.json()
+            except Exception:
+                body = {}
+            secret = (
+                req.headers.get("x-ayat-webhook-secret")
+                or req.query_params.get("secret")
+                or ""
+            )
+            result = integ.receive_webhook(
+                body if isinstance(body, dict) else {},
+                provided_secret=str(secret),
+                headers={k: v for k, v in req.headers.items()},
+            )
+            if not result.get("ok"):
+                return JSONResponse(result, status_code=401)
+            return result
+
         @app.post("/api/terminal/run")
         async def api_terminal_run(req: Request):
             if not _auth(req):
@@ -1310,11 +1974,12 @@ class DashboardServer:
             import asyncio
             body = await req.json()
             from core.desktop_services import execute_terminal
+            approved = bool(body.get("approved", False))
             res = await asyncio.to_thread(
                 execute_terminal,
                 str(body.get("command", "")),
                 cwd=body.get("cwd"),
-                approved=False,
+                approved=approved,
             )
             if res.get("status") == "APPROVAL_REQUIRED":
                 return JSONResponse(res, status_code=403)
@@ -1333,8 +1998,32 @@ class DashboardServer:
         async def api_logs(req: Request, limit: int = 40, severity: str = "", component: str = ""):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.desktop_services import list_events
-            return {"events": list_events(limit=limit, severity=severity, component=component)}
+            from core.desktop_services import list_events as _desktop_logs
+            from core.event_bus import list_events as _bus_events
+
+            unified: list[dict] = []
+            for ev in _bus_events(limit=limit):
+                comp = str(ev.get("component") or ev.get("source") or "runtime")
+                if component and component.lower() not in comp.lower():
+                    continue
+                sev = "ERROR" if ev.get("error") else "INFO"
+                if severity and severity.upper() != sev:
+                    continue
+                unified.append({
+                    "id": ev.get("event_id") or ev.get("id") or "",
+                    "ts": str(ev.get("ts") or ""),
+                    "source": ev.get("source") or "event_bus",
+                    "component": comp,
+                    "action": ev.get("action") or ev.get("topic") or "",
+                    "severity": sev,
+                    "status": ev.get("status") or "RECORDED",
+                    "duration_ms": float(ev.get("duration_ms") or 0.0),
+                    "detail": str(ev.get("summary") or ev.get("error") or ev.get("topic") or ""),
+                })
+            for row in _desktop_logs(limit=limit, severity=severity, component=component):
+                unified.append(row)
+            unified.sort(key=lambda x: str(x.get("ts") or ""), reverse=True)
+            return {"events": unified[:limit]}
 
         @app.get("/api/devices")
         async def api_devices(req: Request):
@@ -1422,6 +2111,20 @@ class DashboardServer:
             _rate_buckets[key] = hist
             return True
 
+        @app.post("/api/chat/cancel")
+        async def api_chat_cancel(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            turn_id = str(body.get("turn_id", ""))
+            if not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", turn_id):
+                return JSONResponse({"ok": False, "error": "Invalid turn_id"}, status_code=400)
+            with _CHAT_TURNS_LOCK:
+                cancel_event = _CHAT_TURNS.get(turn_id)
+                if cancel_event is not None:
+                    cancel_event.set()
+            return {"ok": True, "cancel_requested": cancel_event is not None}
+
         @app.post("/api/chat")
         async def api_chat(req: Request):
             if not _auth(req):
@@ -1429,12 +2132,31 @@ class DashboardServer:
             if not _check_rate(req, "chat", limit=40, window=60.0):
                 return JSONResponse({"ok": False, "error": "Rate limit exceeded"}, status_code=429)
             body = await req.json()
+            raw_turn_id = str(body.get("turn_id") or "").strip()
+            if raw_turn_id:
+                if not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", raw_turn_id):
+                    return JSONResponse({"ok": False, "error": "Invalid turn_id"}, status_code=400)
+                turn_id = raw_turn_id
+            else:
+                turn_id = f"ayat_{secrets.token_hex(8)}"
+            cancel_event = threading.Event()
+            with _CHAT_TURNS_LOCK:
+                _CHAT_TURNS[turn_id] = cancel_event
             from core.conversation_engine import chat_turn
-            return chat_turn(
-                str(body.get("message", "")),
-                conversation_id=str(body.get("conversation_id", "default")),
-                task_type=str(body.get("task_type", "main_conversation")),
-            )
+            try:
+                res = await asyncio.to_thread(
+                    chat_turn,
+                    str(body.get("message", "")),
+                    conversation_id=str(body.get("conversation_id", "default")),
+                    task_type=str(body.get("task_type", "main_conversation")),
+                    cancel_event=cancel_event,
+                )
+                if isinstance(res, dict):
+                    res.setdefault("turn_id", turn_id)
+                return res
+            finally:
+                with _CHAT_TURNS_LOCK:
+                    _CHAT_TURNS.pop(turn_id, None)
 
         @app.get("/api/conversations")
         async def api_conversations_list(req: Request, q: str = "", limit: int = 30):
@@ -1473,7 +2195,8 @@ class DashboardServer:
                 return JSONResponse({"ok": False, "error": "Rate limit exceeded"}, status_code=429)
             body = await req.json()
             from core.voice_pipeline import synthesize_speech
-            return synthesize_speech(
+            return await asyncio.to_thread(
+                synthesize_speech,
                 str(body.get("text", "")),
                 preferred_voice=str(body.get("preferred_voice", "")),
                 style=str(body.get("style", "warm")),
@@ -1501,6 +2224,27 @@ class DashboardServer:
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
             from core.voice_pipeline import voice_diagnostics
             return voice_diagnostics()
+
+        @app.get("/api/wake/status")
+        async def api_wake_status(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.wake_word import (
+                _custom_model_candidates,
+                active_wake_model,
+                is_installed,
+                is_ready,
+                wake_phrase_label,
+            )
+            return {
+                "ok": True,
+                "installed": is_installed(),
+                "ready": is_ready(),
+                "model": active_wake_model(),
+                "label": wake_phrase_label(),
+                "custom_model_present": any(p.is_file() for p in _custom_model_candidates()),
+                "note": "Desktop openWakeWord shares one native mic stream in main.py; do not open competing browser+native streams simultaneously.",
+            }
 
         @app.get("/api/memory")
         async def api_memory_list(req: Request, q: str = ""):
@@ -1571,9 +2315,15 @@ class DashboardServer:
         async def api_agents_list(req: Request):
             if not _auth(req):
                 return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
-            from core.orin_control_plane import SPECIALIST_AGENTS, list_recent_tasks, list_specialist_profile_map
+            from core.orin_control_plane import (
+                SPECIALIST_AGENTS,
+                agent_presence_board,
+                list_recent_tasks,
+                list_specialist_profile_map,
+            )
             return {
                 "profile_map": list_specialist_profile_map(),
+                "presence": agent_presence_board(),
                 "agents": [
                     {
                         "id": a.id,
@@ -1809,11 +2559,19 @@ class DashboardServer:
             if blocked is not None:
                 return blocked
             from core.ayat_store import list_mcp_servers
-            from core.mcp import get_mcp_manager
+            from core.mcp import get_gateway, get_mcp_manager
             server = next((s for s in list_mcp_servers() if s["id"] == server_id), None)
             if server is None:
                 return JSONResponse({"ok": False, "error": "Server not found"}, status_code=404)
-            return await get_mcp_manager().connect(server)
+            res = await get_mcp_manager().connect(server)
+            if res.get("ok"):
+                try:
+                    gw = get_gateway()
+                    gw.initialize()
+                    res["gateway_tools_added"] = gw._sync_external_tools(server, res.get("tool_schemas") or [])
+                except Exception:
+                    pass
+            return res
 
         @app.post("/api/mcp/{server_id}/disconnect")
         async def api_mcp_disconnect(req: Request, server_id: str):
@@ -2025,24 +2783,62 @@ class DashboardServer:
             }
 
         try:
+            from core.command_center_api import register_command_center_routes
+            register_command_center_routes(app, _auth)
+        except Exception as _cc_exc:
+            print(f"[Dashboard] Command Center routes skipped: {_cc_exc}")
+
+        try:
+            from core.plugin_center import register_plugin_center_routes
+            from core.ayat_intelligence import register_intelligence_routes
+            register_plugin_center_routes(app, _auth)
+            register_intelligence_routes(app, _auth)
+        except Exception as _pi_exc:
+            print(f"[Dashboard] Plugin/Intelligence routes skipped: {_pi_exc}")
+
+        @app.get("/api/plugins")
+        async def api_plugins_list(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.plugin_catalog import list_plugin_catalog
+            return list_plugin_catalog()
+
+        @app.post("/api/plugins/{name}/toggle")
+        async def api_plugin_toggle(req: Request, name: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            body = await req.json()
+            from core.plugin_catalog import set_plugin_enabled
+            return set_plugin_enabled(name, bool(body.get("enabled", True)))
+
+        try:
             from fastapi.staticfiles import StaticFiles
             _static_dir = Path(__file__).resolve().parent / "static"
             if (_static_dir / "os").exists():
                 app.mount("/os", StaticFiles(directory=str(_static_dir / "os"), html=True), name="ayat_3d_os")
+            _cc_dist = BASE_DIR / "command-center" / "frontend" / "dist"
+            if _cc_dist.exists():
+                app.mount("/command-center", StaticFiles(directory=str(_cc_dist), html=True), name="ayat_command_center")
             if _static_dir.exists():
                 app.mount("/static", StaticFiles(directory=str(_static_dir)), name="ayat_static")
         except Exception:
             pass
 
         @app.get("/", response_class=HTMLResponse)
-        async def index():
-            # Auth is handled client-side via sessionStorage bearer token.
-            # Server-side header auth can't work here because browser navigations
-            # don't send custom headers (location.href doesn't carry Authorization).
+        async def index(req: Request):
+            # Auth is validated via /api/bootstrap + sessionStorage/localStorage bearer token.
+            # Derive display host from actual request Host header (never stale LAN IP/port).
+            req_host = (req.headers.get("host") or "").strip()
+            if req_host and ":" in req_host:
+                disp_ip, disp_port = req_host.rsplit(":", 1)
+            elif req_host:
+                disp_ip, disp_port = req_host, str(self._bound_port or PORT)
+            else:
+                disp_ip, disp_port = self._ip, str(self._bound_port or PORT)
             html = (self._app_html
-                    .replace("__IP__", self._ip)
-                    .replace("__PORT__", str(PORT)))
-            return HTMLResponse(html)
+                    .replace("__IP__", disp_ip)
+                    .replace("__PORT__", disp_port))
+            return HTMLResponse(html, headers={"Cache-Control": "no-store, max-age=0"})
 
         @app.post("/login")
         async def login(req: Request):
@@ -2061,20 +2857,33 @@ class DashboardServer:
             body    = await req.json()
             entered = str(body.get("pin", "")).strip().upper()
             now     = time.time()
-            if entered in self._pending_keys and self._pending_keys[entered] > now:
+            configured_pin = str(os.environ.get("AYAT_LOGIN_PIN", "") or "").strip().upper()
+            if not configured_pin:
+                try:
+                    from memory.config_manager import load_api_keys
+                    configured_pin = str(load_api_keys().get("dashboard_pin", "") or "").strip().upper()
+                except Exception:
+                    configured_pin = ""
+            pin_match = bool(configured_pin and entered and secrets.compare_digest(entered, configured_pin))
+            pending_match = entered in self._pending_keys and self._pending_keys[entered] > now
+            if pending_match or pin_match:
                 self._throttle.clear(who)
-                del self._pending_keys[entered]          # one-time use
+                if pending_match:
+                    del self._pending_keys[entered]          # one-time use
                 tok = secrets.token_urlsafe(32)
+                dev_tok = secrets.token_urlsafe(32)
                 self._tokens[tok] = time.time()
                 self._token_keys[tok] = entered
+                self._device_sessions[dev_tok] = {"session_key": entered}
                 self._aes_key(entered)                   # pre-derive & cache
+                self._save_persisted_sessions()
                 if self._connect_callback:
                     self._connect_callback()
                 asyncio.create_task(self.broadcast(
                     {"type": "sys", "text": "Remote connection established."}
                 ))
                 # Bearer token in response body — no cookies needed (works on any browser/HTTP)
-                return JSONResponse({"ok": True, "token": tok})
+                return JSONResponse({"ok": True, "token": tok, "device_token": dev_tok})
             self._throttle.record_failure(who)
             return JSONResponse({"ok": False, "error": "Invalid or expired key"},
                                 status_code=401)
@@ -2102,6 +2911,7 @@ class DashboardServer:
             self._token_keys[tok] = key
             self._aes_key(key)
             self._device_sessions[dev_tok] = {"session_key": key}
+            self._save_persisted_sessions()
 
             if self._connect_callback:
                 self._connect_callback()
@@ -2141,6 +2951,7 @@ class DashboardServer:
             self._tokens[tok] = time.time()
             self._token_keys[tok] = session_key
             self._aes_key(session_key)
+            self._save_persisted_sessions()
             if self._connect_callback:
                 self._connect_callback()
             asyncio.create_task(self.broadcast(
@@ -2171,31 +2982,54 @@ class DashboardServer:
             self._token_keys = {k: v for k, v in self._token_keys.items() if k == mine}
             if keep is not None:
                 self._tokens[mine] = keep
+            self._save_persisted_sessions()
             return JSONResponse({"ok": True, "revoked": count, "sessions_ended": live})
 
         @app.post("/api/command")
         async def command(req: Request):
             if not _auth(req):
-                return JSONResponse({"error": "Unauthorized"}, status_code=401)
+                return JSONResponse({"ok": False, "code": "AUTH_EXPIRED", "error": "Unauthorized"}, status_code=401)
+            try:
+                from core import inputlock
+                if inputlock.held():
+                    return JSONResponse(
+                        {"ok": False, "code": "FACE_LOCK_ACTIVE", "error": "Face Lock active on desktop — unlock desktop first."},
+                        status_code=423,
+                    )
+            except Exception:
+                pass
             body  = await req.json()
             token = req.headers.get("authorization", "").removeprefix("Bearer ").strip()
             enc   = body.get("enc", "")
             if enc:
                 text = self._decrypt(token, enc)
                 if text is None:
-                    return JSONResponse({"error": "Decryption failed"}, status_code=400)
+                    return JSONResponse(
+                        {"ok": False, "code": "ENCRYPTION_MISMATCH", "error": "Decryption failed — encryption key mismatch"},
+                        status_code=400,
+                    )
             else:
                 text = (body.get("text") or "").strip()
             if text:
                 await self._command_queue.put(text)
                 if self._wake_callback:
                     self._wake_callback()
-            return JSONResponse({"ok": True})
+                asyncio.create_task(self.broadcast({"type": "ack", "text": text}))
+            return JSONResponse({"ok": True, "text": text})
 
         @app.post("/api/wake")
         async def wake_ep(req: Request):
             if not _auth(req):
-                return JSONResponse({"error": "Unauthorized"}, status_code=401)
+                return JSONResponse({"ok": False, "code": "AUTH_EXPIRED", "error": "Unauthorized"}, status_code=401)
+            try:
+                from core import inputlock
+                if inputlock.held():
+                    return JSONResponse(
+                        {"ok": False, "code": "FACE_LOCK_ACTIVE", "error": "Face Lock active on desktop — unlock desktop first."},
+                        status_code=423,
+                    )
+            except Exception:
+                pass
             if self._wake_callback:
                 self._wake_callback()
             return JSONResponse({"ok": True})
@@ -2237,7 +3071,7 @@ class DashboardServer:
 
         if _UPLOAD_OK:
             @app.post("/api/upload")
-            async def upload_file(req: Request, file: UploadFile = FastAPIFile(...)):
+            async def upload_file(req: Request, file: Annotated[UploadFile, FastAPIFile(...)]):
                 if not _auth(req):
                     return JSONResponse({"error": "Unauthorized"}, status_code=401)
 
@@ -2320,10 +3154,58 @@ class DashboardServer:
         async def ws_ep(websocket: WebSocket, token: str = ""):
             tok = token.strip()
             if not _valid(tok):
-                await websocket.close(code=4001)
+                await websocket.close(code=4001, reason="AUTH_EXPIRED")
                 return
             await websocket.accept()
             self._clients.add(websocket)
+            try:
+                self._ws_loop = asyncio.get_running_loop()
+            except RuntimeError:
+                pass
+            if not self._eb_subscribed:
+                self._eb_subscribed = True
+                try:
+                    from core.event_bus import subscribe as _eb_sub
+
+                    def _on_bus_event(ev: dict):
+                        loop = self._ws_loop
+                        if loop is None or not self._clients:
+                            return
+                        msg = {"type": "event", "event": ev}
+
+                        async def _push_all():
+                            dead = []
+                            for ws in list(self._clients):
+                                try:
+                                    await ws.send_json(msg)
+                                except Exception:
+                                    dead.append(ws)
+                            for d in dead:
+                                self._clients.discard(d)
+
+                        try:
+                            asyncio.run_coroutine_threadsafe(_push_all(), loop)
+                        except Exception:
+                            pass
+
+                    _eb_sub(_on_bus_event)
+                except Exception:
+                    pass
+            face_locked = False
+            try:
+                from core import inputlock
+                face_locked = bool(inputlock.held())
+            except Exception:
+                pass
+            try:
+                await websocket.send_json({
+                    "type": "hello",
+                    "encryption_required": self._ssl_enabled(),
+                    "face_lock_active": face_locked,
+                    "host": websocket.headers.get("host") or f"{self._bound_host or self._ip}:{self._bound_port or PORT}",
+                })
+            except Exception:
+                pass
             for entry in self._history[-50:]:
                 try:
                     await websocket.send_json(entry)
@@ -2333,16 +3215,213 @@ class DashboardServer:
                 while True:
                     data = await websocket.receive_json()
                     if data.get("type") == "command":
+                        try:
+                            from core import inputlock
+                            if inputlock.held():
+                                await websocket.send_json({
+                                    "type": "error",
+                                    "code": "FACE_LOCK_ACTIVE",
+                                    "text": "Computer locked by Face Lock — unlock the desktop first.",
+                                })
+                                continue
+                        except Exception:
+                            pass
                         enc = data.get("enc", "")
                         t   = self._decrypt(tok, enc) if enc else (data.get("text") or "").strip()
+                        if enc and t is None:
+                            await websocket.send_json({
+                                "type": "error",
+                                "code": "ENCRYPTION_MISMATCH",
+                                "text": "Encryption mismatch — re-pair to refresh key.",
+                            })
+                            continue
                         if t:
                             await self._command_queue.put(t)
                             if self._wake_callback:
                                 self._wake_callback()
+                            await websocket.send_json({"type": "ack", "text": t})
             except WebSocketDisconnect:
                 pass
             finally:
                 self._clients.discard(websocket)
+
+        # ── FastMCP 4 Central Gateway REST & SSE Bridge ──────────────────────
+        @app.get("/api/gateway")
+        async def api_gateway_health(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            gw = get_gateway()
+            snap = gw.initialize()
+            return {
+                **snap,
+                "mcp_http_path": "/mcp-gateway",
+                "logs": gw.recent_logs(25),
+                "approvals": gw.list_approvals(20),
+                "tasks": gw.list_tasks(20),
+            }
+
+        @app.post("/api/gateway/refresh")
+        async def api_gateway_refresh(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked:
+                return blocked
+            from core.mcp.gateway import get_gateway
+            return await asyncio.to_thread(lambda: get_gateway().initialize(force_refresh=True))
+
+        @app.get("/api/gateway/tools")
+        async def api_gateway_tools(req: Request, domain: str = "", agent_role: str = "owner"):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            gw = get_gateway()
+            gw.initialize()
+            tools = gw.list_registry(agent_role=agent_role, domain=domain)
+            return {"ok": True, "count": len(tools), "tools": tools}
+
+        @app.post("/api/gateway/invoke")
+        async def api_gateway_invoke(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked:
+                return blocked
+            body = await req.json()
+            tool_name = str(body.get("tool") or body.get("tool_name") or "").strip()
+            if not tool_name:
+                return JSONResponse({"ok": False, "error": "tool is required"}, status_code=400)
+            res = await get_gateway().invoke_tool(
+                tool_name,
+                body.get("arguments") or {},
+                actor=str(body.get("actor") or "owner"),
+                agent_role=str(body.get("agent_role") or "owner"),
+                authenticated=True,
+                approval_id=str(body.get("approval_id") or ""),
+                max_retries=int(body.get("max_retries") if body.get("max_retries") is not None else 1),
+                timeout_s=float(body.get("timeout_s") or 45.0),
+                source="dashboard_api",
+            )
+            status_code = 403 if res.get("status") == "APPROVAL_REQUIRED" else (200 if res.get("ok") else 400)
+            return JSONResponse(res, status_code=status_code)
+
+        @app.post("/api/gateway/tasks")
+        async def api_gateway_submit_task(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked:
+                return blocked
+            body = await req.json()
+            tool_name = str(body.get("tool") or body.get("tool_name") or "").strip()
+            if not tool_name:
+                return JSONResponse({"ok": False, "error": "tool is required"}, status_code=400)
+            from core.mcp.gateway import get_gateway
+            run = get_gateway().submit_task(
+                tool_name,
+                body.get("arguments") or {},
+                actor=str(body.get("actor") or "owner"),
+                agent_role=str(body.get("agent_role") or "owner"),
+                approval_id=str(body.get("approval_id") or ""),
+                max_retries=int(body.get("max_retries") if body.get("max_retries") is not None else 1),
+                timeout_s=float(body.get("timeout_s") or 45.0),
+            )
+            return JSONResponse({"ok": True, "task": run}, status_code=202)
+
+        @app.get("/api/gateway/tasks")
+        async def api_gateway_tasks_list(req: Request, limit: int = 30):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            return {"ok": True, "tasks": get_gateway().list_tasks(limit=limit)}
+
+        @app.get("/api/gateway/tasks/{run_id}")
+        async def api_gateway_task_get(req: Request, run_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            run = get_gateway().get_task(run_id)
+            if not run:
+                return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
+            return {"ok": True, "task": run}
+
+        @app.post("/api/gateway/tasks/{run_id}/cancel")
+        async def api_gateway_task_cancel(req: Request, run_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked:
+                return blocked
+            from core.mcp.gateway import get_gateway
+            run = get_gateway().cancel_task(run_id)
+            if not run:
+                return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
+            return {"ok": True, "task": run}
+
+        @app.get("/api/gateway/approvals")
+        async def api_gateway_approvals_list(req: Request, limit: int = 40):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            return {"ok": True, "approvals": get_gateway().list_approvals(limit=limit)}
+
+        @app.post("/api/gateway/approvals/{approval_id}/approve")
+        async def api_gateway_approval_approve(req: Request, approval_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked:
+                return blocked
+            from core.mcp.gateway import get_gateway
+            res = get_gateway().decide_approval(approval_id, approve=True, decided_by="owner")
+            if not res:
+                return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
+            return JSONResponse(res, status_code=200 if res.get("ok") else 409)
+
+        @app.post("/api/gateway/approvals/{approval_id}/reject")
+        async def api_gateway_approval_reject(req: Request, approval_id: str):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            blocked = _reject_cross_site(req)
+            if blocked:
+                return blocked
+            from core.mcp.gateway import get_gateway
+            res = get_gateway().decide_approval(approval_id, approve=False, decided_by="owner")
+            if not res:
+                return JSONResponse({"ok": False, "error": "Not found"}, status_code=404)
+            return JSONResponse(res, status_code=200 if res.get("ok") else 409)
+
+        @app.get("/api/gateway/logs")
+        async def api_gateway_logs(req: Request, limit: int = 50):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            return {"ok": True, "logs": get_gateway().recent_logs(limit=limit)}
+
+        @app.get("/api/gateway/stream")
+        async def api_gateway_stream(req: Request):
+            if not _auth(req):
+                return JSONResponse({"ok": False, "error": "Unauthorized"}, status_code=401)
+            from core.mcp.gateway import get_gateway
+            gw = get_gateway()
+            q = gw.subscribe()
+
+            async def _gen():
+                try:
+                    yield f"data: {json.dumps({'event': 'gateway.connected', 'health': gw.health_snapshot()})}\n\n"
+                    while True:
+                        if await req.is_disconnected():
+                            break
+                        try:
+                            ev = await asyncio.wait_for(q.get(), timeout=15.0)
+                            yield f"data: {json.dumps(ev)}\n\n"
+                        except asyncio.TimeoutError:
+                            yield ": keepalive\n\n"
+                finally:
+                    gw.unsubscribe(q)
+
+            return StreamingResponse(_gen(), media_type="text/event-stream")
 
         return app
 

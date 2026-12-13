@@ -1,0 +1,25 @@
+# Integration Card — [tool / skill / MCP / API / provider]
+
+- Requirement IDs:
+- Component name:
+- Official source/repository:
+- Version/tag/commit:
+- Maintainer and last meaningful activity:
+- Licence and commercial use:
+- Security advisories/dependency scan:
+- Runtime/OS compatibility:
+- Dependencies and install method:
+- Permissions required:
+- Secrets required (names only):
+- Network/data egress:
+- Resource footprint:
+- API/SDK stability:
+- Existing project overlap:
+- Fit and limitations:
+- Action: REUSE / ADAPT / EXTEND / BUILD / REPLACE / OPTIONAL / DEFER / NOT_APPLICABLE
+- Adapter/contract design:
+- Isolation/staging method:
+- Test cases:
+- Observability/audit fields:
+- Rollback/uninstall:
+- Decision and evidence:

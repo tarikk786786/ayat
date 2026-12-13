@@ -14,14 +14,18 @@ import uvicorn
 from playwright.sync_api import sync_playwright
 from starlette.testclient import TestClient
 
+from core.brain_orchestrator import BrainOrchestrator, PROVIDER_REGISTRY
 from core.capability_adapter import (
     SUPPORTED_CAPABILITY_TYPES,
     adapt_capability,
     detect_repo_kind_and_install,
     get_capability_center_state,
     rollback_capability,
+    run_capability_sandbox_test,
     toggle_capability,
 )
+from core.event_bus import list_events, publish
+from core.migrations import run_migrations
 from core.voice_router import route_voice
 from dashboard.server import DashboardServer
 from memory.config_manager import AVAILABLE_VOICES, DEFAULT_VOICE
@@ -49,6 +53,9 @@ def test_capability_adapter_engine():
     ok_res = adapt_capability("test_cap", name="Test Cap", purpose="Safe adapted tool", cap_type="mcp_server", approved=True)
     assert ok_res["ok"] and ok_res["status"] == "installed"
 
+    sb_res = run_capability_sandbox_test("test_cap")
+    assert sb_res["ok"] and sb_res["status"] == "running"
+
     t_res = toggle_capability("test_cap", False)
     assert t_res["status"] == "disabled"
 
@@ -57,6 +64,20 @@ def test_capability_adapter_engine():
 
     st = get_capability_center_state()
     assert st["ok"] and any(i["cap_id"] == "test_cap" for i in st["items"])
+
+    # Verify DB migrations, multi-provider orchestrator chain & event bus
+    mig = run_migrations()
+    assert mig["ok"] and mig["current_version"] >= 5
+
+    pids = {p["id"] for p in PROVIDER_REGISTRY}
+    for req_p in ("groq", "openrouter", "nvidia", "deepseek", "huggingface", "aimlapi", "gemini"):
+        assert req_p in pids, f"Missing provider {req_p}"
+    orch = BrainOrchestrator()
+    assert isinstance(orch.build_provider_chain(), list)
+
+    ev = publish("ayat.test.event", "test_suite", {"verified": True})
+    assert ev["topic"] == "ayat.test.event"
+    assert any(e["topic"] == "ayat.test.event" for e in list_events(limit=10))
 
 
 def test_capability_center_apis_and_e2e():
@@ -93,6 +114,13 @@ def test_capability_center_apis_and_e2e():
         page.get_by_role("button", name="Capabilities", exact=True).click()
         page.get_by_text("AYAT CAPABILITY CENTER", exact=True).wait_for(state="visible", timeout=3000)
         page.get_by_role("button", name="Adaptation Logs", exact=True).click()
+
+        page.get_by_role("button", name="Voice Lab", exact=True).click()
+        page.get_by_text("AYAT VOICE LABORATORY", exact=True).wait_for(state="visible", timeout=3000)
+        page.get_by_role("button", name="Command Palette", exact=True).click()
+        page.get_by_role("dialog", name="Global Command Palette").wait_for(state="visible", timeout=2000)
+        page.keyboard.press("Escape")
+        page.get_by_role("button", name="Toggle Theme", exact=True).click()
         page.wait_for_timeout(200)
         browser.close()
 

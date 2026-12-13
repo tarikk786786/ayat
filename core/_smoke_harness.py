@@ -163,7 +163,7 @@ def main() -> None:
         box: dict = {}
         before = len(qt_messages)
 
-        def call():
+        def call(rec=rec, params=params, player=player, box=box):
             try:
                 box["value"] = _call_run(rec.run, params, player, None)
             except BaseException:

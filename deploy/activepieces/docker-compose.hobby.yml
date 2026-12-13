@@ -1,0 +1,35 @@
+# AYAT — lightweight Activepieces hobby stack (single container, embedded DB).
+# Requires Docker on the host. Not started by AYAT itself.
+#
+#   cp env.example .env   # edit AP_FRONTEND_URL if needed
+#   docker compose -f docker-compose.hobby.yml -p ayat-activepieces --env-file .env up -d
+#   curl http://localhost:8080/api/v1/health
+#
+# Production / multi-instance: use Activepieces' official compose
+# (PostgreSQL + Redis) via https://get.activepieces.com — do not scale this hobby file.
+
+services:
+  activepieces:
+    image: activepieces/activepieces:latest
+    container_name: ayat-activepieces
+    ports:
+      - "${AP_HOST_PORT:-8080}:80"
+    stop_grace_period: 705s
+    environment:
+      AP_DB_TYPE: PGLITE
+      AP_REDIS_TYPE: MEMORY
+      AP_FRONTEND_URL: ${AP_FRONTEND_URL:-http://localhost:8080}
+      # Optional: pin MCP public URL when behind a reverse proxy
+      # AP_MCP_URL: ${AP_MCP_URL:-}
+    volumes:
+      - activepieces_data:/root/.activepieces
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/api/v1/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+volumes:
+  activepieces_data:

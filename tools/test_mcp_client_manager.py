@@ -103,14 +103,15 @@ def test_http_echo_server_connect_and_call():
         stderr=subprocess.PIPE,
     )
     try:
-        # Wait until the HTTP listener accepts connections.
+        # Wait until the HTTP listener accepts direct localhost connections (bypassing any OS proxy).
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         deadline = time.time() + 15
         while time.time() < deadline:
             if proc.poll() is not None:
                 err = (proc.stderr.read() or b"").decode("utf-8", errors="replace")[:500]
                 raise AssertionError(f"HTTP echo server exited early: {err}")
             try:
-                urllib.request.urlopen(endpoint, timeout=0.5)
+                opener.open(endpoint, timeout=0.5)
             except urllib.error.HTTPError:
                 break  # server is up (MCP may reject plain GET)
             except Exception:

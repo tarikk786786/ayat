@@ -95,9 +95,11 @@ from core                      import confirm as confirm_gate
 from core                      import audio_devices
 from core.action_loader        import discover_actions
 from core.echo                 import EchoGuard
+from providers.vad_silero      import SileroVAD as _SileroVAD
 from core.viseme               import VisemeStream
 from core.wake_word            import (
     WakeWordDetector, is_ready as wake_is_ready, install_and_download as wake_install,
+    wake_phrase_label as wake_label,
 )
 
 # How long the assistant stays awake with no user speech before it auto-sleeps
@@ -639,6 +641,17 @@ class JarvisLive:
         self._ptt                  = None    # core.hotkey.PushToTalk
         self._out_level            = 0.0     # level of the audio being played right now
         self._echo                 = EchoGuard()
+        # ── Barge-in (ADR-005): default OFF until recorded-audio FP validation.
+        # Median smoothing n=6, threshold 0.65, min 5 consecutive frames,
+        # EchoGuard dual-gate. One VAD owner: providers/vad_silero.py.
+        self._barge_in_vad         = None
+        self._barge_in_loading     = False
+        self._barge_in_enabled     = get_barge_in_enabled()
+        self._barge_in_threshold   = get_barge_in_threshold()
+        self._barge_in_min_frames  = get_barge_in_min_frames()
+        self._barge_in_speech_frames = 0
+        self._barge_in_smoothing_n = 6
+        self._barge_in_probs       = []
         # `stream.write()` returns when the buffer accepts the audio, not when the
         # speaker has finished with it, so sound is still in the room after the
         # speaking flag drops. Streaming the microphone during that gap is how an
@@ -651,23 +664,6 @@ class JarvisLive:
         # handed to the device far faster than they play, so "now" ran the lips
         # ahead of the words and cut every schedule short. 0 = nothing playing.
         self._play_cursor          = 0.0
-
-        # ── Conversation state machine ──────────────────────────────────────
-        # IDLE → LISTENING → THINKING → SPEAKING → INTERRUPTING → LISTENING
-        self._conv_state           = "IDLE"
-        self._conv_state_lock      = threading.Lock()
-
-        # ── Real-time barge-in detection ───────────────────────────────────
-        # Silero VAD for continuous monitoring during JARVIS speech
-        self._barge_in_vad         = None       # lazy-loaded SileroVAD instance
-        self._barge_in_enabled     = True       # master switch from config
-        self._barge_in_threshold   = 0.5        # VAD speech probability threshold
-        self._barge_in_min_frames  = 3          # consecutive speech frames required
-        self._barge_in_speech_frames = 0        # running count of speech frames
-        self._barge_in_vad_state   = None       # Silero VAD hidden state
-        self._barge_in_vad_model   = None       # Silero VAD ONNX model
-        self._barge_in_smoothing_n = 4          # smoothing window (frames)
-        self._barge_in_probs       = []         # recent VAD probabilities
         self.ui.on_push_to_talk   = self.set_push_to_talk
         self.ui.ptt_hold          = self._on_ptt
         self.ui.on_text_command   = self._on_text_command
@@ -796,12 +792,6 @@ class JarvisLive:
                 self.set_push_to_talk(True)
             except Exception as e:
                 print(f"[JARVIS] ⚠ Push-to-talk unavailable: {e}")
-
-        # Restore barge-in configuration
-        self._barge_in_enabled = get_barge_in_enabled()
-        self._barge_in_threshold = get_barge_in_threshold()
-        self._barge_in_min_frames = get_barge_in_min_frames()
-
         # UI control surface for the Wake Word settings section.
         self.ui.wake_is_ready    = wake_is_ready          # () -> bool
         self.ui.wake_get_state   = self._wake_state       # () -> dict
@@ -839,7 +829,7 @@ class JarvisLive:
         self._awake = True
         self._last_user_speech = time.monotonic()   # start the auto-sleep clock now
         if not self.ui.muted:
-            self._set_conv_state("LISTENING")
+            self.ui.set_state("LISTENING")
         self.ui.write_log(f"SYS: Awake — {reason}.")
 
     def sleep(self, reason: str = "timeout") -> None:
@@ -851,7 +841,7 @@ class JarvisLive:
             detector.reset()        # nothing heard before sleeping may wake it again
         self.set_speaking(False)
         self.ui.set_state("SLEEPING")
-        self.ui.write_log(f"SYS: Sleeping — {reason}. Say 'Hey Ayat' to wake me.")
+        self.ui.write_log(f"SYS: Sleeping — {reason}. Say '{wake_label()}' to wake me.")
 
     async def _run_sleep_watch(self) -> None:
         """Auto-sleep after the configured silence window (wake-word mode only)."""
@@ -1290,34 +1280,11 @@ class JarvisLive:
         """True while the speakers may still be finishing our last sentence."""
         return time.monotonic() < self._tail_until
 
-    def _set_conv_state(self, state: str) -> None:
-        """Update conversation state machine and notify UI.
-
-        State transitions:
-        IDLE → LISTENING → THINKING → SPEAKING → INTERRUPTING → LISTENING
-        """
-        with self._conv_state_lock:
-            old_state = self._conv_state
-            self._conv_state = state
-        # Map internal states to UI states
-        ui_state_map = {
-            "IDLE": "IDLE",
-            "LISTENING": "LISTENING",
-            "THINKING": "THINKING",
-            "SPEAKING": "SPEAKING",
-            "INTERRUPTING": "INTERRUPTED",
-        }
-        ui_state = ui_state_map.get(state, state)
-        self.ui.set_state(ui_state)
-        if old_state != state:
-            self.ui.write_log(f"SYS: Conversation state: {old_state} → {state}")
-
     def set_speaking(self, value: bool):
         with self._speaking_lock:
             self._is_speaking = value
         if value:
             self._tail_until = 0.0
-            self._set_conv_state("SPEAKING")
         else:
             # Hold the guard open across the device's own output latency plus a
             # margin for the room. The microphone is NOT muted during it — the
@@ -1329,8 +1296,11 @@ class JarvisLive:
             # still needs it to recognise our own voice. It is dropped when the
             # tail expires. What the guard learned about the room always stays.
             self._out_level = 0.0
-            if not self.ui.muted:
-                self._set_conv_state("LISTENING")
+        if value:
+            self._reset_barge_in_vad()  # TTS must not corrupt VAD state (ADR-005)
+            self.ui.set_state("SPEAKING")
+        elif not self.ui.muted:
+            self.ui.set_state("LISTENING")
 
     def set_push_to_talk(self, enabled: bool) -> str:
         """Turn hold-to-talk on or off. Returns the scope actually achieved."""
@@ -1394,14 +1364,13 @@ class JarvisLive:
                 # again. Two different ideas were sharing one state.
                 state = ("SLEEPING" if (self._wake_enabled and not self._awake)
                          else "LISTENING")
-            self._set_conv_state(state)
+            self.ui.set_state(state)
         except Exception:
             pass
 
     def interrupt(self) -> None:
         """Stop JARVIS mid-speech: drain queued audio and open mic immediately."""
         self._interrupted = True
-        self._set_conv_state("INTERRUPTING")
         q = self.audio_in_queue
         if q:
             drained = 0
@@ -1428,64 +1397,54 @@ class JarvisLive:
             except Exception:
                 pass
         self.ui.write_log("SYS: Interrupted — listening...")
+        self._reset_barge_in_vad()
 
-    async def _load_barge_in_vad(self):
-        """Lazily load Silero VAD for real-time barge-in detection."""
-        if self._barge_in_vad_model is not None:
-            return True
+    # ── Barge-in helpers (ADR-005) ───────────────────────────────────────────
+    def _reset_barge_in_vad(self) -> None:
+        self._barge_in_speech_frames = 0
+        self._barge_in_probs.clear()
+        if self._barge_in_vad is not None:
+            try:
+                self._barge_in_vad.reset_state()
+            except Exception:
+                pass
+
+    async def _load_barge_in_vad(self) -> None:
+        """Lazy-load Silero VAD off the audio thread; failure stays disabled."""
         try:
-            import onnxruntime as ort
-            from huggingface_hub import hf_hub_download
-            import numpy as np
-
-            # Silero VAD (onnx-community/silero-vad) - MIT licensed
-            repo = "onnx-community/silero-vad"
-            filename = "onnx/model.onnx"
-            path = hf_hub_download(repo_id=repo, filename=filename)
-            self._barge_in_vad_model = ort.InferenceSession(
-                path, providers=["CPUExecutionProvider"])
-            # Initial hidden state: (2, 1, 128) for Silero VAD
-            self._barge_in_vad_state = np.zeros((2, 1, 128), dtype=np.float32)
+            vad = _SileroVAD({"log": lambda m: self.ui.write_log(str(m))})
+            await asyncio.to_thread(vad.process_pcm, b"\x00" * 1024, SEND_SAMPLE_RATE)
+            self._barge_in_vad = vad
             self.ui.write_log("SYS: Barge-in VAD loaded")
-            return True
         except Exception as e:
             self.ui.write_log(f"SYS: Barge-in VAD unavailable: {e}")
+            self._barge_in_enabled = False
+        finally:
+            self._barge_in_loading = False
+
+    def _barge_in_frame(self, indata) -> bool:
+        """One mic frame while speaking. True only when VAD (median-smoothed)
+        AND EchoGuard both agree it is user speech. Callback-thread safe:
+        never blocks on model load — schedules it once and returns False."""
+        import statistics
+        if self._barge_in_vad is None:
+            if self._loop and not self._barge_in_loading:
+                self._barge_in_loading = True
+                asyncio.run_coroutine_threadsafe(self._load_barge_in_vad(), self._loop)
             return False
-
-    def _process_barge_in_frame(self, indata, sample_rate: int = 16000) -> float:
-        """Process a single audio frame through Silero VAD for barge-in detection.
-
-        Returns speech probability [0, 1]. Runs in audio callback thread.
-        """
-        import numpy as np
-        from core import audio
-
-        if self._barge_in_vad_model is None:
-            return 0.0
-
-        # Silero expects 512 samples at 16kHz = 32ms
-        chunk_bytes = 512 * 2  # 16-bit
-        frame = indata.tobytes()[:chunk_bytes]
-        if len(frame) < chunk_bytes:
-            frame = frame + b'\x00' * (chunk_bytes - len(frame))
-
-        samples = audio.to_float32(frame)
-        ort_inputs = {
-            "input": samples.reshape(1, -1),
-            "state": self._barge_in_vad_state,
-            "sr": np.array([sample_rate], dtype=np.int64)
-        }
+        prob = self._barge_in_vad.process_pcm(bytes(indata[:1024]), SEND_SAMPLE_RATE)
+        self._barge_in_probs.append(prob)
+        if len(self._barge_in_probs) > self._barge_in_smoothing_n:
+            self._barge_in_probs.pop(0)
+        if statistics.median(self._barge_in_probs) < self._barge_in_threshold:
+            return False
+        mic_level = _pcm_level(indata)
+        if not self._echo._hist or mic_level < 0.06:
+            return False
         try:
-            ort_outs = self._barge_in_vad_model.run(None, ort_inputs)
-            prob = float(ort_outs[0][0][0])
-            self._barge_in_vad_state = ort_outs[1]
-            return prob
+            return bool(self._echo.is_user_speech(indata, SEND_SAMPLE_RATE, mic_level))
         except Exception:
-            return 0.0
-
-    async def _async_interrupt(self) -> None:
-        """Async interrupt called from audio callback thread via run_coroutine_threadsafe."""
-        self.interrupt()
+            return False
 
     def speak(self, text: str):
         if not self._loop or not self.session:
@@ -1515,8 +1474,6 @@ class JarvisLive:
             self._asst_name = "JARVIS"
             _user_name = ""
 
-        # Shared Phase E context: keep Live's legacy PROMPT_CORE memory block and
-        # add ORIN→TaskEngine routing honesty without replacing Live wiring.
         try:
             from core.prompt_context import build_shared_context
 
@@ -1721,7 +1678,7 @@ class JarvisLive:
 
         print(f"[JARVIS] 🔧 {name}  {args}")
         _t_tool = time.monotonic()
-        self._set_conv_state("THINKING")
+        self.ui.set_state("THINKING")
 
 
         if name == "save_memory":
@@ -1890,7 +1847,17 @@ class JarvisLive:
                     )
                     result = r or "Done."
                 else:
-                    result = f"Unknown tool: {name}"
+                    try:
+                        from core.mcp.gateway import get_gateway
+                        gw = get_gateway()
+                        gw.initialize()
+                        gw_res = await gw.invoke_tool(name, args, actor="live", agent_role="owner", source="live")
+                        if gw_res.get("ok"):
+                            result = str(gw_res.get("text") or gw_res.get("output") or "Done.")
+                        else:
+                            result = str(gw_res.get("error") or f"Unknown tool: {name}")
+                    except Exception:
+                        result = f"Unknown tool: {name}"
 
         except Exception as e:
             result = f"Tool '{name}' failed: {e}"
@@ -1898,7 +1865,7 @@ class JarvisLive:
             self.speak_error(name, e)
 
         if not self.ui.muted:
-            self._set_conv_state("LISTENING")
+            self.ui.set_state("LISTENING")
 
         # How long the tool itself took. A long silence after a tool call is
         # either this number or the model's own time before and after it — and
@@ -1961,63 +1928,35 @@ class JarvisLive:
                 jarvis_speaking = self._is_speaking
 
             # ── Barge-in ─────────────────────────────────────────────────────
-            # While JARVIS talks the mic is not streamed to the model, but we
-            # continuously monitor it locally for genuine user speech using
-            # Silero VAD combined with EchoGuard's content-based echo
-            # cancellation. This enables true real-time interruption.
+            # While JARVIS talks the mic is not streamed, but it is still worth
+            # listening to locally: if the user starts speaking, cut the answer
+            # short the way a person would stop when interrupted.
+            #
+            # The whole difficulty is echo — on speakers the mic hears JARVIS.
+            # So the test is not "is the mic loud" but "is the mic louder than
+            # the echo of what we are playing right now", sustained long enough
+            # that a cough or a keystroke cannot trigger it.
             if jarvis_speaking:
-                # Run barge-in detection if enabled
+                # Nothing is streamed while JARVIS talks. Barge-in (opt-in,
+                # ADR-005): monitor the mic locally; interrupt only when
+                # median-smoothed Silero VAD AND EchoGuard agree for
+                # `min_frames` consecutive frames. Any error here must never
+                # disturb the audio callback.
                 if self._barge_in_enabled:
                     try:
-                        # Ensure VAD model is loaded (lazy init)
-                        if self._barge_in_vad_model is None:
-                            # Schedule async load, but don't block audio callback
-                            if self._loop and not getattr(self, '_barge_in_loading', False):
-                                self._barge_in_loading = True
-                                asyncio.run_coroutine_threadsafe(
-                                    self._load_barge_in_vad(), self._loop)
+                        if self._barge_in_frame(indata):
+                            self._barge_in_speech_frames += 1
                         else:
-                            # Process frame through Silero VAD
-                            prob = self._process_barge_in_frame(indata, SEND_SAMPLE_RATE)
-
-                            # Smoothing: maintain a rolling window of probabilities
-                            self._barge_in_probs.append(prob)
-                            if len(self._barge_in_probs) > self._barge_in_smoothing_n:
-                                self._barge_in_probs.pop(0)
-
-                            # Compute smoothed probability
-                            avg_prob = sum(self._barge_in_probs) / len(self._barge_in_probs)
-
-                            # EchoGuard content-based check for additional robustness
-                            mic_level = _pcm_level(indata)
-                            echo_check = False
-                            if self._echo._hist and mic_level >= 0.06:  # _MIN_LEVEL
-                                try:
-                                    echo_check = self._echo.is_user_speech(
-                                        indata, SEND_SAMPLE_RATE, mic_level)
-                                except Exception:
-                                    pass
-
-                            # Decision: both VAD and EchoGuard must agree
-                            is_speech = (avg_prob >= self._barge_in_threshold) and echo_check
-
-                            if is_speech:
-                                self._barge_in_speech_frames += 1
-                            else:
-                                self._barge_in_speech_frames = 0
-
-                            # Trigger interrupt after consecutive speech frames
-                            if self._barge_in_speech_frames >= self._barge_in_min_frames:
-                                # Use call_soon_threadsafe to call interrupt on the event loop
-                                if self._loop:
-                                    self._barge_in_speech_frames = 0
-                                    self._barge_in_probs.clear()
-                                    asyncio.run_coroutine_threadsafe(
-                                        self._async_interrupt(), self._loop)
+                            self._barge_in_speech_frames = 0
+                        if self._barge_in_speech_frames >= self._barge_in_min_frames:
+                            self._barge_in_speech_frames = 0
+                            self._barge_in_probs.clear()
+                            print("[BARGE-IN] user speech detected during playback")
+                            if self._loop:
+                                asyncio.run_coroutine_threadsafe(
+                                    self.interrupt(), self._loop)
                     except Exception:
-                        # Any error in barge-in detection must not disturb audio
                         pass
-                # Nothing is streamed to the model while JARVIS talks
                 return
 
             # ── Echo tail ────────────────────────────────────────────────────
@@ -2927,7 +2866,7 @@ class JarvisLive:
             try:
                 self._ensure_executor()
                 print("[JARVIS] Connecting...")
-                self._set_conv_state("THINKING")
+                self.ui.set_state("THINKING")
                 # Pick the rung to open the conversation on. A model resting
                 # off a quota limit is skipped; the name is published back to
                 # LIVE_MODEL so plugins follow whatever is actually in use.
@@ -2976,7 +2915,7 @@ class JarvisLive:
                     # the session it belongs to.
                     _orig_send = session.send_client_content
 
-                    async def _send_and_arm(*a, **kw):
+                    async def _send_and_arm(*a, _orig_send=_orig_send, **kw):
                         result = await _orig_send(*a, **kw)
                         self._arm_stall()
                         return result
@@ -3033,7 +2972,7 @@ class JarvisLive:
                         self.ui.write_log("SYS: AYAT online — sleeping. Say 'Hey Ayat' to wake me.")
                     else:
                         self._awake = True
-                        self._set_conv_state("LISTENING")
+                        self.ui.set_state("LISTENING")
                         self.ui.write_log("SYS: AYAT online.")
 
                     # What this machine will not permit, said once, on screen.

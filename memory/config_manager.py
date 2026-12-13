@@ -629,8 +629,13 @@ def _get_barge_in_cfg() -> dict:
 
 
 def get_barge_in_enabled() -> bool:
-    """Whether real-time barge-in (voice interruption) is enabled."""
-    return bool(_get_barge_in_cfg().get("enabled", True))
+    """Whether real-time barge-in (voice interruption) is enabled.
+
+    Defaults OFF (ADR-005): the original tuning measured a 96.2% synthetic
+    false-positive rate, so barge-in stays opt-in until recorded-audio
+    validation on target hardware passes.
+    """
+    return bool(_get_barge_in_cfg().get("enabled", False))
 
 
 def save_barge_in_enabled(enabled: bool) -> None:
@@ -642,9 +647,9 @@ def save_barge_in_enabled(enabled: bool) -> None:
 def get_barge_in_threshold() -> float:
     """VAD speech probability threshold for barge-in detection (0.0-1.0)."""
     try:
-        return max(0.1, min(1.0, float(_get_barge_in_cfg().get("threshold", 0.5))))
+        return max(0.1, min(1.0, float(_get_barge_in_cfg().get("threshold", 0.65))))
     except (TypeError, ValueError):
-        return 0.5
+        return 0.65
 
 
 def save_barge_in_threshold(value: float) -> None:
@@ -656,9 +661,9 @@ def save_barge_in_threshold(value: float) -> None:
 def get_barge_in_min_frames() -> int:
     """Minimum consecutive speech frames required to trigger barge-in."""
     try:
-        return max(1, min(20, int(_get_barge_in_cfg().get("min_frames", 3))))
+        return max(1, min(20, int(_get_barge_in_cfg().get("min_frames", 5))))
     except (TypeError, ValueError):
-        return 3
+        return 5
 
 
 def save_barge_in_min_frames(value: int) -> None:

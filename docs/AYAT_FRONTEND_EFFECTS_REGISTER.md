@@ -76,7 +76,7 @@
 
 | Repo | Decision | Notes |
 |---|---|---|
-| Motion (Framer Motion) | **ADOPT V1** | App chrome, panels, message enter |
+| Motion (Framer Motion) | EVALUATE V2 | Only if CSS transitions are insufficient; not installed in current package set |
 | GSAP (+ ScrollTrigger) | EVALUATE V2 | Complex cinematic sequences only |
 | Anime.js / Mo.js / Popmotion | REJECT default | Overlap with Motion |
 | React Spring | EVALUATE | Alternative to Motion — choose one |
@@ -180,3 +180,39 @@ Fonts already: Plus Jakarta Sans · Cormorant Garamond · JetBrains Mono.
 | V1 | `zustand`, optional `detect-gpu`, optional `motion` |
 | V2 | One of `{echarts, recharts}` + `@xyflow/react` + optional `@react-three/postprocessing` |
 | V3 | Lottie/Rive **or** tsParticles — not both unless measured |
+
+
+## 16. New animation and avatar research (2026-12-09)
+
+| Repository | Decision | AYAT application |
+|---|---|---|
+| [Avatoon](https://github.com/khaledalam/avatoon) | STUDY / prototype behind adapter | R3F viseme timelines, head motion, blink and gesture API; requires a GLB with morph targets. Current procedural avatar is not a morph-target rig. |
+| [Talking Avatar](https://github.com/interviewflowai/talking-avatar) | STUDY / prototype only | Small browser viseme model and audio-driven mouth movement. Its README says English-trained and face-only; do not treat it as Hinglish/Urdu-ready without a benchmark. |
+| [Three VFX](https://github.com/mustache-dev/Three-VFX) | DEFER | GPU particle/VFX work is WebGPU-first with fallback constraints; AYAT currently uses WebGL R3F. Do not add a second renderer before measured need. |
+| [Nachi](https://github.com/reifier-k/nachi) | REJECT for production now | Explicitly experimental and not production-ready; WebGPU/Three version constraints. |
+| [React Three Fiber](https://github.com/pmndrs/react-three-fiber) | KEEP | Existing scene ownership and animation loop. |
+| [Motion](https://github.com/motiondivision/motion) | EVALUATE after package-lock/build check | Use only for DOM panels and transitions if CSS no longer meets requirements; never animate the same node from CSS, Motion and GSAP at once. |
+
+### VXE animation contract
+
+- All effects are bound to real AyatState / backend events. Never infer execution or success from animation alone.
+- idle: low-amplitude breathing and occasional blink; no constant high-frequency particle work.
+- listening: green ring pulse and input meter driven by actual microphone RMS.
+- thinking: slow gold orbit and subtle gaze/head pose.
+- speaking: audio-level or timed viseme-driven mouth movement; do not fake word-level lip-sync from a sine wave.
+- executing: highlight the real active tool/task node and show elapsed time from backend events.
+- completed: brief success flash only after verified completion.
+- interrupted: stop mouth/audio animation immediately and transition to listening/idle.
+- error: restrained error pulse plus readable error details; no alarm animation loop.
+- reducedMotion and ECO: static scene, no perpetual orbit, CSS transitions near-zero, no unnecessary useFrame buffer updates.
+- The new stage ring/meter is a lightweight VXE layer; meter amplitude must come from real audio level, not a random generator.
+- Future facial rig work must use one animation owner per morph target: blink, viseme, expression and gaze weights must not overwrite one another.
+
+### Avatar upgrade phases
+
+1. VXE stage (implemented on upgrade branch): state-specific aura/orbit, listening meter, reduced-motion CSS behavior and 2D fallback states.
+2. Audio-synced face: replace sine-wave jaw approximation with provider viseme timestamps or a local audio-to-viseme model; keep a graceful RMS fallback.
+3. Expression blend layer: blend idle/listening/thinking/caring/happy/concerned expressions with explicit weights; no expression writes to blink-owned channels.
+4. Gesture library: short, interruptible, state-triggered upper-body gestures; no constant animation when idle.
+5. Rig upgrade: evaluate a properly licensed GLB/GLTF with blendshapes and animation clips; preserve modest outfit/hijab options and current procedural fallback.
+6. Adaptive renderer: only evaluate WebGPU VFX/postprocessing after actual device/FPS measurements; retain WebGL and 2D fallbacks.

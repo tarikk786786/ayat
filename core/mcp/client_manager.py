@@ -125,17 +125,62 @@ class McpClientManager:
         if transport in {"streamable-http", "sse"}:
             if not endpoint.startswith(("http://", "https://")):
                 raise ValueError("HTTP/SSE MCP servers require an http(s) endpoint URL")
+            from urllib.parse import urlparse
+            host = (urlparse(endpoint).hostname or "").lower()
+            is_loopback = host in {"127.0.0.1", "localhost", "::1"}
             if transport == "sse":
                 from mcp.client.sse import sse_client
 
-                async with sse_client(endpoint) as (read, write):
+                extra_kw: dict[str, Any] = {}
+                if is_loopback:
+                    import httpx
+                    extra_kw["httpx_client_factory"] = (
+                        lambda headers=None, timeout=None, auth=None: httpx.AsyncClient(
+                            headers=headers,
+                            timeout=timeout,
+                            auth=auth,
+                            trust_env=False,
+                            follow_redirects=True,
+                        )
+                    )
+                async with sse_client(endpoint, **extra_kw) as (read, write):
                     async with ClientSession(read, write) as session:
                         init = await session.initialize()
                         return await work(session, init)
 
-            from mcp.client.streamable_http import streamablehttp_client
+            import inspect
+            from mcp.client import streamable_http as sh_mod
 
-            async with streamablehttp_client(endpoint) as (read, write, _get_sid):
+            sh_client = getattr(sh_mod, "streamable_http_client", None) or getattr(
+                sh_mod, "streamablehttp_client"
+            )
+            sig = inspect.signature(sh_client)
+            extra_kw = {}
+            if is_loopback:
+                import httpx
+                if "http_client" in sig.parameters:
+                    async with httpx.AsyncClient(
+                        trust_env=False,
+                        follow_redirects=True,
+                        timeout=30.0,
+                    ) as http_client:
+                        async with sh_client(endpoint, http_client=http_client) as streams:
+                            read, write = streams[0], streams[1]
+                            async with ClientSession(read, write) as session:
+                                init = await session.initialize()
+                                return await work(session, init)
+                if "httpx_client_factory" in sig.parameters:
+                    extra_kw["httpx_client_factory"] = (
+                        lambda headers=None, timeout=None, auth=None: httpx.AsyncClient(
+                            headers=headers,
+                            timeout=timeout,
+                            auth=auth,
+                            trust_env=False,
+                            follow_redirects=True,
+                        )
+                    )
+            async with sh_client(endpoint, **extra_kw) as streams:
+                read, write = streams[0], streams[1]
                 async with ClientSession(read, write) as session:
                     init = await session.initialize()
                     return await work(session, init)
@@ -177,8 +222,8 @@ class McpClientManager:
                         {
                             "name": getattr(tool, "name", ""),
                             "description": getattr(tool, "description", "") or "",
-                            "inputSchema": getattr(tool, "inputSchema", None)
-                            or getattr(tool, "input_schema", None)
+                            "inputSchema": getattr(tool, "input_schema", None)
+                            or getattr(tool, "inputSchema", None)
                             or {},
                         }
                     )
@@ -188,7 +233,7 @@ class McpClientManager:
                 self._with_session(server, _work),
                 timeout=45.0,
             )
-            server_info = getattr(init, "serverInfo", None) or getattr(init, "server_info", None)
+            server_info = getattr(init, "server_info", None) or getattr(init, "serverInfo", None)
             live = LiveMcpState(
                 server_id=sid,
                 status="CONNECTED",
@@ -196,7 +241,7 @@ class McpClientManager:
                 last_error="",
                 last_health_at=time.time(),
                 server_name=getattr(server_info, "name", "") if server_info else "",
-                protocol_version=str(getattr(init, "protocolVersion", "") or getattr(init, "protocol_version", "") or ""),
+                protocol_version=str(getattr(init, "protocol_version", "") or getattr(init, "protocolVersion", "") or ""),
             )
             async with self._lock:
                 self._live[sid] = live
@@ -291,7 +336,7 @@ class McpClientManager:
                     content.append({"type": btype, "text": str(text)[:4000]})
                 else:
                     content.append({"type": btype, "repr": repr(block)[:500]})
-            is_error = bool(getattr(raw, "isError", False) or getattr(raw, "is_error", False))
+            is_error = bool(getattr(raw, "is_error")) if hasattr(raw, "is_error") else bool(getattr(raw, "isError", False))
             self._audit(sid, name, ok=not is_error, detail=f"blocks={len(content)}")
             return {
                 "ok": not is_error,

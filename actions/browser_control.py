@@ -1331,7 +1331,14 @@ def _log(player, text: str):
     # the terminal like a second navigation. "Opened in operagx: <url>" twice in
     # a row looks exactly like the browser being opened twice, and time was
     # spent looking for a double-open that had never happened.
-    print(f"[Browser] {str(text)[:80]}")
+    msg = str(text)
+    print(f"[Browser] {msg[:80]}")
+    try:
+        from core import event_bus
+        status_val = "FAILED" if msg.startswith("status=failed") or "error" in msg.lower()[:40] else "COMPLETED"
+        event_bus.publish("computer_use.browser", "browser_control", {"summary": msg[:160]}, action="browser_action", status=status_val, summary=msg[:240])
+    except Exception:
+        pass
 
 
 # ── Tool declaration (auto-discovered by core/action_loader.py) ──────────────

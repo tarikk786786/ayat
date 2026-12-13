@@ -41,8 +41,8 @@ export const FloatingWindow: React.FC<Props> = ({
   if (win.minimized) return null
 
   const style: React.CSSProperties = win.maximized
-    ? { position: 'fixed', top: 150, left: 12, right: 12, bottom: 56, zIndex: win.z }
-    : { position: 'fixed', top: win.y, left: win.x, width: win.w, height: win.h, zIndex: win.z }
+    ? { position: 'fixed', top: 232, left: 12, right: 12, bottom: 56, zIndex: win.z }
+    : { position: 'fixed', top: Math.max(226, win.y), left: win.x, width: win.w, height: win.h, zIndex: win.z }
 
   const onPointerDown = (e: React.PointerEvent) => {
     onFocus(win.id)
@@ -56,7 +56,7 @@ export const FloatingWindow: React.FC<Props> = ({
     if (!dragging || !dragRef.current) return
     const dx = e.clientX - dragRef.current.sx
     const dy = e.clientY - dragRef.current.sy
-    onMove(win.id, Math.max(8, dragRef.current.ox + dx), Math.max(64, dragRef.current.oy + dy))
+    onMove(win.id, Math.max(8, dragRef.current.ox + dx), Math.max(226, dragRef.current.oy + dy))
   }
 
   const onPointerUp = () => {

@@ -1,0 +1,13 @@
+services:
+  ayat-backend:
+    build: .
+    container_name: ayat-backend
+    env_file:
+      - .env
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./memory:/app/memory
+      - ./data:/app/data
+      - ./skills:/app/skills
+    restart: unless-stopped
