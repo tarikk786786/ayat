@@ -27,11 +27,12 @@ scratch `_research/ayat-old` (tarikk786786/ayat @ `5593eb8` lineage),
 
 ## In progress
 
-- [ ] Phase 0 exit verification: full `verify_push_ready.py` re-run on
-  committed state; quiet-machine resource baseline (startup/RSS/FPS)
-  per AYAT_RESOURCE_BENCHMARK_PLAN.md.
-- [ ] Desktop startup smoke (`tools/test_desktop_startup.py`) + dashboard
-  `/os/` build check — not yet run this checkpoint.
+- [x] Phase 0 exit verification on committed state (`5239748`):
+  `verify_push_ready.py` → READY (secret scan, compileall, suite 18/18,
+  `dashboard/web` build PASS). `test_desktop_startup.py` PASS
+  (PyQt6 offscreen, 33 stack pages, RSS 109.56 MB).
+- [ ] Quiet-machine resource baseline (idle RSS/CPU, FPS) per
+  AYAT_RESOURCE_BENCHMARK_PLAN.md — baseline machine was 93% RAM-loaded.
 
 ## Blockers (need user/rights-holder decisions)
 
@@ -64,4 +65,6 @@ scratch `_research/ayat-old` (tarikk786786/ayat @ `5593eb8` lineage),
 | 2026-12-14 | `verify_push_ready.py` (baseline) | FAIL `test_ayat_suite.py` (cp1252) |
 | 2026-12-14 | suite + `PYTHONIOENCODING=utf-8` | PASS 18/18 |
 | 2026-12-14 | suite after console fix, default cp1252 | PASS 18/18 |
-| pending | full gate re-run, desktop startup, `/os/` build | NOT RUN |
+| 2026-12-14 | `verify_push_ready.py` @ `5239748` | PASS — READY (incl. vite build) |
+| 2026-12-14 | `test_desktop_startup.py` | PASS (RSS 109.56 MB) |
+| pending | quiet-machine idle/FPS baseline, live mic/voice E2E | NOT RUN |
