@@ -56,10 +56,10 @@ Rollback point: `main` @ `3c52bfa`. Work branch pattern: `cursor/<name>-705a`.
 
 ## PHASE H — POLISH
 
-- [x] Dashboard Approval Center + truthful panels (Plugin/Connector 2-step approval + fail-closed routes)
-- [x] Resource profiles enforced (`VXE ECO/BALANCED/HIGH` + `defusedxml` + headless `data_dir`)
-- [x] Docs/ledger sync; dependency register updates (`mcp>=1.9,<2`, `faster-whisper>=1.1,<2`, `defusedxml>=0.7.1`, `zustand`)
-- [x] Windows E2E verification on user machine (Playwright desktop + Windows `AYAT.exe` build & launcher)
+- Dashboard Approval Center + truthful panels
+- Resource profiles enforced
+- Docs/ledger sync; dependency register updates
+- Windows E2E verification on user machine
 
 ## Definition of done per phase
 

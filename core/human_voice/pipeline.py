@@ -135,14 +135,13 @@ def list_capability_map() -> dict[str, Any]:
             "language_heuristic", "noise_browser_constraints",
         ],
         "understanding": [
-            "intent_via_llm_or_local_companion", "hinglish_urdu_language_contract",
+            "intent_via_llm_or_local_companion", "hinglish_urdu_hindi_odia_heuristic",
             "emotion_text_layers", "conversation_memory_partial",
         ],
         "speaking": [
-            "vexyl_sarvam_azure_edge_openai_sapi_ladder", "prosody_controls", "cooperative_cancel_and_barge_in",
+            "vexyl_sarvam_azure_sapi_ladder", "prosody_controls", "interrupt_partial",
             "female_voice_identity_goal",
         ],
-        "supported_spoken_languages": ["Hinglish", "Urdu"],
         "deferred": [
             "diarization", "vocal_emotion_models", "sound_events", "bolo_pipecat_livekit",
             "full_duplex_web", "dedicated_odia_asr_tts",

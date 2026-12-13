@@ -30,12 +30,9 @@ export function resolveQuality(opts: {
     }
   }
 
-  // Resolve safely in SSR, tests and embedded webviews where browser globals may be absent.
-  const nav = typeof navigator !== 'undefined' ? navigator : undefined
-  const view = typeof window !== 'undefined' ? window : undefined
-  const mem = opts.deviceMemoryGb ?? (nav as (Navigator & { deviceMemory?: number }) | undefined)?.deviceMemory ?? 4
-  const cores = opts.cores ?? nav?.hardwareConcurrency ?? 4
-  const coarse = view?.matchMedia?.('(pointer: coarse)').matches ?? false
+  const mem = opts.deviceMemoryGb ?? (navigator as any).deviceMemory ?? 4
+  const cores = opts.cores ?? navigator.hardwareConcurrency ?? 4
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches
 
   if (mem <= 4 || cores <= 4 || coarse) {
     return {

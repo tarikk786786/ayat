@@ -36,8 +36,9 @@ import requests
 _SENT_END = re.compile(r'(?<=[.!?])\s+|(?<=\n)\s*\n')
 
 def get_base_dir() -> Path:
-    from core.paths import data_dir
-    return data_dir()
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).parent
+    return Path(__file__).resolve().parent.parent
 
 
 BASE_DIR    = get_base_dir()

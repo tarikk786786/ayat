@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -119,17 +118,16 @@ def main() -> int:
     web_changed = any(p.startswith("dashboard/web/") for p in paths)
     if web_changed and not args.skip_web:
         web = ROOT / "dashboard" / "web"
-        npm_bin = shutil.which("npm") or "npm"
         if not (web / "node_modules").exists():
-            inst = run([npm_bin, "ci"], cwd=web, timeout=600)
+            inst = run(["npm", "ci"], cwd=web, timeout=600)
             if inst.returncode != 0:
-                inst = run([npm_bin, "install"], cwd=web, timeout=600)
+                inst = run(["npm", "install"], cwd=web, timeout=600)
             if inst.returncode != 0:
                 print("FAIL: npm install")
                 sys.stdout.write(inst.stdout)
                 sys.stderr.write(inst.stderr)
                 return 1
-        build = run([npm_bin, "run", "build"], cwd=web, timeout=600)
+        build = run(["npm", "run", "build"], cwd=web, timeout=600)
         sys.stdout.write(build.stdout[-4000:] if build.stdout else "")
         if build.returncode != 0:
             print("FAIL: npm run build")

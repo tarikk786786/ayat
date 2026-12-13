@@ -95,32 +95,6 @@ class SileroVAD:
         new_state = ort_outs[1]
         return prob, new_state
 
-    def process_pcm(self, pcm: bytes, sample_rate: int = 16000) -> float:
-        """Synchronously score one 512-sample frame; for the audio callback.
-
-        Loads the model on first call (blocking — callers schedule it off the
-        callback thread). Returns 0.0 until loaded/ready so a missing model
-        can never false-trigger a barge-in.
-        """
-        if self._model is None:
-            try:
-                self._model, self._state = self._load_blocking()
-            except Exception:
-                return 0.0
-        chunk_bytes = _SILERO_CHUNK * 2
-        frame = bytes(pcm[:chunk_bytes])
-        if len(frame) < chunk_bytes:
-            frame = frame + b"\x00" * (chunk_bytes - len(frame))
-        samples = audio.to_float32(frame)
-        prob, self._state = self._process_chunk(
-            self._model, self._state, samples, sample_rate)
-        return prob
-
-    def reset_state(self) -> None:
-        """Reset recurrent state (on TTS start / after interrupt)."""
-        if self._model is not None:
-            self._state = np.zeros((2, 1, 128), dtype=np.float32)
-
     async def stream_vad(self, pcm_stream: AsyncIterator[bytes], sample_rate: int = 16000) -> AsyncIterator[float]:
         """Consume PCM stream, yield speech probability per ~32ms frame."""
         model, state = await self._ensure_model()

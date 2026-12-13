@@ -65,10 +65,7 @@ def test_complete_backend_apis():
     r = client.post("/api/voice/synthesize", headers=headers, json={"text": "Assalamu Alaikum Tarik", "style": "warm", "emotion": "affectionate"})
     assert r.status_code == 200
     synth = r.json()
-    if synth.get("status") == "NO_TTS_ENGINE":
-        assert synth.get("route", {}).get("supported_spoken_language") is True
-    else:
-        assert synth["ok"] is True and len(synth.get("audio_b64", "")) > 100
+    assert synth["ok"] is True and len(synth.get("audio_b64", "")) > 100
 
     # 4. Memory CRUD
     r = client.post("/api/memory", headers=headers, json={"category": "notes", "key": "test_pref", "value": "Emerald and Gold"})

@@ -462,15 +462,6 @@ def run_automation(automation_id: str, db_path: Path = DB_PATH) -> dict[str, Any
         return {"ok": False, "id": automation_id, "status": "DISABLED", "error": "Automation is disabled"}
 
     action = auto.get("action") or {}
-    # Persisted automation payloads may be edited outside this API or left by
-    # older versions. Reject malformed JSON shapes instead of crashing.
-    if not isinstance(action, dict):
-        return {
-            "ok": False,
-            "id": automation_id,
-            "status": "INVALID_ACTION",
-            "error": "Automation action must be a JSON object",
-        }
     action_type = str(action.get("type") or "notify").strip().lower()
     result: dict[str, Any] = {"action_type": action_type}
 
@@ -552,14 +543,7 @@ def create_backup(db_path: Path = DB_PATH, backup_dir: Path = BACKUP_DIR) -> dic
     ts = time.strftime("%Y%m%d_%H%M%S")
     dest = backup_dir / f"ayat_os_{ts}.db"
     shutil.copy2(db_path, dest)
-    val = validate_backup(dest)
-    return {
-        "ok": bool(val.get("ok")),
-        "file": dest.name,
-        "size_kb": round(dest.stat().st_size / 1024.0, 2),
-        "integrity": val.get("integrity"),
-        "sha256": val.get("sha256"),
-    }
+    return {"ok": True, "file": dest.name, "size_kb": round(dest.stat().st_size / 1024.0, 2)}
 
 
 def list_backups(backup_dir: Path = BACKUP_DIR) -> list[dict[str, Any]]:
@@ -567,77 +551,3 @@ def list_backups(backup_dir: Path = BACKUP_DIR) -> list[dict[str, Any]]:
         return []
     files = sorted(backup_dir.glob("ayat_os_*.db"), reverse=True)
     return [{"file": f.name, "size_kb": round(f.stat().st_size / 1024.0, 2), "mtime": f.stat().st_mtime} for f in files[:20]]
-
-
-def validate_backup(backup_file: Path) -> dict[str, Any]:
-    """Run SQLite PRAGMA integrity_check and compute SHA-256 on a backup file."""
-    import hashlib
-    p = Path(backup_file)
-    if not p.is_file():
-        return {"ok": False, "integrity": "FILE_NOT_FOUND", "sha256": ""}
-    conn = None
-    try:
-        conn = sqlite3.connect(str(p))
-        row = conn.execute("PRAGMA integrity_check").fetchone()
-        tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
-        ok = bool(row and str(row[0]).lower() == "ok" and len(tables) > 0)
-        digest = hashlib.sha256(p.read_bytes()).hexdigest()[:16]
-        return {"ok": ok, "integrity": str(row[0] if row else "unknown"), "tables": len(tables), "sha256": digest}
-    except Exception as exc:
-        return {"ok": False, "integrity": f"ERROR: {exc}", "sha256": ""}
-    finally:
-        if conn is not None:
-            try:
-                conn.close()
-            except Exception:
-                pass
-
-
-def restore_backup(
-    backup_file: str | Path,
-    *,
-    db_path: Path = DB_PATH,
-    backup_dir: Path = BACKUP_DIR,
-) -> dict[str, Any]:
-    """Validate backup integrity, save a pre-restore rollback copy, and restore safely."""
-    p = Path(backup_file)
-    if not p.is_absolute():
-        p = (backup_dir / Path(backup_file).name).resolve()
-        if not p.is_relative_to(backup_dir.resolve()):
-            return {"ok": False, "error": "Invalid backup path"}
-    val = validate_backup(p)
-    if not val.get("ok"):
-        return {"ok": False, "status": "CORRUPT_BACKUP", "validation": val}
-
-    pre_bak = db_path.with_suffix(".pre_restore.bak")
-    if db_path.is_file():
-        shutil.copy2(db_path, pre_bak)
-    try:
-        from core.migrations import run_migrations
-        db_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(p, db_path)
-        run_migrations(db_path)
-        post = validate_backup(db_path)
-        if not post.get("ok"):
-            if pre_bak.is_file():
-                shutil.copy2(pre_bak, db_path)
-            return {"ok": False, "status": "POST_RESTORE_FAILED", "validation": post}
-        return {"ok": True, "status": "RESTORED", "file": p.name, "validation": post, "rollback_bak": pre_bak.name}
-    except Exception as exc:
-        if pre_bak.is_file():
-            shutil.copy2(pre_bak, db_path)
-        return {"ok": False, "status": "RESTORE_ERROR", "error": str(exc)}
-
-
-def prune_backups(*, keep: int = 10, backup_dir: Path = BACKUP_DIR) -> dict[str, Any]:
-    if not backup_dir.exists():
-        return {"ok": True, "removed": []}
-    files = sorted(backup_dir.glob("ayat_os_*.db"), reverse=True)
-    removed: list[str] = []
-    for old in files[max(1, keep):]:
-        try:
-            old.unlink()
-            removed.append(old.name)
-        except OSError:
-            continue
-    return {"ok": True, "kept": min(len(files), max(1, keep)), "removed": removed}

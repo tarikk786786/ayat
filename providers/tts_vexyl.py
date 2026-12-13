@@ -81,12 +81,10 @@ def _headers() -> dict[str, str]:
 def health(timeout: float = 2.5) -> dict[str, Any]:
     """Check if a VEXYL-TTS server is reachable."""
     try:
-        u = base_url()
-        is_local = ("127.0.0.1" in u) or ("localhost" in u)
-        r = httpx.get(f"{u}/health", headers=_headers(), timeout=timeout, trust_env=not is_local)
+        r = httpx.get(f"{base_url()}/health", headers=_headers(), timeout=timeout)
         if r.status_code == 200:
-            return {"ok": True, "status": "ONLINE", "url": u, "detail": r.json() if r.headers.get("content-type", "").startswith("application/json") else "OK"}
-        return {"ok": False, "status": f"HTTP_{r.status_code}", "url": u}
+            return {"ok": True, "status": "ONLINE", "url": base_url(), "detail": r.json() if r.headers.get("content-type", "").startswith("application/json") else "OK"}
+        return {"ok": False, "status": f"HTTP_{r.status_code}", "url": base_url()}
     except Exception as e:
         return {"ok": False, "status": "OFFLINE", "url": base_url(), "error": str(e)}
 

@@ -16,17 +16,12 @@ export const AyatColor = {
 
 export type VisualSessionState =
   | 'idle'
-  | 'neutral'
   | 'listening'
   | 'thinking'
-  | 'focused'
   | 'responding'
   | 'speaking'
   | 'interrupted'
   | 'happy'
-  | 'excited'
-  | 'curious'
-  | 'empathetic'
   | 'calm'
   | 'concerned'
   | 'executing'
@@ -35,18 +30,13 @@ export type VisualSessionState =
 
 export const STATE_ACCENT: Record<VisualSessionState, string> = {
   idle: AyatColor.gold,
-  neutral: AyatColor.gold,
   calm: AyatColor.gold,
   listening: AyatColor.jade,
   thinking: '#D8BE8B',
-  focused: '#D8BE8B',
   responding: '#63D2A6',
   speaking: AyatColor.ivory,
   interrupted: '#E09F3E',
   happy: '#45D09E',
-  excited: '#45D09E',
-  curious: '#63D2A6',
-  empathetic: AyatColor.jade,
   concerned: AyatColor.amber,
   executing: AyatColor.gold,
   completed: AyatColor.jade,

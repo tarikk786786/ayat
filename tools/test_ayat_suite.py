@@ -157,7 +157,7 @@ def test_gui_15_pages():
     for bad in ("MARK", "LVII", "LVIII", "JARVIS", "DAZY"):
         assert bad not in win.windowTitle().upper()
     for k in ("home", "brain", "voice", "avatar", "skills", "mcp", "agents", "memory",
-              "islamic", "browser", "research", "system", "desktop", "heal", "security", "settings"):
+              "islamic", "research", "system", "desktop", "heal", "security", "settings"):
         win._switch_page(k)
         app.processEvents()
     win.close()
@@ -255,92 +255,6 @@ def test_mcp_client_manager():
     test_internal_transport_rejected()
 
 
-def test_dashboard_security_and_session_gates():
-    """Fail-closed connector approvals, Sec-Fetch-Site guard, no-store HTML, and headless data_dir."""
-    import time
-    from starlette.testclient import TestClient
-    from dashboard.server import DashboardServer
-
-    for rel in (
-        "core/ayat_intelligence.py",
-        "core/command_center_api.py",
-        "core/plugin_center.py",
-        "core/desktop_services.py",
-        "core/capability_adapter.py",
-        "core/conversation_engine.py",
-        "core/migrations.py",
-    ):
-        src = (ROOT / rel).read_text(encoding="utf-8", errors="replace")
-        assert "gui.theme" not in src, f"Headless-unsafe gui.theme import found in {rel}"
-
-    srv = DashboardServer()
-    client = TestClient(srv._build_app())
-    tok = "suite-sec-tok"
-    srv._tokens[tok] = time.time()
-    hdrs = {"Authorization": f"Bearer {tok}"}
-
-    # Unauthenticated protected API stays 401
-    assert client.get("/api/brain/status").status_code == 401
-    # Forged client approved=True is ignored (403 APPROVAL_REQUIRED)
-    assert client.post("/api/connectors/build", headers=hdrs, json={"description": "Demo", "approved": True}).status_code == 403
-    # Cross-site mutating request is blocked
-    assert client.post(
-        "/api/connectors/build/prepare",
-        headers={**hdrs, "Sec-Fetch-Site": "cross-site"},
-        json={"description": "Demo"},
-    ).status_code == 403
-    # Valid action-bound 2-step approval succeeds once and cannot be replayed
-    prep = client.post(
-        "/api/connectors/build/prepare",
-        headers={**hdrs, "Sec-Fetch-Site": "same-origin"},
-        json={"description": "Read-only probe connector"},
-    )
-    assert prep.status_code == 200 and prep.json().get("approval_id")
-    aid = prep.json()["approval_id"]
-    ok = client.post(f"/api/connectors/build/{aid}/approve", headers=hdrs, json={})
-    assert ok.status_code == 200 and ok.json().get("ok") is True
-    replay = client.post(f"/api/connectors/build/{aid}/approve", headers=hdrs, json={})
-    assert replay.status_code == 404
-    # Entry HTML sets no-store cache header
-    os_resp = client.get("/os/")
-    assert os_resp.status_code == 200
-    assert "no-store" in os_resp.headers.get("cache-control", "")
-
-
-def test_fastmcp_gateway_suite():
-    from tools.test_fastmcp_gateway import (
-        test_async_task_execution_and_cancellation,
-        test_brain_and_task_tools_integration,
-        test_external_mcp_sync_to_gateway,
-        test_fastapi_gateway_endpoints_and_asgi_mount,
-        test_gateway_discovery_and_mounts,
-        test_middleware_auth_rbac_and_fail_closed_approvals,
-    )
-    test_gateway_discovery_and_mounts()
-    test_middleware_auth_rbac_and_fail_closed_approvals()
-    test_brain_and_task_tools_integration()
-    test_async_task_execution_and_cancellation()
-    test_fastapi_gateway_endpoints_and_asgi_mount()
-    test_external_mcp_sync_to_gateway()
-
-
-def test_frozen_paths_and_browser_probe():
-    from tools.test_frozen_paths import test_desktop_browser_probe, test_frozen_paths_separation
-    test_frozen_paths_separation()
-    test_desktop_browser_probe()
-
-
-def test_voice_always_listening_suite():
-    from tools.test_voice_always_listening import (
-        test_tts_dict_unpack_and_attempts_chain,
-        test_stt_silence_reject_and_confidence,
-        test_wake_word_honesty_and_endpoints,
-    )
-    test_tts_dict_unpack_and_attempts_chain()
-    test_stt_silence_reject_and_confidence()
-    test_wake_word_honesty_and_endpoints()
-
-
 if __name__ == "__main__":
     tests = [
         test_branding_audit,
@@ -357,10 +271,6 @@ if __name__ == "__main__":
         test_mcp_client_manager,
         test_capability_lifecycle,
         test_memory_facade_and_routing,
-        test_dashboard_security_and_session_gates,
-        test_fastmcp_gateway_suite,
-        test_frozen_paths_and_browser_probe,
-        test_voice_always_listening_suite,
     ]
     for fn in tests:
         fn()

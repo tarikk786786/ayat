@@ -6,10 +6,6 @@ import sys
 import types
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
 from providers.stt_whisper import DEFAULT_BEAM_SIZE, DEFAULT_MODEL, WhisperSTT
 import core.voice_pipeline as voice_pipeline
 

@@ -154,26 +154,13 @@ def ask(system: str, turns: list, decls: list | None) -> dict:
         raise NoModel("no Gemini key and no provider configured", transient=False)
 
     errors, transient = [], False
-    try:
-        from core.brain_orchestrator import get_orchestrator
-        _orch = get_orchestrator()
-    except Exception:
-        _orch = None
-
     for model in rungs:
-        t0 = time.perf_counter()
         try:
             if model.startswith(gemini.PROVIDER_PREFIX):
-                res = _ask_provider(model, system, turns, decls)
-            else:
-                res = _ask_gemini(model, system, turns, decls)
-            if _orch is not None:
-                _orch.record_execution(model, (time.perf_counter() - t0) * 1000.0, True)
-            return res
+                return _ask_provider(model, system, turns, decls)
+            return _ask_gemini(model, system, turns, decls)
         except Exception as e:
             msg = str(e)
-            if _orch is not None:
-                _orch.record_execution(model, (time.perf_counter() - t0) * 1000.0, False, msg)
             errors.append(f"{model}: {msg[:120]}")
             if gemini.is_quota_error(msg):
                 gemini._cool(model)

@@ -16,10 +16,7 @@ import sqlite3
 import subprocess
 import time
 import uuid
-try:
-    import defusedxml.ElementTree as ET
-except ImportError:
-    import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +25,6 @@ import httpx
 from core.paths import data_dir
 
 BASE_DIR = data_dir()
-
 LOGS_DB = BASE_DIR / "memory" / "ayat_logs.db"
 
 _SECRET_RE = re.compile(
@@ -140,11 +136,6 @@ def execute_terminal(
 
     if _DESTRUCTIVE_RE.search(cmd) and not approved:
         log_event("terminal", "powershell", "BLOCKED", f"Approval required for: {cmd}", severity="WARN")
-        try:
-            from core import event_bus
-            event_bus.publish("terminal.blocked", "desktop_services", {"cmd": redact_secrets(cmd)[:80]}, action="execute_terminal", status="BLOCKED", approval_state="approval_required", summary=f"Approval required for terminal command")
-        except Exception:
-            pass
         return {
             "ok": False,
             "status": "APPROVAL_REQUIRED",
@@ -152,20 +143,6 @@ def execute_terminal(
             "stdout": "",
             "stderr": "Destructive/privileged command blocked pending explicit approval.",
         }
-
-    try:
-        from core import event_bus, permission_broker
-        if permission_broker.check_access("terminal").get("state") == "denied":
-            event_bus.publish("terminal.blocked", "desktop_services", {"cmd": redact_secrets(cmd)[:80]}, action="execute_terminal", status="BLOCKED", approval_state="denied", summary="Terminal permission denied")
-            return {
-                "ok": False,
-                "status": "PERMISSION_DENIED",
-                "exit_code": 403,
-                "stdout": "",
-                "stderr": "Terminal execution denied in permission_broker.",
-            }
-    except Exception:
-        pass
 
     work_dir = Path(cwd) if cwd else BASE_DIR
     if not work_dir.exists():
@@ -184,11 +161,6 @@ def execute_terminal(
         err = redact_secrets(proc.stderr)
         ok = proc.returncode == 0
         log_event("terminal", "powershell", "COMPLETED" if ok else "FAILED", f"cmd={cmd[:80]} rc={proc.returncode}", severity="INFO" if ok else "ERROR", duration_ms=dur)
-        try:
-            from core import event_bus
-            event_bus.publish("terminal.execute", "desktop_services", {"rc": proc.returncode}, action="execute_terminal", status="COMPLETED" if ok else "FAILED", duration_ms=dur, summary=redact_secrets(cmd)[:160])
-        except Exception:
-            pass
         return {"ok": ok, "status": "COMPLETED" if ok else "FAILED", "exit_code": proc.returncode, "duration_ms": round(dur, 1), "stdout": out, "stderr": err, "cwd": str(work_dir)}
     except subprocess.TimeoutExpired:
         dur = (time.time() - t0) * 1000.0

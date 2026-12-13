@@ -14,7 +14,6 @@ if str(_ROOT) not in sys.path:
 from core.paths import data_dir
 
 BASE_DIR = data_dir()
-
 DB_PATH = BASE_DIR / "memory" / "ayat_os.db"
 
 MIGRATIONS: list[tuple[int, str, list[str]]] = [
@@ -99,49 +98,7 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
     ),
     (
         6,
-        "0006_perception_and_privacy",
-        [
-            """CREATE TABLE IF NOT EXISTS perception_events (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, modality TEXT NOT NULL,
-                evidence_kind TEXT NOT NULL, speaker_id TEXT NOT NULL, confidence REAL NOT NULL,
-                uncertainty TEXT NOT NULL, summary TEXT NOT NULL, payload_json TEXT
-            )""",
-            """CREATE TABLE IF NOT EXISTS speaker_profiles (
-                speaker_id TEXT PRIMARY KEY, display_name TEXT NOT NULL,
-                consent_granted INTEGER NOT NULL DEFAULT 0, enrolled_at TEXT NOT NULL
-            )""",
-        ],
-    ),
-    (
-        7,
-        "0007_universal_connectors",
-        [
-            """CREATE TABLE IF NOT EXISTS connectors (
-                connector_id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL,
-                protocol TEXT NOT NULL, endpoint TEXT NOT NULL, auth_type TEXT NOT NULL,
-                status TEXT NOT NULL, enabled INTEGER DEFAULT 1, quarantined INTEGER DEFAULT 0,
-                version TEXT NOT NULL, previous_json TEXT, permissions_json TEXT,
-                config_json TEXT, health_status TEXT, last_error TEXT, updated_at TEXT
-            )""",
-            """CREATE TABLE IF NOT EXISTS connector_tools (
-                tool_id TEXT PRIMARY KEY, connector_id TEXT NOT NULL, name TEXT NOT NULL,
-                description TEXT NOT NULL, input_schema_json TEXT, output_schema_json TEXT,
-                required_scope TEXT NOT NULL, available INTEGER DEFAULT 1, version TEXT NOT NULL
-            )""",
-            """CREATE TABLE IF NOT EXISTS connector_secrets (
-                connector_id TEXT NOT NULL, key_name TEXT NOT NULL,
-                secret_obfuscated TEXT NOT NULL, updated_at TEXT NOT NULL,
-                PRIMARY KEY (connector_id, key_name)
-            )""",
-            """CREATE TABLE IF NOT EXISTS connector_audit_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, connector_id TEXT NOT NULL,
-                action TEXT NOT NULL, status TEXT NOT NULL, detail TEXT
-            )""",
-        ],
-    ),
-    (
-        8,
-        "0008_ayat_evolve",
+        "0006_ayat_evolve",
         [
             """CREATE TABLE IF NOT EXISTS evolve_candidates (
                 id TEXT PRIMARY KEY,
@@ -182,93 +139,6 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
                 notes TEXT NOT NULL DEFAULT '',
                 updated_at REAL NOT NULL
             )""",
-        ],
-    ),
-    (
-        9,
-        "0009_unified_events_and_permissions",
-        [
-            """CREATE TABLE IF NOT EXISTS unified_events (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                event_id TEXT NOT NULL UNIQUE,
-                ts TEXT NOT NULL,
-                topic TEXT NOT NULL,
-                component TEXT NOT NULL,
-                action TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'ok',
-                duration_ms REAL NOT NULL DEFAULT 0.0,
-                provider TEXT NOT NULL DEFAULT '',
-                task_id TEXT NOT NULL DEFAULT '',
-                conversation_id TEXT NOT NULL DEFAULT '',
-                approval_state TEXT NOT NULL DEFAULT 'none',
-                error TEXT NOT NULL DEFAULT '',
-                summary TEXT NOT NULL DEFAULT '',
-                payload_json TEXT NOT NULL DEFAULT '{}'
-            )""",
-            """CREATE INDEX IF NOT EXISTS idx_unified_events_ts ON unified_events(id DESC)""",
-            """CREATE INDEX IF NOT EXISTS idx_unified_events_comp ON unified_events(component, status)""",
-            """CREATE TABLE IF NOT EXISTS permission_grants (
-                capability TEXT PRIMARY KEY,
-                state TEXT NOT NULL,
-                scope TEXT NOT NULL,
-                purpose TEXT NOT NULL DEFAULT '',
-                requester TEXT NOT NULL DEFAULT 'system',
-                updated_at TEXT NOT NULL
-            )""",
-            """CREATE TABLE IF NOT EXISTS permission_audit_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                ts TEXT NOT NULL,
-                capability TEXT NOT NULL,
-                action TEXT NOT NULL,
-                state TEXT NOT NULL,
-                actor TEXT NOT NULL DEFAULT 'system',
-                detail TEXT NOT NULL DEFAULT ''
-            )""",
-        ],
-    ),
-    (
-        10,
-        "0010_semantic_memory_index",
-        [
-            """CREATE TABLE IF NOT EXISTS semantic_memories (
-                id TEXT PRIMARY KEY,
-                layer TEXT NOT NULL,
-                text TEXT NOT NULL,
-                tokens_json TEXT NOT NULL,
-                source TEXT NOT NULL,
-                sensitivity TEXT NOT NULL DEFAULT 'normal',
-                encrypted INTEGER NOT NULL DEFAULT 0,
-                updated_at TEXT NOT NULL,
-                expires_at REAL NOT NULL DEFAULT 0
-            )""",
-            """CREATE INDEX IF NOT EXISTS idx_semantic_layer ON semantic_memories(layer)""",
-        ],
-    ),
-    (
-        11,
-        "autonomous_workflows persistent checkpoints and resource budgets",
-        [
-            """CREATE TABLE IF NOT EXISTS autonomous_workflows (
-                id TEXT PRIMARY KEY,
-                objective TEXT NOT NULL,
-                mode TEXT NOT NULL DEFAULT 'supervised',
-                priority INTEGER NOT NULL DEFAULT 5,
-                status TEXT NOT NULL DEFAULT 'QUEUED',
-                depends_on TEXT NOT NULL DEFAULT '',
-                steps_json TEXT NOT NULL DEFAULT '[]',
-                checkpoint_json TEXT NOT NULL DEFAULT '{}',
-                current_step INTEGER NOT NULL DEFAULT 0,
-                retries INTEGER NOT NULL DEFAULT 0,
-                max_retries INTEGER NOT NULL DEFAULT 2,
-                timeout_sec REAL NOT NULL DEFAULT 120.0,
-                cost_budget_usd REAL NOT NULL DEFAULT 1.0,
-                spent_usd REAL NOT NULL DEFAULT 0.0,
-                orin_task_id TEXT NOT NULL DEFAULT '',
-                error TEXT NOT NULL DEFAULT '',
-                created_at REAL NOT NULL,
-                updated_at REAL NOT NULL
-            )""",
-            """CREATE INDEX IF NOT EXISTS idx_autonomy_status ON autonomous_workflows(status, priority)""",
         ],
     ),
 ]

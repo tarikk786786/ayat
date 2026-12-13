@@ -45,19 +45,10 @@ def _get_whisper_model():
         return _WHISPER_MODEL
 
 
-def _audio_payload(res: Any, default_format: str = "wav") -> tuple[bytes | None, str]:
-    """Normalize bytes or provider result dict into (audio_bytes, format)."""
-    if isinstance(res, (bytes, bytearray)) and len(res) > 0:
-        return bytes(res), default_format
-    if isinstance(res, dict) and res.get("ok") and isinstance(res.get("audio_bytes"), (bytes, bytearray)):
-        return bytes(res["audio_bytes"]), str(res.get("format") or default_format)
-    return None, default_format
-
-
-def _sapi_synthesize_wav(text: str, rate: int = 0, culture: str = "hi-IN") -> tuple[bytes | None, str, str]:
-    """Use only an installed female Windows SAPI voice matching the requested supported locale."""
+def _sapi_synthesize_wav(text: str, rate: int = 0) -> bytes | None:
+    """Generate real spoken WAV audio via Windows SAPI Female voice only (never male)."""
     if platform.system() != "Windows":
-        return None, "", "Not running on Windows"
+        return None
     tmp_path = None
     try:
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
@@ -67,13 +58,13 @@ def _sapi_synthesize_wav(text: str, rate: int = 0, culture: str = "hi-IN") -> tu
             "Add-Type -AssemblyName System.Speech; "
             "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
             "$voices = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Gender -eq 'Female' }; "
-            f"$v = $voices | Where-Object {{ $_.VoiceInfo.Culture.Name -eq '{culture}' }} | Select-Object -First 1; "
-            f"if (-not $v) {{ [Console]::Error.WriteLine('No enabled Windows SAPI female voice found for locale {culture}'); exit 2 }}; "
+            "$v = $voices | Where-Object { $_.VoiceInfo.Culture.Name -match '^(hi-IN|en-IN|ur-IN)$' } | Select-Object -First 1; "
+            "if (-not $v) { $v = $voices | Select-Object -First 1 }; "
+            "if (-not $v) { exit 2 }; "
             "$s.SelectVoice($v.VoiceInfo.Name); "
             f"$s.Rate = {max(-5, min(5, int(rate)))}; "
             f"$s.SetOutputToWaveFile('{str(tmp_path)}'); "
             f"$s.Speak('{safe_txt}'); "
-            "Write-Output $v.VoiceInfo.Name; "
             "$s.Dispose()"
         )
         res = subprocess.run(
@@ -82,19 +73,17 @@ def _sapi_synthesize_wav(text: str, rate: int = 0, culture: str = "hi-IN") -> tu
             text=True,
             timeout=15,
         )
-        chosen_voice = (res.stdout or "").strip().splitlines()[-1] if (res.stdout or "").strip() else "Windows SAPI Female"
         if res.returncode == 0 and tmp_path.exists() and tmp_path.stat().st_size > 44:
-            return tmp_path.read_bytes(), chosen_voice, ""
-        err = (res.stderr or "").strip()[:200] or f"SAPI exited with code {res.returncode}"
-        return None, chosen_voice, err
-    except Exception as exc:
-        return None, "", f"{type(exc).__name__}: {exc}"
+            return tmp_path.read_bytes()
+    except Exception:
+        pass
     finally:
         if tmp_path and tmp_path.exists():
             try:
                 tmp_path.unlink()
             except Exception:
                 pass
+    return None
 
 
 def synthesize_speech(
@@ -113,170 +102,82 @@ def synthesize_speech(
 
     route = route_voice(clean, preferred_id=preferred_voice or None)
     lang = route["detected_language"]
-    if not route.get("supported_spoken_language", False):
-        return {
-            "ok": False,
-            "status": "UNSUPPORTED_SPOKEN_LANGUAGE",
-            "language": lang,
-            "route": route,
-            "error": "AYAT voice interaction supports Hinglish and Urdu only. No unrelated voice fallback was used.",
-        }
-    lang_code = "ur-IN" if lang == "Indian Urdu" else "hi-IN"
+    lang_code = "ur-IN" if lang == "Indian Urdu" else ("en-IN" if lang == "Indian English" else "hi-IN")
     norm_text = normalize_for_vexyl(clean, lang_code)
     prosody = emotion_prosody(emotion)
-    attempts: list[dict[str, str]] = []
 
     # 1. Try VEXYL-TTS (Divya / Zainab)
     try:
         from providers.tts_vexyl import health as vexyl_health, synthesize as vexyl_synth
-        vh = vexyl_health(timeout=0.8)
-        if vh.get("ok"):
+        if vexyl_health(timeout=0.8).get("ok"):
             res = vexyl_synth(norm_text, lang_code=lang_code, style=style, emotion=emotion, timeout=20.0)
             if res.get("ok") and res.get("audio_bytes"):
                 return {
                     "ok": True,
                     "engine": "VEXYL-TTS (Indic-Parler)",
                     "speaker": res.get("speaker", route["voice_id"]),
-                    "voice_gender": "female",
                     "language": lang,
                     "style": style,
                     "emotion": emotion,
-                    "format": res.get("format", "wav"),
+                    "format": "wav",
                     "audio_b64": base64.b64encode(res["audio_bytes"]).decode("ascii"),
                     "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                     "fallback": False,
-                    "attempts": attempts,
                 }
-            attempts.append({"engine": "VEXYL-TTS", "status": str(res.get("status") or "FAILED"), "error": str(res.get("error") or "No audio bytes")})
-        else:
-            attempts.append({"engine": "VEXYL-TTS", "status": str(vh.get("status") or "OFFLINE"), "error": str(vh.get("error") or "VEXYL server offline")})
-    except Exception as exc:
-        attempts.append({"engine": "VEXYL-TTS", "status": "ERROR", "error": f"{type(exc).__name__}: {exc}"})
+    except Exception:
+        pass
 
-    # 2. Try Sarvam if key present (Hinglish only — Urdu uses ur-IN engines)
-    if os.getenv("SARVAM_API_KEY") and lang == "Hinglish":
+    # 2. Try Sarvam if key present
+    if os.getenv("SARVAM_API_KEY") and lang in ("Hindi", "Hinglish", "Indian English"):
         try:
             from providers.tts_sarvam import synthesize as sarvam_synth
-            sarvam_res = sarvam_synth(
-                norm_text,
-                speaker="simran_enhi_companion",
-                pace=max(0.7, min(1.3, float(speed))),
-                language_code="hi-IN",
-            )
-            audio, fmt = _audio_payload(sarvam_res, default_format="wav")
-            if audio and len(audio) > 44:
+            audio = sarvam_synth(norm_text, speaker="simran_enhi_companion")
+            if audio:
                 return {
                     "ok": True,
                     "engine": "Sarvam Bulbul V4 Flash",
-                    "speaker": (sarvam_res.get("speaker") if isinstance(sarvam_res, dict) else None) or "simran_enhi_companion",
-                    "voice_gender": "female",
+                    "speaker": "simran_enhi_companion",
                     "language": lang,
                     "style": style,
                     "emotion": emotion,
-                    "format": fmt,
+                    "format": "wav",
                     "audio_b64": base64.b64encode(audio).decode("ascii"),
                     "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-                    "fallback": True,
-                    "attempts": attempts,
+                    "fallback": False,
                 }
-            err_detail = sarvam_res.get("error") if isinstance(sarvam_res, dict) else "Empty Sarvam audio"
-            attempts.append({"engine": "Sarvam TTS", "status": str((sarvam_res or {}).get("status") or "FAILED"), "error": str(err_detail)})
-        except Exception as exc:
-            attempts.append({"engine": "Sarvam TTS", "status": "ERROR", "error": f"{type(exc).__name__}: {exc}"})
+        except Exception:
+            pass
 
-    # 3. Try Azure Neural TTS (Urdu-specific only — never route Hinglish to Hindi-only Swara)
-    if lang == "Indian Urdu" and os.getenv("AZURE_SPEECH_KEY") and os.getenv("AZURE_SPEECH_REGION"):
+    # 3. Try Azure Neural TTS if key present
+    if os.getenv("AZURE_SPEECH_KEY") and os.getenv("AZURE_SPEECH_REGION"):
         try:
             from providers.tts_azure import synthesize as azure_synth
-            voice_name = "ur-IN-GulNeural"
-            azure_res = azure_synth(norm_text, voice=voice_name)
-            audio, fmt = _audio_payload(azure_res, default_format="mp3")
-            if audio and len(audio) > 44:
+            voice_name = "ur-IN-GulNeural" if lang == "Indian Urdu" else "hi-IN-SwaraNeural"
+            audio = azure_synth(norm_text, voice=voice_name)
+            if audio:
                 return {
                     "ok": True,
                     "engine": "Microsoft Azure Neural TTS",
-                    "speaker": (azure_res.get("voice") if isinstance(azure_res, dict) else None) or voice_name,
-                    "voice_gender": "female",
+                    "speaker": voice_name,
                     "language": lang,
                     "style": style,
                     "emotion": emotion,
-                    "format": fmt,
+                    "format": "wav",
                     "audio_b64": base64.b64encode(audio).decode("ascii"),
                     "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-                    "fallback": True,
-                    "attempts": attempts,
+                    "fallback": False,
                 }
-            err_detail = azure_res.get("error") if isinstance(azure_res, dict) else "Empty Azure audio"
-            attempts.append({"engine": "Azure Neural TTS", "status": str((azure_res or {}).get("status") or "FAILED"), "error": str(err_detail)})
-        except Exception as exc:
-            attempts.append({"engine": "Azure Neural TTS", "status": "ERROR", "error": f"{type(exc).__name__}: {exc}"})
+        except Exception:
+            pass
 
-    # 4. Try Edge Neural TTS if edge-tts is installed (strict Urdu / Hinglish locale match)
-    try:
-        from providers.tts_edge import is_available as edge_available, synthesize as edge_synth
-        if edge_available():
-            edge_res = edge_synth(
-                norm_text,
-                lang_code=lang_code,
-                rate=str(prosody.get("rate_pct", "-4%")),
-                pitch=str(prosody.get("pitch_pct", "+2%")),
-            )
-            audio, fmt = _audio_payload(edge_res, default_format="mp3")
-            if audio and len(audio) > 64:
-                return {
-                    "ok": True,
-                    "engine": str(edge_res.get("engine") or "Microsoft Edge Neural TTS"),
-                    "speaker": str(edge_res.get("speaker") or "Edge Neural"),
-                    "voice_gender": "female",
-                    "language": lang,
-                    "style": style,
-                    "emotion": emotion,
-                    "format": fmt,
-                    "audio_b64": base64.b64encode(audio).decode("ascii"),
-                    "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-                    "fallback": True,
-                    "attempts": attempts,
-                }
-            attempts.append({"engine": "Edge Neural TTS", "status": str(edge_res.get("status") or "FAILED"), "error": str(edge_res.get("error") or "No audio")})
-        else:
-            attempts.append({"engine": "Edge Neural TTS", "status": "NOT_INSTALLED", "error": "edge-tts package not installed"})
-    except Exception as exc:
-        attempts.append({"engine": "Edge Neural TTS", "status": "ERROR", "error": f"{type(exc).__name__}: {exc}"})
-
-    # 5. Try OpenAI TTS if OPENAI_API_KEY is configured
-    try:
-        from providers.tts_openai import is_available as oai_available, synthesize as oai_synth
-        if oai_available():
-            oai_res = oai_synth(norm_text, speed=speed)
-            audio, fmt = _audio_payload(oai_res, default_format="mp3")
-            if audio and len(audio) > 64:
-                return {
-                    "ok": True,
-                    "engine": str(oai_res.get("engine") or "OpenAI TTS"),
-                    "speaker": str(oai_res.get("speaker") or "nova"),
-                    "voice_gender": "female",
-                    "language": lang,
-                    "style": style,
-                    "emotion": emotion,
-                    "format": fmt,
-                    "audio_b64": base64.b64encode(audio).decode("ascii"),
-                    "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-                    "fallback": True,
-                    "attempts": attempts,
-                }
-            attempts.append({"engine": "OpenAI TTS", "status": str(oai_res.get("status") or "FAILED"), "error": str(oai_res.get("error") or "No audio")})
-    except Exception as exc:
-        attempts.append({"engine": "OpenAI TTS", "status": "ERROR", "error": f"{type(exc).__name__}: {exc}"})
-
-    # 6. Real offline Windows SAPI WAV fallback (strict locale-matched female voice only)
+    # 4. Real offline Windows SAPI WAV fallback
     sapi_rate = int((speed - 1.0) * 5)
-    wav_bytes, sapi_voice, sapi_err = _sapi_synthesize_wav(norm_text, rate=sapi_rate, culture=lang_code)
+    wav_bytes = _sapi_synthesize_wav(norm_text, rate=sapi_rate)
     if wav_bytes:
         return {
             "ok": True,
-            "engine": "Windows SAPI Female Fallback",
-            "speaker": sapi_voice or f"SAPI Female (target: {route['voice_id']})",
-            "voice_gender": "female",
+            "engine": "Windows SAPI Offline Fallback",
+            "speaker": f"SAPI Female (target: {route['voice_id']})",
             "language": lang,
             "style": style,
             "emotion": emotion,
@@ -285,19 +186,15 @@ def synthesize_speech(
             "audio_b64": base64.b64encode(wav_bytes).decode("ascii"),
             "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             "fallback": True,
-            "attempts": attempts,
-            "note": f"Using Windows SAPI female voice ({sapi_voice}).",
+            "note": "VEXYL-TTS server offline (port 8092). Using offline Windows SAPI WAV.",
         }
-    if sapi_err:
-        attempts.append({"engine": "Windows SAPI", "status": "FAILED", "error": sapi_err})
 
     return {
         "ok": False,
         "status": "NO_TTS_ENGINE",
         "language": lang,
         "route": route,
-        "attempts": attempts,
-        "error": "; ".join(f"{a['engine']}: {a['error']}" for a in attempts) or "No TTS engine produced audio.",
+        "error": "VEXYL-TTS offline and no fallback TTS produced audio.",
     }
 
 
@@ -316,41 +213,10 @@ def transcribe_audio(audio_b64: str, language_hint: str = "auto") -> dict[str, A
         raw = base64.b64decode(encoded, validate=True)
     except Exception as exc:
         return {"ok": False, "status": "INVALID_BASE64", "error": str(exc)}
-    if not raw or len(raw) < 250:
-        return {"ok": False, "status": "EMPTY_AUDIO", "error": "Decoded audio is empty or too short"}
+    if not raw:
+        return {"ok": False, "status": "EMPTY_AUDIO", "error": "Decoded audio is empty"}
     if len(raw) > 20 * 1024 * 1024:
         return {"ok": False, "status": "AUDIO_TOO_LARGE", "error": "Audio upload exceeds 20 MB"}
-
-    sarvam_key = (os.getenv("SARVAM_API_KEY") or "").strip()
-    if sarvam_key:
-        try:
-            import httpx
-            files = {"file": ("audio.wav", raw, "audio/wav")}
-            data: dict[str, str] = {"model": "saaras:v2.5"}
-            if language_hint and language_hint != "auto":
-                data["language_code"] = language_hint
-            r = httpx.post(
-                "https://api.sarvam.ai/speech-to-text",
-                headers={"api-subscription-key": sarvam_key},
-                data=data,
-                files=files,
-                timeout=15.0,
-            )
-            if r.status_code == 200:
-                payload_sarvam = r.json()
-                text_sarvam = str(payload_sarvam.get("transcript", "")).strip()
-                if text_sarvam:
-                    lang_code = str(payload_sarvam.get("language_code") or language_hint)
-                    return {
-                        "ok": True,
-                        "engine": "Sarvam Saaras v2.5",
-                        "text": text_sarvam,
-                        "language": lang_code,
-                        "detected_script": detect_language(text_sarvam),
-                        "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-                    }
-        except Exception:
-            pass
 
     # MediaRecorder commonly emits WebM/Opus in Chromium. Preserve the real
     # container extension; labelling WebM bytes as WAV breaks audio decoding.
@@ -380,8 +246,9 @@ def transcribe_audio(audio_b64: str, language_hint: str = "auto") -> dict[str, A
                     beam_size=5,
                     temperature=0.0,
                     initial_prompt=(
-                        "Natural Indian conversation in Hinglish or Urdu. "
-                        "Names and terms may include Tarik, Tariq, AYAT, AI, software, coding, and voice assistant. "
+                        "Natural Indian conversation in Hindi, Hinglish, Urdu, "
+                        "or Indian English. Names and terms may include Tarik, "
+                        "Tariq, AYAT, AI, software, coding, and voice assistant. "
                         "Preserve the words actually spoken; do not translate."
                     ),
                     vad_filter=True,
@@ -400,17 +267,12 @@ def transcribe_audio(audio_b64: str, language_hint: str = "auto") -> dict[str, A
                     "language": getattr(info, "language", language_hint),
                     "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 }
-            avg_logprob = sum(float(getattr(seg, "avg_logprob", -0.3) or -0.3) for seg in segment_list) / max(1, len(segment_list))
-            avg_no_speech = sum(float(getattr(seg, "no_speech_prob", 0.0) or 0.0) for seg in segment_list) / max(1, len(segment_list))
-            uncertain = bool(avg_logprob < -1.15 or avg_no_speech > 0.72)
             return {
                 "ok": True,
                 "engine": f"faster-whisper ({_WHISPER_MODEL_NAME}/int8, beam=5)",
                 "text": text,
                 "language": getattr(info, "language", language_hint),
                 "language_probability": round(float(getattr(info, "language_probability", 0.0) or 0.0), 4),
-                "confidence": round(max(0.0, min(1.0, 1.0 + (avg_logprob / 2.0))), 3),
-                "uncertain": uncertain,
                 "detected_script": detect_language(text),
                 "segment_count": len(segment_list),
                 "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
@@ -457,35 +319,7 @@ def voice_diagnostics() -> dict[str, Any]:
         "input_name": (sel.get("input") or {}).get("name", "UNAVAILABLE"),
         "output_name": (sel.get("output") or {}).get("name", "UNAVAILABLE"),
     }
-    wake_info = {"installed": False, "ready": False, "model": "", "label": "", "custom_model_present": False}
-    try:
-        from core.wake_word import (
-            _custom_model_candidates,
-            active_wake_model,
-            is_installed as ww_installed,
-            is_ready as ww_ready,
-            wake_phrase_label,
-        )
-        wake_info = {
-            "installed": ww_installed(),
-            "ready": ww_ready(),
-            "model": active_wake_model(),
-            "label": wake_phrase_label(),
-            "custom_model_present": any(p.is_file() for p in _custom_model_candidates()),
-        }
-    except Exception:
-        pass
-
     return {
-        "supported_spoken_languages": ["Hinglish", "Urdu"],
-        "speak_ladder": [
-            "VEXYL-TTS (Divya/Zainab)",
-            "Sarvam Bulbul V4 Flash (Hinglish)",
-            "Microsoft Azure Neural TTS (Urdu ur-IN-GulNeural)",
-            "Microsoft Edge Neural TTS",
-            "OpenAI TTS",
-            "Windows SAPI Female (hi-IN / ur-IN exact locale)",
-        ],
         "vexyl_tts": {
             "online": vexyl.get("ok", False),
             "status": vexyl.get("status", "OFFLINE"),
@@ -494,7 +328,6 @@ def voice_diagnostics() -> dict[str, Any]:
             "license": "Apache-2.0 (ai4bharat/indic-parler-tts)",
         },
         "stt_engines": {
-            "sarvam_saaras": {"installed": bool(os.getenv("SARVAM_API_KEY")), "license": "Commercial API (22 Indic + EN)"},
             "faster_whisper": {"installed": _has_mod("faster_whisper"), "license": "MIT"},
             "whisper": {"installed": _has_mod("whisper"), "license": "MIT"},
             "silero_vad": {"installed": _has_mod("silero_vad"), "license": "MIT"},
@@ -525,5 +358,4 @@ def voice_diagnostics() -> dict[str, Any]:
             for v in VOICE_CATALOG
         ],
         "audio_devices": devices,
-        "wake_word": wake_info,
     }
