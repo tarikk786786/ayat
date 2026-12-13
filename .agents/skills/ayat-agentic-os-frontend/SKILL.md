@@ -1,4 +1,4 @@
-﻿---
+---
 name: ayat-agentic-os-frontend
 description: End-to-end product design and implementation skill for AYAT's complete React/Three.js personal AI desktop OS. Use for dashboard audits, visual redesigns, reference-repository adaptation, screen architecture, agent workspaces, 3D companion integration, and frontend completion verification.
 ---
